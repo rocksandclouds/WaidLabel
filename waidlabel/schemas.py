@@ -1,0 +1,138 @@
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+MasterKind = Literal["species", "cut", "sausage_type", "sausage_style"]
+LabelKind = Literal["meat", "sausage"]
+TemplateKind = Literal["meat", "sausage", "any"]
+
+
+class ORM(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MasterItemIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    sort: int | None = None
+    active: bool = True
+    group: str | None = Field(default=None, max_length=100)
+
+    @field_validator("name")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Name darf nicht leer sein")
+        return v
+
+
+class MasterItemOut(ORM):
+    id: int
+    kind: str
+    name: str
+    sort: int
+    active: bool
+    group: str | None
+
+
+class ReorderIn(BaseModel):
+    ids: list[int]
+
+
+class RecipeIn(BaseModel):
+    sausage_type: str = ""
+    sausage_style: str = ""
+    ingredients: str = ""
+
+
+class RecipeOut(ORM):
+    id: int
+    sausage_type: str
+    sausage_style: str
+    ingredients: str
+    updated_at: datetime
+
+
+class TemplateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    kind: TemplateKind = "any"
+    # niimblue ExportedLabelTemplate ({canvas, label, thumbnailBase64?, …})
+    label: dict[str, Any]
+
+    @field_validator("label")
+    @classmethod
+    def _check_label(cls, v: dict[str, Any]) -> dict[str, Any]:
+        canvas = v.get("canvas")
+        label = v.get("label")
+        if not isinstance(canvas, dict) or not isinstance(canvas.get("objects"), list):
+            raise ValueError("label.canvas.objects fehlt – kein niimblue-Label?")
+        size = label.get("size") if isinstance(label, dict) else None
+        if not isinstance(size, dict) or not size.get("width") or not size.get("height"):
+            raise ValueError("label.label.size fehlt – kein niimblue-Label?")
+        return v
+
+
+class TemplatePatch(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=200)
+    kind: TemplateKind | None = None
+    label: dict[str, Any] | None = None
+
+
+class TemplateSummary(ORM):
+    id: int
+    name: str
+    kind: str
+    width_mm: float | None
+    height_mm: float | None
+    thumbnail: str | None
+    is_default: bool
+    updated_at: datetime
+
+
+class TemplateOut(TemplateSummary):
+    label: dict[str, Any]
+
+
+class PrintJobIn(BaseModel):
+    kind: LabelKind
+    title: str = ""
+    template_id: int | None = None
+    production_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
+    data: dict[str, Any]
+    label_count: int = Field(ge=0)
+    reprint_of: int | None = None
+
+
+class PrintJobOut(ORM):
+    id: int
+    kind: str
+    title: str
+    template_id: int | None
+    template_name: str
+    production_date: str | None
+    data: dict[str, Any]
+    label_count: int
+    reprint_of: int | None
+    created_at: datetime
+
+
+class PrintJobPage(BaseModel):
+    items: list[PrintJobOut]
+    total: int
+
+
+class BusinessField(BaseModel):
+    key: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")
+    label: str = ""
+    value: str = ""
+
+
+class SettingsOut(BaseModel):
+    business_fields: list[BusinessField]
+    print_defaults: dict[str, Any]
+
+
+class SettingsIn(BaseModel):
+    business_fields: list[BusinessField] | None = None
+    print_defaults: dict[str, Any] | None = None

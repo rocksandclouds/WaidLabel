@@ -1,0 +1,101 @@
+import type { ExportedLabelTemplate } from "$/types";
+
+export type LabelKind = "meat" | "sausage";
+export type TemplateKind = LabelKind | "any";
+export type MasterKind = "species" | "cut" | "sausage_type" | "sausage_style";
+
+export interface MasterItem {
+  id: number;
+  kind: MasterKind;
+  name: string;
+  sort: number;
+  active: boolean;
+  group: string | null;
+}
+
+export interface MasterItemInput {
+  name: string;
+  sort?: number | null;
+  active?: boolean;
+  group?: string | null;
+}
+
+export interface Recipe {
+  id: number;
+  sausage_type: string;
+  sausage_style: string;
+  ingredients: string;
+  updated_at: string;
+}
+
+export type RecipeInput = Omit<Recipe, "id" | "updated_at">;
+
+export interface TemplateSummary {
+  id: number;
+  name: string;
+  kind: TemplateKind;
+  width_mm: number | null;
+  height_mm: number | null;
+  thumbnail: string | null;
+  is_default: boolean;
+  updated_at: string;
+}
+
+export interface TemplateFull extends TemplateSummary {
+  label: ExportedLabelTemplate;
+}
+
+export interface BusinessField {
+  key: string;
+  label: string;
+  value: string;
+}
+
+export interface AppSettings {
+  business_fields: BusinessField[];
+  print_defaults: Record<string, unknown>;
+}
+
+/** Eine Zeile im Wildfleisch-Wizard */
+export interface MeatItem {
+  cut: string;
+  weight_g: number | null;
+  quantity: number;
+}
+
+export interface MeatJobData {
+  species: string;
+  items: MeatItem[];
+}
+
+export interface SausageJobData {
+  sausage_type: string;
+  sausage_style: string;
+  title: string;
+  ingredients: string;
+  weight: string;
+  quantity: number;
+}
+
+export interface PrintJob<D = MeatJobData | SausageJobData> {
+  id: number;
+  kind: LabelKind;
+  title: string;
+  template_id: number | null;
+  template_name: string;
+  production_date: string | null;
+  data: D;
+  label_count: number;
+  reprint_of: number | null;
+  created_at: string;
+}
+
+export interface PrintJobInput {
+  kind: LabelKind;
+  title: string;
+  template_id: number | null;
+  production_date: string | null;
+  data: MeatJobData | SausageJobData;
+  label_count: number;
+  reprint_of?: number | null;
+}

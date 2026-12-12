@@ -1,0 +1,106 @@
+def test_health(client):
+    assert client.get("/api/health").json()["status"] == "ok"
+
+
+def test_seed_master_data(client):
+    species = client.get("/api/master/species").json()
+    assert "Reh" in [s["name"] for s in species]
+    cuts = client.get("/api/master/cut").json()
+    assert any(c["name"] == "Keule (mit Knochen)" and c["group"] == "Keule" for c in cuts)
+
+
+def test_master_crud(client):
+    r = client.post("/api/master/species", json={"name": "  Elch "})
+    assert r.status_code == 201
+    item = r.json()
+    assert item["name"] == "Elch"
+    r = client.put(f"/api/master/species/{item['id']}", json={"name": "Elch", "active": False})
+    assert r.json()["active"] is False
+    assert "Elch" not in [s["name"] for s in client.get("/api/master/species").json()]
+    all_items = client.get("/api/master/species", params={"include_inactive": True}).json()
+    assert "Elch" in [s["name"] for s in all_items]
+    assert client.delete(f"/api/master/species/{item['id']}").status_code == 204
+    assert client.post("/api/master/species", json={"name": "  "}).status_code == 422
+    assert client.get("/api/master/unknown").status_code == 422
+
+
+def test_templates(client):
+    tpls = client.get("/api/templates", params={"kind": "meat"}).json()
+    assert tpls and all(t["kind"] in ("meat", "any") for t in tpls)
+    full = client.get(f"/api/templates/{tpls[0]['id']}").json()
+    assert full["label"]["canvas"]["objects"]
+
+    label = {
+        "canvas": {"version": "7.0.0", "objects": []},
+        "label": {"printDirection": "top", "size": {"width": 400, "height": 240}},
+        "thumbnailBase64": "data:image/jpeg;base64,AAA",
+    }
+    r = client.post("/api/templates", json={"name": "Test", "kind": "any", "label": label})
+    assert r.status_code == 201
+    t = r.json()
+    assert t["width_mm"] == 50 and t["thumbnail"].startswith("data:")
+    assert "thumbnailBase64" not in t["label"]
+
+    bad = client.post("/api/templates", json={"name": "x", "label": {"canvas": {}}})
+    assert bad.status_code == 422
+
+    dup = client.post(f"/api/templates/{t['id']}/duplicate").json()
+    assert dup["name"] == "Test (Kopie)"
+    r = client.patch(f"/api/templates/{dup['id']}", json={"name": "Neu", "kind": "sausage"})
+    assert r.json()["kind"] == "sausage"
+    assert client.delete(f"/api/templates/{dup['id']}").status_code == 204
+
+
+def test_history(client):
+    tpl = client.get("/api/templates").json()[0]
+    body = {
+        "kind": "meat", "title": "Reh", "template_id": tpl["id"], "production_date": "2026-12-12",
+        "data": {"species": "Reh", "items": [{"cut": "Keule", "weight_g": 1240, "quantity": 1}]},
+        "label_count": 1,
+    }
+    r = client.post("/api/history", json=body)
+    assert r.status_code == 201
+    job = r.json()
+    assert job["template_name"] == tpl["name"]
+    page = client.get("/api/history", params={"kind": "meat"}).json()
+    assert page["total"] == 1
+    assert client.get("/api/history", params={"q": "nix"}).json()["total"] == 0
+    # Template löschen → Historie bleibt
+    client.delete(f"/api/templates/{tpl['id']}")
+    assert client.get(f"/api/history/{job['id']}").json()["template_id"] is None
+    bad = dict(body, production_date="12.12.2026")
+    assert client.post("/api/history", json=bad).status_code == 422
+
+
+def test_settings(client):
+    s = client.get("/api/settings").json()
+    assert any(f["key"] == "betrieb" for f in s["business_fields"])
+    fields = [{"key": "betrieb", "label": "Betrieb", "value": "Jagd Müller"}]
+    r = client.put("/api/settings", json={"business_fields": fields})
+    assert r.json()["business_fields"][0]["value"] == "Jagd Müller"
+    assert client.put("/api/settings", json={"business_fields": [{"key": "tier"}]}).status_code == 422
+    assert client.put("/api/settings", json={"business_fields": [{"key": "Bad Key"}]}).status_code == 422
+
+
+def test_spa_fallback(client):
+    assert client.get("/").status_code == 503
+    assert client.get("/api/nope").status_code == 404
+
+
+def test_assets(client):
+    assert client.get("/api/assets/fonts").json() == []
+    font = {"family": "Hausschrift", "mimeType": "font/ttf", "gzippedDataB64": "H4sI"}
+    assert client.put("/api/assets/fonts", json=[font]).status_code == 200
+    assert client.get("/api/assets/fonts").json() == [font]
+    assert client.put("/api/assets/icons", json=[{"name": "logo"}]).status_code == 422
+    assert client.get("/api/assets/other").status_code == 422
+
+
+def test_pictograms_seeded(client):
+    pics = client.get("/api/assets/pictograms").json()
+    by_name = {p["name"]: p for p in pics}
+    assert "Hausschwein" in by_name and "Speck" in by_name["Hausschwein"]["keywords"]
+    assert by_name["Reh"]["data"].startswith("data:image/svg+xml;base64,")
+    meat = client.get("/api/templates", params={"kind": "meat"}).json()[0]
+    label = client.get(f"/api/templates/{meat['id']}").json()["label"]
+    assert any(o["text"].startswith("{piktogramme|") for o in label["canvas"]["objects"])

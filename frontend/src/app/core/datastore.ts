@@ -1,0 +1,121 @@
+import type { ExportedLabelTemplate } from "$/types";
+import type {
+  AppSettings, LabelKind, MasterItem, MasterItemInput, MasterKind, PrintJob, PrintJobInput, Recipe,
+  RecipeInput, TemplateFull, TemplateKind, TemplateSummary,
+} from "./types";
+
+/**
+ * Zugriff auf alle gespeicherten Daten. Die Oberfläche spricht nur über dieses Interface,
+ * damit später z. B. eine eigenständige App (Capacitor/iOS) eine lokale Variante einsetzen kann.
+ */
+export interface DataStore {
+  listMaster(kind: MasterKind, includeInactive?: boolean): Promise<MasterItem[]>;
+  createMaster(kind: MasterKind, item: MasterItemInput): Promise<MasterItem>;
+  updateMaster(kind: MasterKind, id: number, item: MasterItemInput): Promise<MasterItem>;
+  deleteMaster(kind: MasterKind, id: number): Promise<void>;
+  reorderMaster(kind: MasterKind, ids: number[]): Promise<void>;
+
+  listRecipes(): Promise<Recipe[]>;
+  createRecipe(r: RecipeInput): Promise<Recipe>;
+  updateRecipe(id: number, r: RecipeInput): Promise<Recipe>;
+  deleteRecipe(id: number): Promise<void>;
+
+  listTemplates(kind?: LabelKind): Promise<TemplateSummary[]>;
+  getTemplate(id: number): Promise<TemplateFull>;
+  createTemplate(name: string, kind: TemplateKind, label: ExportedLabelTemplate): Promise<TemplateFull>;
+  updateTemplate(
+    id: number,
+    patch: { name?: string; kind?: TemplateKind; label?: ExportedLabelTemplate },
+  ): Promise<TemplateFull>;
+  duplicateTemplate(id: number): Promise<TemplateFull>;
+  deleteTemplate(id: number): Promise<void>;
+
+  listHistory(opts?: { kind?: LabelKind; q?: string; limit?: number; offset?: number }): Promise<{
+    items: PrintJob[];
+    total: number;
+  }>;
+  getHistory(id: number): Promise<PrintJob>;
+  addHistory(job: PrintJobInput): Promise<PrintJob>;
+  deleteHistory(id: number): Promise<void>;
+
+  getSettings(): Promise<AppSettings>;
+  saveSettings(s: Partial<AppSettings>): Promise<AppSettings>;
+
+  getAssets<T>(kind: AssetKind): Promise<T[]>;
+  saveAssets<T>(kind: AssetKind, items: T[]): Promise<T[]>;
+}
+
+export type AssetKind = "fonts" | "icons" | "pictograms";
+
+export class ApiError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** DataStore über die REST-API des WaidLabel-Servers */
+export class HttpDataStore implements DataStore {
+  constructor(private base = "/api") {}
+
+  private async req<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await fetch(this.base + path, {
+      method,
+      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    });
+    if (!res.ok) {
+      let msg = `${res.status} ${res.statusText}`;
+      try {
+        const data = await res.json();
+        if (typeof data.detail === "string") msg = data.detail;
+        else if (Array.isArray(data.detail)) msg = data.detail.map((d: { msg: string }) => d.msg).join("; ");
+      } catch {
+        /* keine JSON-Antwort */
+      }
+      throw new ApiError(res.status, msg);
+    }
+    return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+  }
+
+  listMaster = (kind: MasterKind, includeInactive = false) =>
+    this.req<MasterItem[]>("GET", `/master/${kind}${includeInactive ? "?include_inactive=true" : ""}`);
+  createMaster = (kind: MasterKind, item: MasterItemInput) => this.req<MasterItem>("POST", `/master/${kind}`, item);
+  updateMaster = (kind: MasterKind, id: number, item: MasterItemInput) =>
+    this.req<MasterItem>("PUT", `/master/${kind}/${id}`, item);
+  deleteMaster = (kind: MasterKind, id: number) => this.req<void>("DELETE", `/master/${kind}/${id}`);
+  reorderMaster = (kind: MasterKind, ids: number[]) => this.req<void>("POST", `/master/${kind}/reorder`, { ids });
+
+  listRecipes = () => this.req<Recipe[]>("GET", "/recipes");
+  createRecipe = (r: RecipeInput) => this.req<Recipe>("POST", "/recipes", r);
+  updateRecipe = (id: number, r: RecipeInput) => this.req<Recipe>("PUT", `/recipes/${id}`, r);
+  deleteRecipe = (id: number) => this.req<void>("DELETE", `/recipes/${id}`);
+
+  listTemplates = (kind?: LabelKind) => this.req<TemplateSummary[]>("GET", `/templates${kind ? `?kind=${kind}` : ""}`);
+  getTemplate = (id: number) => this.req<TemplateFull>("GET", `/templates/${id}`);
+  createTemplate = (name: string, kind: TemplateKind, label: ExportedLabelTemplate) =>
+    this.req<TemplateFull>("POST", "/templates", { name, kind, label });
+  updateTemplate = (id: number, patch: { name?: string; kind?: TemplateKind; label?: ExportedLabelTemplate }) =>
+    this.req<TemplateFull>("PATCH", `/templates/${id}`, patch);
+  duplicateTemplate = (id: number) => this.req<TemplateFull>("POST", `/templates/${id}/duplicate`);
+  deleteTemplate = (id: number) => this.req<void>("DELETE", `/templates/${id}`);
+
+  listHistory = (opts: { kind?: LabelKind; q?: string; limit?: number; offset?: number } = {}) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(opts)) if (v !== undefined && v !== "") p.set(k, String(v));
+    return this.req<{ items: PrintJob[]; total: number }>("GET", `/history?${p}`);
+  };
+  getHistory = (id: number) => this.req<PrintJob>("GET", `/history/${id}`);
+  addHistory = (job: PrintJobInput) => this.req<PrintJob>("POST", "/history", job);
+  deleteHistory = (id: number) => this.req<void>("DELETE", `/history/${id}`);
+
+  getSettings = () => this.req<AppSettings>("GET", "/settings");
+  saveSettings = (s: Partial<AppSettings>) => this.req<AppSettings>("PUT", "/settings", s);
+
+  getAssets = <T>(kind: AssetKind) => this.req<T[]>("GET", `/assets/${kind}`);
+  saveAssets = <T>(kind: AssetKind, items: T[]) => this.req<T[]>("PUT", `/assets/${kind}`, items);
+}
+
+export const store: DataStore = new HttpDataStore();
