@@ -1,0 +1,22 @@
+[Unit]
+Description=WaidLabel – labels for game meat and game sausages
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=waidlabel
+Group=waidlabel
+WorkingDirectory=/opt/waidlabel
+EnvironmentFile=/opt/waidlabel/.env
+ExecStart=/opt/waidlabel/.venv/bin/waidlabel serve
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/waidlabel/data
+
+[Install]
+WantedBy=multi-user.target

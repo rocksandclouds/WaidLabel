@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="de" data-bs-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#3d7a3a" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+	  <link rel="manifest" href="waidlabel.webmanifest">
+
+    <!-- Preload fonts to make canvas.js happy -->
+    <link rel="preload" as="font" type="font/woff2" crossorigin="anonymous"
+          href="node_modules/@fontsource-variable/noto-sans/files/noto-sans-latin-wght-normal.woff2"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin="anonymous"
+          href="node_modules/@fontsource-variable/noto-sans/files/noto-sans-cyrillic-wght-normal.woff2"/>
+    <link rel="preload" as="font" type="font/woff2" crossorigin="anonymous"
+          href="node_modules/material-icons/iconfont/material-icons.woff2"/>
+
+    <title>WaidLabel</title>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/index.ts"></script>
+  </body>
+</html>

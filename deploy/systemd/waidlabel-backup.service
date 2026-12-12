@@ -1,0 +1,6 @@
+[Unit]
+Description=WaidLabel – database backup
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/waidlabel/deploy/backup.sh

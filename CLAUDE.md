@@ -1,0 +1,77 @@
+# CLAUDE.md – WaidLabel
+
+Leitfaden für Claude-Code-Sitzungen. **Bei Änderungen an Architektur, Datenmodell oder
+Konventionen diese Datei mit aktualisieren.**
+
+## Was ist WaidLabel?
+
+Selbst gehostete Web-App für Etiketten (Wildfleisch, Wildbratwurst) auf NIIMBOT-Druckern.
+Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
+[exaMaru](https://github.com/rocksandclouds/exaMaru). Sprache der Oberfläche: Deutsch.
+
+## Architektur-Entscheidungen
+
+| Thema | Entscheidung | Grund |
+|---|---|---|
+| Druck | **Im Browser** (Web Bluetooth/Serial via `@mmote/niimbluelib`), Server druckt nicht | wie niimblue; braucht HTTPS (Reverse Proxy) |
+| Fachlogik | Im Frontend (`frontend/src/app/core`): Platzhalter, Formatierung, Rendering; Server = Ablage | spätere Standalone-App (Capacitor/iOS) möglich |
+| Datenschicht | Interface `DataStore` (`core/datastore.ts`), aktuell `HttpDataStore` | austauschbar (z. B. lokale DB in einer App) |
+| Backend | Python ≥ 3.11, FastAPI, SQLAlchemy 2, Alembic (`waidlabel/migrations`), **SQLite** | einfach zu sichern; `WAIDLABEL_DATABASE_URL` erlaubt anderes |
+| Benutzer | **kein Login** (Heimnetz, Wunsch Nutzer) | |
+| Frontend | Svelte 5 + Vite + Bootstrap; **niimblue-Quellcode vendored** unter `frontend/src` (MIT) | Designer/Druckdialog wiederverwenden |
+| Templates | niimblue-Format `ExportedLabelTemplate` (`canvas` = Fabric-JSON, `label` = Größe/Druckrichtung) | Import/Export mit niim.blue |
+| Build | Frontend wird **im Container** gebaut (`deploy/build-frontend.sh`, portables Node in `.node/`, node_modules danach gelöscht); Ausgabe `waidlabel/web/dist` (nicht im Git) | keine Release-Pipeline nötig |
+| Assets | Schriften/Icons (niimblue-Stores `userFonts`/`userIcons`) + Piktogramme in `settings` (`assets_*`), Sync in `core/assetSync.ts` (Server gewinnt) | auf allen Geräten gleich |
+| Deployment | `deploy/pve/waidlabel-lxc.sh` (Host, Community-Scripts-Stil, aus exaMaru übernommen), `deploy/install.sh` (idempotent = Update), `update.sh`, `backup.sh`, systemd-Units | |
+
+## Änderungen am vendored niimblue-Code (bei niimblue-Updates nachziehen!)
+
+Markiert mit `WaidLabel` im Code:
+* `components/dialogs/PrintPreview.svelte`: Props `pages` (Liste `{variables, quantity}`) und
+  `onPrinted`; Anzahl je Seite; `applyPictograms` nach `canvasPreprocess`.
+* `components/LabelDesigner.svelte`: Props `initialLabel`, `onSave`, `previewVariables`,
+  `extraVariables` (eingebetteter Modus: Speichern-Button statt localStorage-Menü, kein Hash-Import).
+* `components/designer-controls/VariableInsertControl.svelte`: WaidLabel-Platzhalter einfügen.
+* `utils/i18n.ts`: Standardsprache Deutsch. `types.ts`: Typ `PrintPage`.
+* `App.svelte`, `index.ts`, `index.html`, `vite.config.ts` (outDir, Dev-Proxy) ersetzt/angepasst;
+  `MainPage.svelte` ungenutzt. Fehlende Bootstrap-Teile in `src/app/app.scss`.
+
+## Datenmodell (`waidlabel/models.py`)
+
+* `master_items` – kind (`species`/`cut`/`sausage_type`/`sausage_style`), name, sort, active, group (Zuschnitt-Gruppe)
+* `recipes` – sausage_type, sausage_style, ingredients (Namen, keine FKs)
+* `templates` – name, kind (`meat`/`sausage`/`any`), width_mm/height_mm (aus px / 8), label (JSON), thumbnail, is_default
+* `print_jobs` – kind, title, template_id (SET NULL), template_name, production_date (YYYY-MM-DD), data (JSON), label_count, reprint_of
+  * meat: `{species, items: [{cut, weight_g, quantity}]}`
+  * sausage: `{sausage_type, sausage_style, title, ingredients, weight, quantity}`
+* `settings` – key/JSON: `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons`, `assets_pictograms` (`[{name, keywords, data}]`)
+
+Seeds (`waidlabel/seed.py`) nur in leere Bereiche; `waidlabel init` = migrate + seed.
+
+## Platzhalter (`frontend/src/app/core/placeholders.ts`)
+
+`{bezeichnung} {tier} {datum} {gewicht} {teilstueck} {gewicht_g} {gewicht_kg} {nr} {sorte}
+{zubereitung} {zutaten} {anzahl}` + Betriebsfelder (`settings.business_fields`) + niimblue `{dt|FORMAT}`.
+Gewicht: Eingabe `885`, `885 g`, `1,24 kg`, `1,24` (= kg); Ausgabe < 1 kg in g, sonst kg.
+
+**Piktogramme:** Textfeld mit `{piktogramme}` / `{piktogramme|9mm}` / `{piktogramme|60}` (Höhe)
+wird in `core/pictograms.ts#applyPictograms` durch Bilder ersetzt (Breite/Ausrichtung vom Textfeld).
+Zuordnung `matchPictograms`: Text an `, ; / + & ( ) und mit` trennen, je Teil längster passender
+Suchbegriff. Fleisch: Tierart; Wurst: Zutaten, sonst Sorte. Bilder kommen als JSON in der
+Variable `__piktogramme`. SVGs ohne width/height werden beim Upload normalisiert.
+
+## Projektstruktur
+
+```
+waidlabel/            config, db, models, schemas, seed, backup, cli, migrations/, pictograms/
+  web/                app.py (SPA + /api), routes_{master,templates,history,settings,assets}.py
+frontend/src/         niimblue (vendored) + app/ (WaidLabel: core/, pages/, components/, app.scss)
+deploy/               install.sh, build-frontend.sh, update.sh, backup.sh, waidlabel-cli.sh, systemd/, pve/
+tests/                pytest (API); frontend: vitest (*.test.ts), svelte-check
+docs/                 INSTALL.md, Logos
+```
+
+## Tests
+
+`.venv/bin/pytest`, `.venv/bin/pyflakes waidlabel tests`, `cd frontend && npm test && npx svelte-check`.
+UI-Tests: Playwright gegen `waidlabel serve` (Chromium im Container: `/usr/bin/chromium`).

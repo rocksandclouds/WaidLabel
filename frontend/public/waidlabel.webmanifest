@@ -1,0 +1,9 @@
+{
+  "name": "WaidLabel",
+  "short_name": "WaidLabel",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#3d7a3a",
+  "icons": [{ "src": "favicon-512.png", "sizes": "512x512", "type": "image/png" }]
+}

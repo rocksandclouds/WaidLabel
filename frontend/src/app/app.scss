@@ -1,0 +1,232 @@
+// Bootstrap-Komponenten, die niimblue nicht einbindet (siehe styles/style.scss)
+@import "bootstrap/scss/functions";
+@import "bootstrap/scss/variables";
+@import "bootstrap/scss/variables-dark";
+@import "bootstrap/scss/maps";
+@import "bootstrap/scss/mixins";
+@import "bootstrap/scss/utilities";
+@import "bootstrap/scss/nav";
+@import "bootstrap/scss/navbar";
+@import "bootstrap/scss/card";
+@import "bootstrap/scss/list-group";
+@import "bootstrap/scss/badge";
+@import "bootstrap/scss/tables";
+@import "bootstrap/scss/spinners";
+@import "bootstrap/scss/placeholders";
+
+// ---------------------------------------------------------------- WaidLabel-Theme
+// Farben angelehnt an Jagd-Logos: Waldgrün + Geweih-Braun auf warmem Off-White
+:root,
+[data-bs-theme="light"] {
+  --wl-green: #39582d;
+  --wl-green-hover: #2d4723;
+  --wl-green-soft: #e6eedf;
+  --wl-brown: #8f5f27;
+  --wl-brown-soft: #f3eadf;
+  --wl-antler: #efe2cf;
+  --wl-surface: #ffffff;
+  --wl-bg: #f6f4ef;
+  --wl-shadow: 0 1px 2px rgba(40, 35, 20, 0.06), 0 6px 20px rgba(40, 35, 20, 0.06);
+  --wl-accent: var(--wl-green);
+  --wl-accent-soft: #a9c39c;
+
+  --bs-body-bg: var(--wl-bg);
+  --bs-body-color: #2b2a26;
+  --bs-secondary-color: rgba(43, 42, 38, 0.65);
+  --bs-border-color: #e3dfd5;
+  --bs-tertiary-bg: #efece5;
+  --bs-link-color: var(--wl-green);
+  --bs-link-color-rgb: 57, 88, 45;
+  --bs-link-hover-color: var(--wl-green-hover);
+  --bs-link-hover-color-rgb: 45, 71, 35;
+  --bs-border-radius: 0.6rem;
+  --bs-border-radius-lg: 0.8rem;
+  --bs-border-radius-sm: 0.45rem;
+}
+
+[data-bs-theme="dark"] {
+  --wl-green: #7fae69;
+  --wl-green-hover: #93c27c;
+  --wl-green-soft: #24311f;
+  --wl-brown: #c99459;
+  --wl-brown-soft: #33281b;
+  --wl-antler: #1d211b;
+  --wl-surface: #1d211b;
+  --wl-bg: #131612;
+  --wl-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --wl-accent-soft: #3f5a35;
+
+  --bs-body-bg: var(--wl-bg);
+  --bs-border-color: #2f352c;
+  --bs-tertiary-bg: #252a22;
+  --bs-link-color: var(--wl-green);
+  --bs-link-color-rgb: 127, 174, 105;
+  --bs-link-hover-color: var(--wl-green-hover);
+}
+
+body {
+  background: var(--wl-bg);
+}
+
+h2.h4 {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+h2.h4 > .mdi {
+  color: var(--wl-brown);
+}
+
+// Navigation
+.wl-navbar {
+  background: color-mix(in srgb, var(--wl-surface) 88%, transparent);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--bs-border-color);
+  --bs-navbar-color: var(--bs-secondary-color);
+  --bs-navbar-hover-color: var(--bs-body-color);
+  --bs-navbar-active-color: var(--wl-green);
+}
+
+.wl-navbar .nav-link {
+  border-radius: 999px;
+  padding: 0.4rem 0.85rem !important;
+  font-weight: 500;
+}
+
+.wl-navbar .nav-link.active {
+  background: var(--wl-green-soft);
+  font-weight: 600;
+}
+
+// Karten
+.card {
+  --bs-card-bg: var(--wl-surface);
+  --bs-card-border-color: transparent;
+  --bs-card-cap-bg: transparent;
+  box-shadow: var(--wl-shadow);
+}
+
+.card-header {
+  border-bottom-color: var(--bs-border-color);
+}
+
+.list-group {
+  --bs-list-group-bg: var(--wl-surface);
+  --bs-list-group-border-color: var(--bs-border-color);
+  box-shadow: var(--wl-shadow);
+}
+
+.list-group-item-success {
+  --bs-list-group-bg: var(--wl-green-soft);
+  --bs-list-group-color: var(--bs-body-color);
+  --bs-list-group-border-color: var(--bs-border-color);
+}
+
+.border-success {
+  border-color: var(--wl-green) !important;
+}
+
+// Buttons: Grün als Hauptfarbe
+.btn {
+  --bs-btn-border-radius: 0.6rem;
+  font-weight: 500;
+}
+
+.btn-primary,
+.btn-success {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: var(--wl-green);
+  --bs-btn-border-color: var(--wl-green);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: var(--wl-green-hover);
+  --bs-btn-hover-border-color: var(--wl-green-hover);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--wl-green-hover);
+  --bs-btn-active-border-color: var(--wl-green-hover);
+  --bs-btn-disabled-color: #fff;
+  --bs-btn-disabled-bg: var(--wl-green);
+  --bs-btn-disabled-border-color: var(--wl-green);
+}
+
+[data-bs-theme="dark"] .btn-primary,
+[data-bs-theme="dark"] .btn-success {
+  --bs-btn-color: #10140e;
+  --bs-btn-hover-color: #10140e;
+  --bs-btn-active-color: #10140e;
+  --bs-btn-disabled-color: #10140e;
+}
+
+.btn-outline-primary,
+.btn-outline-success {
+  --bs-btn-color: var(--wl-green);
+  --bs-btn-border-color: color-mix(in srgb, var(--wl-green) 45%, transparent);
+  --bs-btn-hover-color: var(--wl-green);
+  --bs-btn-hover-bg: var(--wl-green-soft);
+  --bs-btn-hover-border-color: var(--wl-green);
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: var(--wl-green);
+  --bs-btn-active-border-color: var(--wl-green);
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: var(--bs-body-color);
+  --bs-btn-border-color: var(--bs-border-color);
+  --bs-btn-hover-color: var(--bs-body-color);
+  --bs-btn-hover-bg: var(--bs-tertiary-bg);
+  --bs-btn-hover-border-color: var(--bs-border-color);
+  background: var(--wl-surface);
+}
+
+.form-control,
+.form-select {
+  background-color: var(--wl-surface);
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus {
+  border-color: var(--wl-green);
+  box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--wl-green) 22%, transparent);
+}
+
+.form-check-input:checked {
+  background-color: var(--wl-green);
+  border-color: var(--wl-green);
+}
+
+.nav-tabs .nav-link.active {
+  color: var(--wl-green);
+  font-weight: 600;
+}
+
+.nav-tabs .nav-link {
+  color: var(--bs-secondary-color);
+}
+
+// Etiketten für Art (Fleisch/Wurst)
+.wl-badge-meat {
+  background: var(--wl-brown-soft);
+  color: var(--wl-brown);
+}
+
+.wl-badge-sausage {
+  background: var(--wl-green-soft);
+  color: var(--wl-green);
+}
+
+.progress-bar {
+  background-color: var(--wl-green);
+}
+
+// Größere Touch-Ziele (Tablet in der Wildkammer)
+.btn-lg {
+  min-height: 3.25rem;
+}
+
+// Schwarze Piktogramme im Dunkelmodus hell darstellen
+[data-bs-theme="dark"] .wl-pic {
+  filter: invert(1);
+}

@@ -1,0 +1,87 @@
+<script lang="ts">
+  import BrowserWarning from "$/components/basic/BrowserWarning.svelte";
+  import MdIcon from "$/components/basic/MdIcon.svelte";
+  import PrinterConnector from "$/components/PrinterConnector.svelte";
+  import AppConfirm from "$/components/dialogs/AppConfirm.svelte";
+  import AppPrompt from "$/components/dialogs/AppPrompt.svelte";
+  import { router } from "$/app/core/router.svelte";
+  import History from "$/app/pages/History.svelte";
+  import Home from "$/app/pages/Home.svelte";
+  import MasterData from "$/app/pages/MasterData.svelte";
+  import MeatWizard from "$/app/pages/MeatWizard.svelte";
+  import SausageWizard from "$/app/pages/SausageWizard.svelte";
+  import Settings from "$/app/pages/Settings.svelte";
+  import TemplateEditor from "$/app/pages/TemplateEditor.svelte";
+  import Templates from "$/app/pages/Templates.svelte";
+  import Logo from "$/app/components/Logo.svelte";
+  import type { MaterialIcon } from "material-icons";
+
+  const NAV: [string, string, MaterialIcon][] = [
+    ["/fleisch", "Wildfleisch", "restaurant"],
+    ["/bratwurst", "Bratwurst", "kebab_dining"],
+    ["/historie", "Historie", "history"],
+    ["/templates", "Templates", "label"],
+    ["/stammdaten", "Stammdaten", "category"],
+    ["/einstellungen", "Einstellungen", "settings"],
+  ];
+
+  let navOpen = $state(false);
+  const path = $derived(router.path);
+  const editId = $derived(/^\/templates\/(\d+)$/.exec(path)?.[1]);
+  // Wizard bei erneutem Aufruf (z. B. Nachdruck aus der Historie) neu aufbauen
+  const pageKey = $derived(`${router.path}?${router.query}`);
+
+  $effect(() => {
+    void path;
+    navOpen = false;
+  });
+</script>
+
+<nav class="navbar navbar-expand-lg sticky-top wl-navbar">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="#/" aria-label="WaidLabel – Start"><Logo size={34} /></a>
+    <div class="order-lg-last ms-auto me-2 me-lg-0">
+      <PrinterConnector />
+    </div>
+    <button class="navbar-toggler" aria-label="Menü" onclick={() => (navOpen = !navOpen)}>
+      <span class="navbar-toggler-icon"></span>
+    </button>
+    <div class="collapse navbar-collapse" class:show={navOpen}>
+      <ul class="navbar-nav me-auto">
+        {#each NAV as [href, label, icon] (href)}
+          <li class="nav-item">
+            <a class="nav-link {path.startsWith(href) ? 'active' : ''}" href="#{href}"><MdIcon {icon} /> {label}</a>
+          </li>
+        {/each}
+      </ul>
+    </div>
+  </div>
+</nav>
+
+<main class="container-xl py-3">
+  <BrowserWarning />
+  {#key pageKey}
+    {#if path === "/"}
+      <Home />
+    {:else if path === "/fleisch"}
+      <MeatWizard />
+    {:else if path === "/bratwurst"}
+      <SausageWizard />
+    {:else if path === "/historie"}
+      <History />
+    {:else if path === "/templates"}
+      <Templates />
+    {:else if editId}
+      <TemplateEditor id={Number(editId)} />
+    {:else if path === "/stammdaten"}
+      <MasterData />
+    {:else if path === "/einstellungen"}
+      <Settings />
+    {:else}
+      <div class="alert alert-warning">Seite nicht gefunden. <a href="#/">Zur Startseite</a></div>
+    {/if}
+  {/key}
+</main>
+
+<AppPrompt />
+<AppConfirm />
