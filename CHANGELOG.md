@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.1.1 – 2026-12-13
+
+### Rezepte
+- Hausrezepte **Merguez**, **Nürnberger**, **Gyros** und **Feuerwurst** (auf 1 kg Gesamtmasse umgerechnet,
+  Reh als `{sorte}`, Gewürzmischungen/Chili/Paprika unter „Gewürze“). Bestehende Installationen bekommen sie per
+  Migration `0003` vor die vorhandenen Zubereitungen, sofern es den Namen noch nicht gibt
+
 ## v1.1.0 – 2026-12-13
 
 ### Rezepte

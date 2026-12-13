@@ -179,7 +179,7 @@ def test_master_restore_defaults(client):
     client.post("/api/master/sausage_style", json={"name": "Eigene", "recipe": [{"name": "y"}]})
     restored = client.post("/api/master/sausage_style/restore-defaults").json()
     names = [s["name"] for s in restored]
-    assert "Geändert" not in names and "Eigene" not in names and names[0] == "Klassisch (grob)"
+    assert "Geändert" not in names and "Eigene" not in names and names[0] == "Merguez"
     assert all(s["recipe"] for s in restored)
 
 
@@ -251,3 +251,40 @@ def test_migration_text_to_recipe(tmp_path):
     ]
     cols = [r[1] for r in con.execute("PRAGMA table_info(master_items)")]
     assert "ingredients" not in cols and "recipe" in cols
+
+
+def test_migration_house_recipes(tmp_path):
+    """0002 → 0003: Hausrezepte kommen vor die bestehenden Zubereitungen, vorhandene Namen bleiben unberührt;
+    eine leere Datenbank bleibt leer (der Seed legt dort alles an)."""
+    import sqlite3
+
+    from alembic import command
+    from alembic.config import Config
+
+    def cfg_for(db):
+        cfg = Config()
+        cfg.set_main_option("script_location", "waidlabel/migrations")
+        cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db}")
+        return cfg
+
+    db = tmp_path / "m.db"
+    cfg = cfg_for(db)
+    command.upgrade(cfg, "0002")
+    con = sqlite3.connect(db)
+    con.execute("INSERT INTO master_items (kind, name, sort, active, recipe) VALUES "
+                "('sausage_style', 'Klassisch', 0, 1, NULL), ('sausage_style', 'Gyros', 10, 1, '[]')")
+    con.commit()
+    con.close()
+    command.upgrade(cfg, "head")
+    con = sqlite3.connect(db)
+    rows = con.execute("SELECT name, recipe FROM master_items WHERE kind = 'sausage_style' ORDER BY sort").fetchall()
+    assert [r[0] for r in rows] == ["Merguez", "Nürnberger", "Feuerwurst", "Klassisch", "Gyros"]
+    assert rows[-1][1] == "[]"
+    merguez = json.loads(rows[0][1])
+    assert merguez[0] == {"name": "{sorte}", "grams": 695.8, "show_percent": True, "label_group": None,
+                          "fat_percent": None}
+    assert round(sum(r["grams"] for r in merguez), 1) == 1000
+
+    empty = tmp_path / "e.db"
+    command.upgrade(cfg_for(empty), "head")
+    assert sqlite3.connect(empty).execute("SELECT count(*) FROM master_items").fetchone()[0] == 0

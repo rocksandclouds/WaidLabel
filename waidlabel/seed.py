@@ -66,7 +66,30 @@ def _base(meat: float, speck: float, salz: float = 18) -> list[dict]:
     return [_r(S, meat), _r(SPECK, speck, fat=SPECK_FETT), _r(SALZ, salz, pct=False)]
 
 
+FETT, KUTTER = "Schweinerückenfett", "Kutterhilfsmittel"
+
+
+def _fat(grams: float) -> dict:
+    return _r(FETT, grams, fat=SPECK_FETT)
+
+
+# Hausrezepte (Originalmengen auf 1 kg Gesamtmasse umgerechnet, ml Milch = g)
+HOUSE_STYLES: list[tuple[str, list[dict]]] = [
+    ("Merguez", [_r(S, 695.8), _fat(167), _r(SALZ, 13.9, pct=False),
+                 *_spices(("Merguez-Gewürzmischung", 16.7), ("Chili", 1.9)), _r("Brauner Zucker", 2.8, pct=False),
+                 _r(KUTTER, 4.5, pct=False), _r("Trinkwasser (Eis)", 27.8, pct=False), _r("Milch", 69.6)]),
+    ("Nürnberger", [_r(S, 726.5), _fat(174.4), _r(SALZ, 15.3, pct=False),
+                    *_spices(("Nürnberger Gewürzmischung", 6.5)), _r(KUTTER, 4.6, pct=False), _r("Milch", 72.7)]),
+    ("Gyros", [_r(S, 563.4), _fat(185.9), *_spices(("Gyros-Gewürzmischung", 11.3)), _r(SALZ, 4.2, pct=False),
+               _r(KUTTER, 4.2, pct=False), _r("Milch", 90.1), _r("Cheddar (Milch)", 140.8)]),
+    ("Feuerwurst", [_r(S, 527), _fat(218.7), _r(SALZ, 10.5, pct=False),
+                    *_spices(("Merguez-Gewürzmischung", 9.2), ("Chili", 6.6), ("Paprika Extra Rot", 4)),
+                    _r(KUTTER, 4, pct=False), _r("Brauner Zucker", 4, pct=False), _r("Milch", 84.3),
+                    _r("Käse (Milch)", 131.8)]),
+]
+
 SAUSAGE_STYLES: list[tuple[str, list[dict]]] = [
+    *HOUSE_STYLES,
     ("Klassisch (grob)", [*_base(600, 300), _r("Trinkwasser", 70, pct=False),
                           *_spices(("Pfeffer", 2.5), ("Muskat", 0.5), ("Knoblauch", 1)), _r("Dextrose", None, pct=False)]),
     ("Fein", [*_base(550, 300), _r("Trinkwasser", 120, pct=False),
