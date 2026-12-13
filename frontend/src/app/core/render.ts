@@ -5,6 +5,7 @@ import { applyPictograms } from "./pictograms";
 
 /** Template mit Variablen rendern (wie niimblues Druckvorschau, ohne Nachbearbeitung) → PNG-Data-URL */
 export const renderLabel = async (tpl: ExportedLabelTemplate, variables: Record<string, string>): Promise<string> => {
+  await document.fonts.ready;
   const canvas = new CustomCanvas(undefined, {
     width: tpl.label.size.width,
     height: tpl.label.size.height,

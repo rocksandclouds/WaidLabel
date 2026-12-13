@@ -20,7 +20,8 @@ Bluetooth oder USB – auf Basis von [niimblue](https://github.com/MultiMote/nii
 * **Historie** aller Druckaufträge, Nachdruck mit geändertem Datum per Klick
 * **Stammdaten** (Tierarten, Zuschnitte, Wurstsorten, Zubereitungen, Rezepte, Piktogramme) und
   feste Angaben (Betrieb, Adresse, Lagerhinweis) pflegbar
-* Eigene **Schriftarten** und **Logos/Icons**, zentral für alle Geräte
+* Eigene **Schriftarten** und **Logos/Icons**, zentral für alle Geräte; mitgeliefert: Schrift
+  **Josefin Sans** und die Produktlogos **WAIDFLEISCH** / **WAIDWURSCHT** (`waidlabel/logos/`)
 
 ## Installation (Proxmox VE, LXC)
 
@@ -55,3 +56,4 @@ cd frontend && npm ci && npm run dev                                  # Vite-Dev
 MIT. Enthält Code aus [niimblue](https://github.com/MultiMote/niimblue) (MIT, © MultiMote) unter
 `frontend/` (siehe `frontend/LICENSE.niimblue`). Start-Piktogramme von
 [game-icons.net](https://game-icons.net), CC BY 3.0 (siehe `waidlabel/pictograms/LICENSE.md`).
+Schrift Josefin Sans: SIL Open Font License (`tools/fonts/OFL.txt`).

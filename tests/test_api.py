@@ -62,6 +62,9 @@ def test_history(client):
     assert r.status_code == 201
     job = r.json()
     assert job["template_name"] == tpl["name"]
+    # Zeitstempel mit Zeitzone, damit der Browser ihn richtig in Ortszeit umrechnet
+    stored = client.get(f"/api/history/{job['id']}").json()
+    assert stored["created_at"].endswith(("Z", "+00:00"))
     page = client.get("/api/history", params={"kind": "meat"}).json()
     assert page["total"] == 1
     assert client.get("/api/history", params={"q": "nix"}).json()["total"] == 0
@@ -88,7 +91,7 @@ def test_spa_fallback(client):
 
 
 def test_assets(client):
-    assert client.get("/api/assets/fonts").json() == []
+    assert client.get("/api/assets/fonts").json() == []  # Schriften: keine Startdaten
     font = {"family": "Hausschrift", "mimeType": "font/ttf", "gzippedDataB64": "H4sI"}
     assert client.put("/api/assets/fonts", json=[font]).status_code == 200
     assert client.get("/api/assets/fonts").json() == [font]
@@ -103,4 +106,15 @@ def test_pictograms_seeded(client):
     assert by_name["Reh"]["data"].startswith("data:image/svg+xml;base64,")
     meat = client.get("/api/templates", params={"kind": "meat"}).json()[0]
     label = client.get(f"/api/templates/{meat['id']}").json()["label"]
-    assert any(o["text"].startswith("{piktogramme|") for o in label["canvas"]["objects"])
+    assert any(o.get("text", "").startswith("{piktogramme|") for o in label["canvas"]["objects"])
+
+
+def test_logos_seeded(client):
+    icons = client.get("/api/assets/icons").json()
+    assert {"WAIDFLEISCH", "WAIDWURSCHT"} <= {i["name"] for i in icons}
+    assert all(i["data"].startswith("<svg") for i in icons)
+    tpl = client.get("/api/templates", params={"kind": "sausage"}).json()[0]
+    objects = client.get(f"/api/templates/{tpl['id']}").json()["label"]["canvas"]["objects"]
+    logo = next(o for o in objects if o["type"] == "Image")
+    assert logo["src"].startswith("data:image/svg+xml;base64,")
+    assert all(o["fontFamily"] == "Josefin Sans Variable" for o in objects if o["type"] == "Textbox")
