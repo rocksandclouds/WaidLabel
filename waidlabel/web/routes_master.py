@@ -11,6 +11,10 @@ from ..schemas import (
 router = APIRouter(prefix="/api", tags=["Stammdaten"])
 
 
+def _recipe(body: MasterItemIn) -> list[dict] | None:
+    return [r.model_dump() for r in body.recipe] if body.recipe else None
+
+
 @router.get("/master/{kind}", response_model=list[MasterItemOut])
 def list_items(kind: MasterKind, include_inactive: bool = False, db: Session = Depends(get_db)):
     q = select(MasterItem).where(MasterItem.kind == kind)
@@ -25,7 +29,7 @@ def create_item(kind: MasterKind, body: MasterItemIn, db: Session = Depends(get_
     if sort is None:
         sort = (db.scalar(select(func.max(MasterItem.sort)).where(MasterItem.kind == kind)) or 0) + 10
     item = MasterItem(
-        kind=kind, name=body.name, sort=sort, active=body.active, group=body.group, ingredients=body.ingredients
+        kind=kind, name=body.name, sort=sort, active=body.active, group=body.group, recipe=_recipe(body)
     )
     db.add(item)
     db.commit()
@@ -45,7 +49,7 @@ def update_item(kind: MasterKind, item_id: int, body: MasterItemIn, db: Session 
     item.name = body.name
     item.active = body.active
     item.group = body.group
-    item.ingredients = body.ingredients
+    item.recipe = _recipe(body)
     if body.sort is not None:
         item.sort = body.sort
     db.commit()

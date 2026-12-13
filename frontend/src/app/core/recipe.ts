@@ -1,4 +1,5 @@
 import { parseWeight } from "./placeholders";
+import type { RecipeRow } from "./types";
 
 /** Eine Zutat im Mengen-Schritt; grams = null → ohne Mengenangabe (z. B. Gewürze) */
 export interface AmountRow {
@@ -6,46 +7,68 @@ export interface AmountRow {
   grams: number | null;
 }
 
-/** Zutatenliste an Kommas trennen, aber nicht innerhalb von Klammern ("Gewürze (Majoran, Kümmel)") */
-const splitTopLevel = (text: string): string[] => {
-  const parts: string[] = [];
-  let depth = 0;
-  let current = "";
-  for (const ch of text) {
-    if (ch === "(") depth++;
-    if (ch === ")") depth = Math.max(0, depth - 1);
-    if (ch === "," && depth === 0) {
-      parts.push(current);
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  parts.push(current);
-  return parts.map((p) => p.trim()).filter(Boolean);
-};
+/** Rezeptmengen beziehen sich auf diese Referenzmasse (g) */
+export const REFERENCE_GRAMS = 1000;
 
-/**
- * Zeilen für den Mengen-Schritt aus der Zutaten-Vorlage der Zubereitung.
- * Prozentangaben werden entfernt; {sorte} wird bei Mischungen ("Reh/Wildschwein") in einzelne Zeilen aufgeteilt.
- */
-export const rowsFromTemplate = (template: string | null | undefined, sausageType: string): AmountRow[] => {
-  const sorts = sausageType
+const sortsOf = (sausageType: string): string[] =>
+  sausageType
     .split("/")
     .map((s) => s.trim())
     .filter(Boolean);
+
+/**
+ * Rezept der Zubereitung → Zeilen für eine Charge mit `totalGrams` Gesamtmasse.
+ * {sorte} wird ersetzt; Mischsorten ("Reh/Wildschwein") werden in Einzelzeilen mit gleichen Teilen aufgeteilt.
+ */
+export const expandRecipe = (
+  recipe: RecipeRow[] | null | undefined,
+  sausageType: string,
+  totalGrams = REFERENCE_GRAMS,
+): AmountRow[] => {
+  const factor = totalGrams / REFERENCE_GRAMS;
+  const sorts = sortsOf(sausageType);
+  const scale = (g: number | null, parts = 1) => (g === null ? null : Math.round(((g * factor) / parts) * 10) / 10);
   const rows: AmountRow[] = [];
-  for (const part of splitTopLevel(template ?? "")) {
-    const name = part.replace(/^\d+(?:[.,]\d+)?\s*%\s*/, "").trim();
-    if (!name) continue;
-    if (name.includes("{sorte}") && sorts.length > 0) {
-      for (const s of sorts) rows.push({ name: name.replaceAll("{sorte}", s), grams: null });
+  for (const r of recipe ?? []) {
+    if (r.name.includes("{sorte}") && sorts.length > 1) {
+      for (const s of sorts) rows.push({ name: r.name.replaceAll("{sorte}", s), grams: scale(r.grams, sorts.length) });
     } else {
-      rows.push({ name: name.replaceAll("{sorte}", sausageType.trim()), grams: null });
+      rows.push({ name: r.name.replaceAll("{sorte}", sausageType.trim()), grams: scale(r.grams) });
     }
   }
   return rows;
 };
+
+/**
+ * Tatsächliche Mengen einer Charge → Rezept je 1 kg (Summe der Zeilen mit Menge = Referenzmasse).
+ * Zeilen der Wurstsorte(n) werden wieder zu einer {sorte}-Zeile zusammengefasst (bei Mischsorten summiert),
+ * damit das Rezept für jede Sorte passt.
+ */
+export const recipeFromRows = (rows: AmountRow[], sausageType: string): RecipeRow[] => {
+  const named = rows.filter((r) => r.name.trim());
+  const total = totalGrams(named);
+  const sorts = sortsOf(sausageType);
+  const perKg = (g: number) => Math.round((g / total) * REFERENCE_GRAMS * 10) / 10;
+  const result: RecipeRow[] = [];
+  let sortRow: { name: string; grams: number | null } | null = null;
+  for (const r of named) {
+    const grams = r.grams && r.grams > 0 && total > 0 ? r.grams : null;
+    if (sorts.includes(r.name.trim())) {
+      if (!sortRow) {
+        sortRow = { name: "{sorte}", grams: null };
+        result.push(sortRow);
+      }
+      if (grams !== null) sortRow.grams = (sortRow.grams ?? 0) + grams;
+    } else {
+      result.push({ name: r.name.trim(), grams });
+    }
+  }
+  return result.map((r) => ({ name: r.name, grams: r.grams === null ? null : perKg(r.grams) }));
+};
+
+/** Zutatenliste direkt aus dem Rezept (ohne Charge) */
+export const ingredientsFromRecipe = (recipe: RecipeRow[] | null | undefined, sausageType: string): string =>
+  ingredientsFromAmounts(expandRecipe(recipe, sausageType));
 
 const pct = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
 const pctSmall = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 });

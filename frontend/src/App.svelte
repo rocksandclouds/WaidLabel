@@ -14,6 +14,7 @@
   import TemplateEditor from "$/app/pages/TemplateEditor.svelte";
   import Templates from "$/app/pages/Templates.svelte";
   import Logo from "$/app/components/Logo.svelte";
+  import AppFooter from "$/app/components/AppFooter.svelte";
   import FoodIcon from "$/app/components/FoodIcon.svelte";
   import PrinterStatus from "$/app/components/PrinterStatus.svelte";
   import { theme } from "$/app/core/theme.svelte";
@@ -95,6 +96,8 @@
     {/if}
   {/key}
 </main>
+
+<AppFooter />
 
 <AppPrompt />
 <AppConfirm />

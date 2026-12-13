@@ -1,0 +1,9 @@
+# Bilder/Icons/Piktogramme: kein Mehrwert für den Code-Graphen, teure Vision-Extraktion
+*.png
+*.svg
+# Lizenztexte und reine SVG-Pfaddaten
+tools/fonts/OFL.txt
+tools/antler-paths.txt
+tools/roe-head.txt
+waidlabel/pictograms/LICENSE.md
+graphify-out/

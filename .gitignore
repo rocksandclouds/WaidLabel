@@ -9,3 +9,4 @@ frontend/node_modules/
 waidlabel/web/dist/
 .node/
 .waidlabel-version
+graphify-out/

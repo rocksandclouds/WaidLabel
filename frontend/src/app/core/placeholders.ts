@@ -116,14 +116,6 @@ export const meatPages = (
     }));
 };
 
-/** Zutaten-Vorlage der Zubereitung mit Sorte füllen ({sorte}) */
-export const fillIngredients = (template: string | null | undefined, sausageType: string): string =>
-  (template ?? "").replaceAll("{sorte}", sausageType.trim());
-
-/** Umkehrung zum Speichern in der Zubereitung: Sortenname wieder durch {sorte} ersetzen */
-export const toIngredientTemplate = (ingredients: string, sausageType: string): string =>
-  sausageType.trim() ? ingredients.replaceAll(sausageType.trim(), "{sorte}") : ingredients;
-
 /** Vorschlag für die Bezeichnung, z. B. "Reh-Bratwurst" oder "Bratwurst (Reh/Wildschwein gemischt)" */
 export const sausageTitle = (sausageType: string): string => {
   const t = sausageType.trim();

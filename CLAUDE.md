@@ -51,7 +51,7 @@ Markiert mit `WaidLabel` im Code:
 ## Datenmodell (`waidlabel/models.py`)
 
 * `master_items` – kind (`species`/`cut`/`sausage_type`/`sausage_style`), name, sort, active, group (Zuschnitt-Gruppe),
-  ingredients (nur Zubereitungen: Zutaten-Vorlage, `{sorte}` = Wurstsorte; ersetzt frühere Rezepte)
+  recipe (nur Zubereitungen: JSON `[{name, grams|null}]` in g **je 1 kg** Wurstmasse, `{sorte}` = Wurstsorte)
 * `templates` – name, kind (`meat`/`sausage`/`any`), width_mm/height_mm (aus px / 8), label (JSON), thumbnail, is_default
 * `print_jobs` – kind, title, template_id (SET NULL), template_name, production_date (YYYY-MM-DD), data (JSON), label_count, reprint_of
   * meat: `{species, items: [{cut, weight_g, quantity}]}`
@@ -61,7 +61,7 @@ Markiert mit `WaidLabel` im Code:
 
 Seeds (`waidlabel/seed.py`, `MASTER_DEFAULTS`, `DEFAULT_TEMPLATES`: 50×30 und 50×70 quer mit Druckrichtung `left`) nur in leere Bereiche; Ausnahme: nie bearbeitete Standard-Templates (`is_default`, PATCH setzt es auf false) werden aktualisiert; `POST /api/templates/restore-defaults` (Knopf unter Templates) setzt sie gezielt zurück. Stammdaten: `POST /api/master/{kind}/restore-defaults`, Mehrfach-Löschen `POST /api/master/{kind}/delete`, Piktogramme: `POST /api/assets/pictograms/restore-defaults` (je Reiter „Standard wiederherstellen“, ersetzt alles).
 
-**Migrationen:** Bis zur ersten produktiven Installation wird `0001_initial` direkt angepasst (Container neu anlegen); danach nur noch neue Revisionen. `waidlabel init` = migrate + seed.
+**Migrationen:** Seit v1.0.0 nur noch neue Revisionen (`0002_style_recipe`: Zutatentext → Rezept), nie bestehende ändern; jede Migration mit Test (alembic upgrade auf Zwischenstand, Daten einfügen, upgrade head). `waidlabel init` = migrate + seed.
 
 ## Platzhalter (`frontend/src/app/core/placeholders.ts`)
 
@@ -75,8 +75,9 @@ Zuordnung `matchPictograms`: Text an `, ; / + & ( ) und mit` trennen, je Teil l�
 Suchbegriff. Fleisch: Tierart; Wurst: Zutaten, sonst Sorte. Bilder kommen als JSON in der
 Variable `__piktogramme`. SVGs ohne width/height werden beim Upload normalisiert.
 
-**Mengen → Zutatenliste** (`core/recipe.ts`): Bratwurst-Wizard-Schritt „Mengen“; Zeilen aus der
-Zubereitungs-Vorlage (`{sorte}` bei Mischsorten „Reh/Wildschwein“ in Einzelzeilen). Anteile = Menge/Gesamt,
+**Mengen → Zutatenliste** (`core/recipe.ts`): Bratwurst-Wizard-Schritt „Mengen“; Rezept (je 1 kg) wird auf die
+Gesamtmenge hochgerechnet (`expandRecipe`, `{sorte}` bei Mischsorten hälftig in Einzelzeilen); „Als Rezept speichern“
+rechnet auf 1 kg zurück (`recipeFromRows`, Sorten-Zeilen → eine `{sorte}`-Zeile). Anteile = Menge/Gesamt,
 absteigend nach Gewicht (LMIV), Zutaten ohne Menge danach ohne Prozent; ganze Prozent, unter 1 % und
 zwischen 99 und 100 % eine Nachkommastelle (nie „100%“ bei weiteren Zutaten).
 
@@ -92,7 +93,14 @@ tests/                pytest (API); frontend: vitest (*.test.ts), svelte-check
 docs/                 INSTALL.md, Logos
 ```
 
+## Version & Release
+
+Version in `waidlabel/__init__.py`, `pyproject.toml`, `frontend/package.json` (alle gleich halten); Anzeige in der
+Fußzeile (`__WAIDLABEL_VERSION__` aus package.json, Hinweis bei abweichender Server-Version). Änderungen in
+`CHANGELOG.md`, Release = Git-Tag `vX.Y.Z`.
+
 ## Tests
 
 `.venv/bin/pytest`, `.venv/bin/pyflakes waidlabel tests`, `cd frontend && npm test && npx svelte-check`.
 UI-Tests: Playwright gegen `waidlabel serve` (Chromium im Container: `/usr/bin/chromium`).
+Orientierung im Code: graphify (`graphify query "…"`, Graph in `graphify-out/`, nicht im Git).

@@ -46,30 +46,37 @@ CUTS = [
 
 SAUSAGE_TYPES = ["Reh", "Rotwild", "Damwild", "Wildschwein", "Biber", "Reh/Wildschwein"]
 
-# Zubereitungen mit Zutaten-Vorlage; {sorte} wird im Wizard durch die Wurstsorte ersetzt.
-# Mengenangaben sind Beispiele und müssen an das eigene Rezept angepasst werden.
-SAUSAGE_STYLES = [
-    ("Klassisch (grob)", "60% {sorte}, 30% Schweinerückenspeck, Trinkwasser, Speisesalz, Gewürze, Dextrose"),
-    ("Fein", "55% {sorte}, 30% Schweinerückenspeck, Trinkwasser, Speisesalz, Gewürze, Phosphat"),
-    ("Nürnberger Art", "60% {sorte}, 30% Schweinerückenspeck, Speisesalz, Gewürze (u. a. Majoran)"),
+# Zubereitungen mit Rezept: Mengen in g je 1 kg Wurstmasse, None = ohne Mengenangabe (z. B. Gewürze).
+# {sorte} wird im Wizard durch die Wurstsorte ersetzt. Die Mengen sind Beispiele und müssen an das
+# eigene Rezept angepasst werden.
+S, SPECK, SALZ = "{sorte}", "Schweinerückenspeck", "Speisesalz"
+SAUSAGE_STYLES: list[tuple[str, list[tuple[str, float | None]]]] = [
+    ("Klassisch (grob)", [(S, 600), (SPECK, 300), ("Trinkwasser", 80), (SALZ, 18), ("Gewürze", None), ("Dextrose", None)]),
+    ("Fein", [(S, 550), (SPECK, 300), ("Trinkwasser", 130), (SALZ, 18), ("Gewürze", None), ("Phosphat", None)]),
+    ("Nürnberger Art", [(S, 620), (SPECK, 360), (SALZ, 18), ("Gewürze (u. a. Majoran)", None)]),
     ("Nürnberger mit Gouda",
-     "50% {sorte}, 25% Schweinerückenspeck, 10% Gouda (Milch), 5% Milch, Speisesalz, Gewürze, Phosphat"),
+     [(S, 500), (SPECK, 250), ("Gouda (Milch)", 100), ("Milch", 50), (SALZ, 18), ("Gewürze", None), ("Phosphat", None)]),
     ("Chili-Cheese",
-     "50% {sorte}, 25% Schweinerückenspeck, 10% Cheddar (Milch), Trinkwasser, Speisesalz, Chili, Gewürze"),
-    ("Käse", "50% {sorte}, 25% Schweinerückenspeck, 15% Emmentaler (Milch), Speisesalz, Gewürze"),
-    ("Kräuter", "60% {sorte}, 30% Schweinerückenspeck, Kräuter, Speisesalz, Gewürze"),
-    ("Bärlauch", "60% {sorte}, 30% Schweinerückenspeck, 3% Bärlauch, Speisesalz, Gewürze"),
-    ("Knoblauch", "60% {sorte}, 30% Schweinerückenspeck, Knoblauch, Speisesalz, Gewürze"),
-    ("Thüringer Art", "60% {sorte}, 30% Schweinerückenspeck, Speisesalz, Gewürze (u. a. Kümmel, Majoran)"),
-    ("Pfeffer", "60% {sorte}, 30% Schweinerückenspeck, 2% Pfeffer, Speisesalz, Gewürze"),
+     [(S, 500), (SPECK, 250), ("Cheddar (Milch)", 100), ("Trinkwasser", 80), (SALZ, 18), ("Chili", None), ("Gewürze", None)]),
+    ("Käse", [(S, 500), (SPECK, 300), ("Emmentaler (Milch)", 150), (SALZ, 18), ("Gewürze", None)]),
+    ("Kräuter", [(S, 620), (SPECK, 340), ("Kräuter", 20), (SALZ, 18), ("Gewürze", None)]),
+    ("Bärlauch", [(S, 600), (SPECK, 340), ("Bärlauch", 30), (SALZ, 18), ("Gewürze", None)]),
+    ("Knoblauch", [(S, 620), (SPECK, 340), ("Knoblauch", 10), (SALZ, 18), ("Gewürze", None)]),
+    ("Thüringer Art", [(S, 620), (SPECK, 360), (SALZ, 18), ("Gewürze (u. a. Kümmel, Majoran)", None)]),
+    ("Pfeffer", [(S, 620), (SPECK, 340), ("Pfeffer", 20), (SALZ, 18), ("Gewürze", None)]),
 ]
 
-# Startwerte je Bereich: (Gruppe, Name, Zutaten)
-MASTER_DEFAULTS: dict[str, list[tuple[str | None, str, str | None]]] = {
+
+def _recipe(rows: list[tuple[str, float | None]]) -> list[dict]:
+    return [{"name": n, "grams": g} for n, g in rows]
+
+
+# Startwerte je Bereich: (Gruppe, Name, Rezept)
+MASTER_DEFAULTS: dict[str, list[tuple[str | None, str, list[dict] | None]]] = {
     "species": [(None, n, None) for n in SPECIES],
     "cut": [(g, n, None) for g, n in CUTS],
     "sausage_type": [(None, n, None) for n in SAUSAGE_TYPES],
-    "sausage_style": [(None, n, i) for n, i in SAUSAGE_STYLES],
+    "sausage_style": [(None, n, _recipe(r)) for n, r in SAUSAGE_STYLES],
 }
 
 # Freie Felder für alle Labels (Platzhalter = key)
@@ -241,8 +248,8 @@ def restore_master(db: Session, kind: str) -> None:
     for item in db.scalars(select(MasterItem).where(MasterItem.kind == kind)):
         db.delete(item)
     db.flush()
-    for i, (group, name, ingredients) in enumerate(MASTER_DEFAULTS[kind]):
-        db.add(MasterItem(kind=kind, name=name, group=group, ingredients=ingredients, sort=i * 10, active=True))
+    for i, (group, name, recipe) in enumerate(MASTER_DEFAULTS[kind]):
+        db.add(MasterItem(kind=kind, name=name, group=group, recipe=recipe, sort=i * 10, active=True))
     db.commit()
 
 
@@ -273,8 +280,8 @@ def seed(db: Session) -> dict[str, int]:
     for kind, rows in MASTER_DEFAULTS.items():
         if not _empty(db, MasterItem, MasterItem.kind == kind):
             continue
-        for i, (group, name, ingredients) in enumerate(rows):
-            db.add(MasterItem(kind=kind, name=name, group=group, ingredients=ingredients, sort=i * 10, active=True))
+        for i, (group, name, recipe) in enumerate(rows):
+            db.add(MasterItem(kind=kind, name=name, group=group, recipe=recipe, sort=i * 10, active=True))
         added[kind] = len(rows)
 
     if _empty(db, Template):

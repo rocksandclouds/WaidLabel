@@ -1,3 +1,5 @@
+import json
+
 def test_health(client):
     assert client.get("/api/health").json()["status"] == "ok"
 
@@ -9,7 +11,8 @@ def test_seed_master_data(client):
     assert any(c["name"] == "Keule (mit Knochen)" and c["group"] == "Keule" for c in cuts)
     styles = client.get("/api/master/sausage_style").json()
     gouda = next(s for s in styles if s["name"] == "Nürnberger mit Gouda")
-    assert gouda["ingredients"].startswith("50% {sorte}")
+    assert gouda["recipe"][0] == {"name": "{sorte}", "grams": 500}
+    assert {"name": "Gewürze", "grams": None} in gouda["recipe"]
 
 
 def test_master_crud(client):
@@ -169,12 +172,12 @@ def test_restore_default_templates(client):
 
 def test_master_restore_defaults(client):
     styles = client.get("/api/master/sausage_style").json()
-    client.put(f"/api/master/sausage_style/{styles[0]['id']}", json={"name": "Geändert", "ingredients": "x"})
-    client.post("/api/master/sausage_style", json={"name": "Eigene", "ingredients": "y"})
+    client.put(f"/api/master/sausage_style/{styles[0]['id']}", json={"name": "Geändert", "recipe": [{"name": "x", "grams": 1}]})
+    client.post("/api/master/sausage_style", json={"name": "Eigene", "recipe": [{"name": "y"}]})
     restored = client.post("/api/master/sausage_style/restore-defaults").json()
     names = [s["name"] for s in restored]
     assert "Geändert" not in names and "Eigene" not in names and names[0] == "Klassisch (grob)"
-    assert all(s["ingredients"] for s in restored)
+    assert all(s["recipe"] for s in restored)
 
 
 def test_pictograms_restore_defaults(client):
@@ -203,3 +206,41 @@ def test_master_delete_many(client):
     assert not set(ids) & set(left) and len(left) == len(items) - 3
     # fremde Art wird nicht gelöscht
     assert other in [i["id"] for i in client.get("/api/master/species").json()]
+
+
+def test_recipe_validation(client):
+    r = client.post("/api/master/sausage_style", json={"name": "Neu", "recipe": [{"name": "Reh", "grams": -5}]})
+    assert r.status_code == 422
+    r = client.post("/api/master/sausage_style", json={"name": "Neu", "recipe": [{"name": "Reh", "grams": 700}, {"name": "Salz"}]})
+    assert r.json()["recipe"] == [{"name": "Reh", "grams": 700}, {"name": "Salz", "grams": None}]
+
+
+def test_migration_text_to_recipe(tmp_path):
+    """0001 → 0002: Zutatentext wird zum Rezept (Prozent → g je kg), Spalte ingredients entfällt."""
+    import sqlite3
+
+    from alembic import command
+    from alembic.config import Config
+
+    db = tmp_path / "m.db"
+    cfg = Config()
+    cfg.set_main_option("script_location", "waidlabel/migrations")
+    cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db}")
+    command.upgrade(cfg, "0001")
+    con = sqlite3.connect(db)
+    con.execute(
+        "INSERT INTO master_items (kind, name, sort, active, ingredients) VALUES "
+        "('sausage_style', 'Käse', 0, 1, '50% {sorte}, 15% Emmentaler (Milch), Gewürze (Majoran, Kümmel)')"
+    )
+    con.commit()
+    con.close()
+    command.upgrade(cfg, "head")
+    con = sqlite3.connect(db)
+    recipe = json.loads(con.execute("SELECT recipe FROM master_items WHERE name = 'Käse'").fetchone()[0])
+    assert recipe == [
+        {"name": "{sorte}", "grams": 500.0},
+        {"name": "Emmentaler (Milch)", "grams": 150.0},
+        {"name": "Gewürze (Majoran, Kümmel)", "grams": None},
+    ]
+    cols = [r[1] for r in con.execute("PRAGMA table_info(master_items)")]
+    assert "ingredients" not in cols and "recipe" in cols

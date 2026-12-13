@@ -11,8 +11,14 @@ export interface MasterItem {
   sort: number;
   active: boolean;
   group: string | null;
-  /** nur Zubereitungen: Zutatenliste, {sorte} = Wurstsorte */
-  ingredients: string | null;
+  /** nur Zubereitungen: Rezept in g je 1 kg Wurstmasse, {sorte} = Wurstsorte */
+  recipe: RecipeRow[] | null;
+}
+
+export interface RecipeRow {
+  name: string;
+  /** g je 1 kg; null = ohne Menge (z. B. Gewürze) */
+  grams: number | null;
 }
 
 export interface MasterItemInput {
@@ -20,7 +26,7 @@ export interface MasterItemInput {
   sort?: number | null;
   active?: boolean;
   group?: string | null;
-  ingredients?: string | null;
+  recipe?: RecipeRow[] | null;
 }
 
 export interface TemplateSummary {
