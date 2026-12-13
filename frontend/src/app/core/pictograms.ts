@@ -9,6 +9,15 @@ export interface Pictogram {
   data: string;
   /** Verwendung; fehlt = Wildfleisch und Bratwurst */
   kinds?: LabelKind[];
+  /** Herkunft bei online übernommenen Bildern (Lizenzhinweis) */
+  source?: PictogramSource;
+}
+
+export interface PictogramSource {
+  site: string;
+  author?: string;
+  license?: string;
+  url?: string;
 }
 
 const WILD_KINDS: LabelKind[] = ["meat", "sausage"];
