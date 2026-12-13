@@ -24,6 +24,8 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Assets | Schriften/Icons (niimblue-Stores `userFonts`/`userIcons`) + Piktogramme in `settings` (`assets_*`), Sync in `core/assetSync.ts` (Server gewinnt) | auf allen Geräten gleich |
 | Schrift | **Josefin Sans** (`@fontsource-variable/josefin-sans`, Familie `Josefin Sans Variable`) für Labels/Logos, Standard für neue Textfelder (`defaults.ts` `BUNDLED_FONTS`); wird in `index.ts` vor dem Mount geladen (Canvas braucht geladene Schriften) | Wunsch Nutzer |
 | Logos | `tools/logos.py` erzeugt SVGs mit Josefin Sans als Pfaden (fonttools, nur Werkzeug): Produktlogos `waidlabel/logos/` (Rehbock-Kopf `tools/roe-head.txt` + „WAID“ dünn/Produkt fett, clean, ohne Rahmen/Unterzeile), App-Schriftzug `frontend/src/app/components/wordmark.svg`, `docs/logo*.svg` | einfarbig für Thermodruck |
+| Auflösung | Label speichert `label.dpmm` (8 = 203 dpi, 11.81 = 300 dpi; fehlt = 8). Editor zeigt mm in dieser Auflösung; DPI-Wechsel im Designer skaliert Objekte (Text über fontSize/Breite, px-Werte in `{piktogramme|N}`). **Druck rechnet auf die Druckerauflösung um** (`printerMeta.dpi` / `resolutionClass`, `toCanvasElement(dpiScale)` in PrintPreview) → ein 203-dpi-Template druckt auf dem B1 Pro (300 dpi) in richtiger Größe | niimblue kennt die Auflösung eines Labels nicht |
+| Theme | Hell/Dunkel folgt dem System, Umschalter in der Navigation (`core/theme.svelte.ts`, localStorage). Dunkel-Farben in `app.scss` unter `[data-bs-theme="dark"]` – dort auch `--bs-body-color` setzen! | |
 | Zeiten | DB speichert UTC; SQLite liefert sie ohne Zeitzone → `schemas.UTCDateTime` hängt UTC an | sonst falsche Ortszeit im Browser |
 | Deployment | `deploy/pve/waidlabel-lxc.sh` (Host, Community-Scripts-Stil, aus exaMaru übernommen), `deploy/install.sh` (idempotent = Update), `update.sh`, `backup.sh`, systemd-Units | |
 
@@ -31,9 +33,12 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 
 Markiert mit `WaidLabel` im Code:
 * `components/dialogs/PrintPreview.svelte`: Props `pages` (Liste `{variables, quantity}`) und
-  `onPrinted`; Anzahl je Seite; `applyPictograms` nach `canvasPreprocess`.
+  `onPrinted`; Anzahl je Seite; `applyPictograms` nach `canvasPreprocess`; DPI-Umrechnung (`dpiScale`).
+* `components/dialogs/LabelPropsEditor.svelte`: `dpmm` aus/in LabelProps, mm auf 1 Nachkommastelle, Runden statt Abschneiden.
+* `fabric-object/custom_canvas.ts`: `getLabelProps()`. `defaults.ts`: `BUNDLED_FONTS`; FontFamilyPicker nutzt sie.
 * `components/LabelDesigner.svelte`: Props `initialLabel`, `onSave`, `previewVariables`,
-  `extraVariables` (eingebetteter Modus: Speichern-Button statt localStorage-Menü, kein Hash-Import).
+  `extraVariables` (eingebetteter Modus: Speichern-Button statt localStorage-Menü, kein Hash-Import);
+  `rescaleForDpmm` bei DPI-Wechsel.
 * `components/designer-controls/VariableInsertControl.svelte`: WaidLabel-Platzhalter einfügen.
 * `utils/i18n.ts`: Standardsprache Deutsch. `types.ts`: Typ `PrintPage`.
 * `App.svelte`, `index.ts`, `index.html`, `vite.config.ts` (outDir, Dev-Proxy) ersetzt/angepasst;
@@ -49,7 +54,7 @@ Markiert mit `WaidLabel` im Code:
   * sausage: `{sausage_type, sausage_style, title, ingredients, weight, quantity}`
 * `settings` – key/JSON: `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data}]`)
 
-Seeds (`waidlabel/seed.py`) nur in leere Bereiche; Ausnahme: nie bearbeitete Standard-Templates (`is_default`, PATCH setzt es auf false) werden aktualisiert. `waidlabel init` = migrate + seed.
+Seeds (`waidlabel/seed.py`) nur in leere Bereiche; Ausnahme: nie bearbeitete Standard-Templates (`is_default`, PATCH setzt es auf false) werden aktualisiert; `POST /api/templates/restore-defaults` (Knopf unter Templates) setzt sie gezielt zurück. `waidlabel init` = migrate + seed.
 
 ## Platzhalter (`frontend/src/app/core/placeholders.ts`)
 

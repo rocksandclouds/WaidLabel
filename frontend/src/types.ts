@@ -45,6 +45,8 @@ export const LabelPropsSchema = z.object({
   tailLength: z.number().default(0).optional(),
   mirror: z.enum(["none", "copy", "flip"]).default("none").optional(),
   offset: PreviewPropsOffsetSchema.optional(),
+  /** WaidLabel: resolution the label was designed for (dots per mm, 8 = 203 dpi, 11.81 = 300 dpi) */
+  dpmm: z.number().positive().optional(),
 });
 
 export const LabelPresetSchema = z.object({

@@ -1,4 +1,5 @@
 import * as fabric from "fabric";
+import { CustomCanvas } from "$/fabric-object/custom_canvas";
 
 export interface Pictogram {
   name: string;
@@ -11,7 +12,6 @@ export interface Pictogram {
 export const PICTOGRAM_VAR = "__piktogramme";
 
 const PLACEHOLDER_RX = /^\s*\{\s*piktogramme?\s*(?:\|\s*([\d.,]+)\s*(mm|px)?\s*)?\}\s*$/i;
-const DPMM = 8;
 
 /** Text in einzelne Bestandteile zerlegen ("50% Reh, 25% Speck" / "Reh/Wildschwein gemischt") */
 const splitParts = (text: string): string[] =>
@@ -73,6 +73,7 @@ export const pictogramVariable = (pics: Pictogram[]): Record<string, string> => 
  * Größe = Höhe der Piktogramme (Standard: Höhe des Textfelds); Breite und Ausrichtung vom Textfeld.
  */
 export const applyPictograms = async (canvas: fabric.Canvas, variables: Record<string, string>): Promise<void> => {
+  const dpmm = (canvas instanceof CustomCanvas ? canvas.getLabelProps().dpmm : undefined) ?? 8;
   const slots = canvas
     .getObjects()
     .filter((o): o is fabric.IText => o instanceof fabric.IText && PLACEHOLDER_RX.test(o.text ?? ""));
@@ -93,7 +94,7 @@ export const applyPictograms = async (canvas: fabric.Canvas, variables: Record<s
     let size = box.height;
     if (m[1]) {
       const n = parseFloat(m[1].replace(",", "."));
-      size = m[2]?.toLowerCase() === "mm" ? n * DPMM : n;
+      size = m[2]?.toLowerCase() === "mm" ? n * dpmm : n;
     }
     canvas.remove(slot);
 

@@ -57,6 +57,13 @@ class Template(Base):
     height_mm: Mapped[float | None] = mapped_column(nullable=True)
     label: Mapped[dict] = mapped_column(JSON)
     thumbnail: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    @property
+    def dpi(self) -> int:
+        """Auflösung, für die das Template gestaltet ist (aus label.label.dpmm, Standard 203)."""
+        dpmm = (self.label or {}).get("label", {}).get("dpmm") or 8
+        return round(dpmm * 25.4)
+
     is_default: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

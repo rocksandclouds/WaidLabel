@@ -88,6 +88,7 @@ class TemplateSummary(ORM):
     kind: str
     width_mm: float | None
     height_mm: float | None
+    dpi: int | None = None
     thumbnail: str | None
     is_default: bool
     updated_at: UTCDateTime
