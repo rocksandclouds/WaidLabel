@@ -326,22 +326,24 @@ def sausage_template_quer() -> dict:
 
 
 def household_template() -> dict:
-    """50×30: Inhalt groß in der Mitte, Zusatz klein darunter – für Dosen, Gläser, Behälter."""
+    """50×30: Inhalt groß in der Mitte, Zusatz klein darunter, unten Abfüllung/MHD (nur wenn befüllt)."""
     w = 384 - 24
     return _label(384, 240, [
-        _text("{inhalt}", 78, 72, w, bold=True, left=12, align="center"),
-        _text("{zusatz}", 168, 28, w, left=12, align="center"),
+        _text("{inhalt}", 58, 72, w, bold=True, left=12, align="center"),
+        _text("{zusatz}", 142, 28, w, left=12, align="center"),
+        _text("{datumszeile}", 198, 22, w, left=12, align="center"),
     ])
 
 
 def household_template_pictogram() -> dict:
-    """50×30 mit Piktogramm links."""
+    """50×30 mit Piktogramm links, unten Abfüllung/MHD (nur wenn befüllt)."""
     left = 12 + 136 + 12
     w = 384 - left - 12
     return _label(384, 240, [
-        _text("{piktogramme|17mm}", 52, 12, 136, left=12, align="center", autosize=False),
-        _text("{inhalt}", 86, 56, w, bold=True, left=left),
-        _text("{zusatz}", 152, 26, w, left=left),
+        _text("{piktogramme|16mm}", 36, 12, 136, left=12, align="center", autosize=False),
+        _text("{inhalt}", 62, 56, w, bold=True, left=left),
+        _text("{zusatz}", 128, 26, w, left=left),
+        _text("{datumszeile}", 198, 22, 384 - 24, left=12, align="center"),
     ])
 
 

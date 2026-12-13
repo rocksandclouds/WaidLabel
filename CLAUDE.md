@@ -29,7 +29,7 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Vorschaubilder | Werden im Browser gerendert (`core/render.ts#renderThumbnail`, Beispielwerte je Art aus `sampleVariables`): fehlende beim Öffnen der Template-Liste, sonst beim Speichern im Designer; `PUT /api/templates/{id}/thumbnail` lässt `is_default` unverändert | Server rendert nicht |
 | Icons | Menü-Icons Fleisch/Bratwurst/Haushalt: `components/FoodIcon.svelte` (game-icons.net, CC BY 3.0); sonst Material Icons (`MdIcon`) | |
 | Verwendungen | `meat`/`sausage`/`household` (+ `any` für Templates); Anzeige/Routen zentral in `core/kinds.ts`, Templates-Seite gruppiert danach | |
-| Haushalt | Wizard `pages/HouseholdWizard.svelte` (`#/haushalt`): Liste `{name, extra, quantity}`, Schnellauswahl aus Stammdaten `household_item` (mit Gruppen), kein Datum | Behälter/Dosen beschriften |
+| Haushalt | Wizard `pages/HouseholdWizard.svelte` (`#/haushalt`): Liste `{name, extra, quantity, filled?, best_before?}` (Abfüllung/MHD je Label als `YYYY-MM`, Ausgabe Monat/Jahr, leer = nicht gedruckt), Schnellauswahl aus Stammdaten `household_item` (mit Gruppen) | Behälter/Dosen beschriften |
 | Druckerstatus | `components/PrinterStatus.svelte`: RFID-Verbrauch (`usedPaper/allPaper`) und Papierformat aus `rfidInfo` (Navigation ab xl + Karte auf der Startseite), nach Druck neu gelesen | |
 | Zeiten | DB speichert UTC; SQLite liefert sie ohne Zeitzone → `schemas.UTCDateTime` hängt UTC an | sonst falsche Ortszeit im Browser |
 | Deployment | `deploy/pve/waidlabel-lxc.sh` (Host, Community-Scripts-Stil, aus exaMaru übernommen), `deploy/install.sh` (idempotent = Update), `update.sh`, `backup.sh`, systemd-Units | |
@@ -61,7 +61,7 @@ Markiert mit `WaidLabel` im Code:
   * meat: `{species, items: [{cut, weight_g, quantity}]}`
   * sausage: `{sausage_type, sausage_style, title, ingredients, weight, quantity, amounts?}`
     (`amounts` = Mengen der Charge, Zeilen wie im Rezept, aus dem Mengen-Schritt)
-  * household: `{items: [{name, extra, quantity}]}` (production_date leer)
+  * household: `{items: [{name, extra, quantity, filled?, best_before?}]}` (production_date leer)
 * `settings` – key/JSON: `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data, kinds?}]`,
   `kinds` fehlt = Wild, `["household"]` = Haushalt), `seeded` (nachgetragene Funktionen, s. u.)
 
@@ -73,7 +73,8 @@ neue Funktionen (`FEATURE_TEMPLATES`/`FEATURE_PICTOGRAMS`, z. B. `household`) we
 ## Platzhalter (`frontend/src/app/core/placeholders.ts`)
 
 `{bezeichnung} {tier} {datum} {gewicht} {teilstueck} {gewicht_g} {gewicht_kg} {nr} {sorte}
-{zubereitung} {zutaten} {anzahl}` + Betriebsfelder (`settings.business_fields`) + niimblue `{dt|FORMAT}`.
+{zubereitung} {zutaten} {anzahl}`, Haushalt `{inhalt} {zusatz} {abfuellung} {mhd} {datumszeile}`
+(`{datumszeile}` = „Abgefüllt: 12/2026 · MHD: 06/2027“, nur befüllte Teile) + Betriebsfelder (`settings.business_fields`) + niimblue `{dt|FORMAT}`.
 Gewicht: Eingabe `885`, `885 g`, `1,24 kg`, `1,24` (= kg); Ausgabe < 1 kg in g, sonst kg.
 
 **Piktogramme:** Textfeld mit `{piktogramme}` / `{piktogramme|9mm}` / `{piktogramme|60}` (Höhe)

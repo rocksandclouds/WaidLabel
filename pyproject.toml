@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "waidlabel"
-version = "1.2.0"
+version = "1.2.1"
 description = "Self-hosted label printing for game meat and game sausages (NIIMBOT, based on niimblue)"
 readme = "README.md"
 license = "MIT"

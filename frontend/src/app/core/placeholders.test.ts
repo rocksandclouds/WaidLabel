@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatDate, formatWeight, formatWeightKg, householdPages, meatPages, parseWeight, sausagePages, sausageTitle,
+  addMonths, formatDate, formatMonth, formatWeight, formatWeightKg, householdDateLine, householdPages, meatPages, parseWeight, sausagePages, sausageTitle,
 } from "./placeholders";
 import { PICTOGRAM_VAR, type Pictogram } from "./pictograms";
 
@@ -91,6 +91,23 @@ describe("Platzhalter", () => {
       pics,
     );
     expect(JSON.parse(wurst.variables[PICTOGRAM_VAR])).toEqual(["data:schwein"]);
+  });
+
+  it("Haushalt: Abfüllung/MHD nur wenn befüllt", () => {
+    expect(formatMonth("2026-12")).toBe("12/2026");
+    expect(formatMonth("")).toBe("");
+    expect(addMonths("2026-12", 6)).toBe("2027-06");
+    expect(addMonths("2026-11", 1)).toBe("2026-12");
+    expect(addMonths("2026-12", 24)).toBe("2028-12");
+    expect(householdDateLine("2026-12", "2027-06")).toBe("Abgefüllt: 12/2026 · MHD: 06/2027");
+    expect(householdDateLine("", "2027-06")).toBe("MHD: 06/2027");
+    expect(householdDateLine(undefined, undefined)).toBe("");
+    const [withDates, without] = householdPages(
+      { items: [{ name: "Kaffee", extra: "", quantity: 1, filled: "2026-12", best_before: "2027-12" }, { name: "Salz", extra: "", quantity: 1 }] },
+      fields,
+    );
+    expect(withDates.variables).toMatchObject({ abfuellung: "12/2026", mhd: "12/2027", datumszeile: "Abgefüllt: 12/2026 · MHD: 12/2027" });
+    expect(without.variables).toMatchObject({ abfuellung: "", mhd: "", datumszeile: "" });
   });
 
   it("Bezeichnung und Datum", () => {

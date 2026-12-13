@@ -90,6 +90,10 @@ export interface HouseholdItem {
   name: string;
   extra: string;
   quantity: number;
+  /** Abfüllung als YYYY-MM (leer = nicht drucken) */
+  filled?: string;
+  /** Mindesthaltbarkeit als YYYY-MM (leer = nicht drucken) */
+  best_before?: string;
 }
 
 export interface HouseholdJobData {
