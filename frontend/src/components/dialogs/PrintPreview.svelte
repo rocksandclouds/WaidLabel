@@ -16,6 +16,7 @@
     PrintPacketProgressEvent,
     printTasksCapabilities,
     PrintTaskCapability as TaskCap,
+    ResolutionClass,
   } from "@mmote/niimbluelib";
   import { type LabelProps, type PostProcessType, type FabricJson, type PreviewProps, type PrintPage, previewPropsKeys } from "$/types";
   import ParamLockButton from "$/components/basic/ParamLockButton.svelte";
@@ -85,6 +86,23 @@
   });
 
   let modalRef: AppModal;
+
+  /** WaidLabel: printer resolution in dots/mm (undefined = unknown / not connected) */
+  const printerDpmm = $derived.by<number | undefined>(() => {
+    let dpi: number | undefined = $printerMeta?.dpi;
+    if (dpi === undefined && $printerInfo?.resolutionClass !== undefined) {
+      dpi = $printerInfo.resolutionClass === ResolutionClass.DPI300 ? 300 : 203;
+    }
+    dpi ??= $printerInfo?.capabilities?.printheadDpi;
+    return dpi ? dpi / 25.4 : undefined;
+  });
+
+  /** WaidLabel: render the label at the printer's resolution so it keeps its size in mm */
+  const dpiScale = $derived.by<number>(() => {
+    if (printerDpmm === undefined) return 1;
+    const ratio = printerDpmm / (labelProps.dpmm ?? 8);
+    return Math.abs(ratio - 1) < 0.02 ? 1 : ratio;
+  });
 
   const disconnected = derived(connectionState, ($connectionState) => $connectionState !== "connected");
 
@@ -393,7 +411,7 @@
 
     fabricTempCanvas.requestRenderAll();
 
-    const preRenderedCanvas = fabricTempCanvas.toCanvasElement();
+    const preRenderedCanvas = fabricTempCanvas.toCanvasElement(dpiScale);
     const ctx = preRenderedCanvas.getContext("2d")!;
     previewCanvas.width = preRenderedCanvas.width;
     previewCanvas.height = preRenderedCanvas.height;
@@ -509,6 +527,13 @@
 
     {#if error}
       <div class="alert alert-danger" role="alert">{error}</div>
+    {/if}
+
+    {#if dpiScale !== 1}
+      <div class="small text-secondary">
+        Template für {Math.round((labelProps.dpmm ?? 8) * 25.4)} dpi – wird für den Drucker
+        ({Math.round((printerDpmm ?? 8) * 25.4)} dpi) umgerechnet (× {dpiScale.toFixed(2)}).
+      </div>
     {/if}
   </div>
 

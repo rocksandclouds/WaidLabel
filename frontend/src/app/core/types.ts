@@ -36,6 +36,7 @@ export interface TemplateSummary {
   kind: TemplateKind;
   width_mm: number | null;
   height_mm: number | null;
+  dpi: number | null;
   thumbnail: string | null;
   is_default: boolean;
   updated_at: string;

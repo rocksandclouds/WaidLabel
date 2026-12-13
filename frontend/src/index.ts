@@ -12,11 +12,8 @@ import { syncAssets } from "$/app/core/assetSync";
 
 configureFabric();
 
-// Hell/Dunkel nach Systemeinstellung
-const dark = window.matchMedia("(prefers-color-scheme: dark)");
-const applyTheme = () => document.documentElement.setAttribute("data-bs-theme", dark.matches ? "dark" : "light");
-applyTheme();
-dark.addEventListener("change", applyTheme);
+// Hell/Dunkel (System oder vom Nutzer gewählt)
+import "$/app/core/theme.svelte";
 
 syncAssets();
 

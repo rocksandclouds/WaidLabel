@@ -138,3 +138,26 @@ def test_default_templates_refreshed(client):
         assert seed(db).get("templates_updated") == 1
     assert client.get(f"/api/templates/{untouched['id']}").json()["label"]["canvas"]["objects"]
     assert client.get(f"/api/templates/{edited['id']}").json()["label"]["canvas"]["objects"] == []
+
+
+def test_template_dpi(client):
+    label = {
+        "canvas": {"version": "7.0.0", "objects": []},
+        "label": {"printDirection": "top", "size": {"width": 560, "height": 354}, "dpmm": 11.81},
+    }
+    t = client.post("/api/templates", json={"name": "300", "kind": "any", "label": label}).json()
+    assert t["dpi"] == 300 and t["width_mm"] == 47.4 and t["height_mm"] == 30.0
+    seeded = client.get("/api/templates").json()
+    assert all(s["dpi"] in (203, 300) for s in seeded)
+
+
+def test_restore_default_templates(client):
+    tpls = client.get("/api/templates").json()
+    t = tpls[0]
+    broken = {"canvas": {"version": "7.0.0", "objects": []}, "label": {"printDirection": "top", "size": {"width": 472, "height": 354}}}
+    client.patch(f"/api/templates/{t['id']}", json={"label": broken})
+    client.delete(f"/api/templates/{tpls[1]['id']}")
+    assert client.post("/api/templates/restore-defaults").json()["restored"] == 4
+    after = client.get("/api/templates").json()
+    assert len(after) == 4 and all(x["is_default"] and x["dpi"] == 203 for x in after)
+    assert client.get(f"/api/templates/{t['id']}").json()["label"]["canvas"]["objects"]

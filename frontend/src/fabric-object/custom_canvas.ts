@@ -174,6 +174,11 @@ export class CustomCanvas extends fabric.Canvas {
     this.virtualZoom(1);
   }
 
+  /** WaidLabel */
+  getLabelProps(): LabelProps {
+    return this.labelProps;
+  }
+
   setLabelProps(value: LabelProps) {
     this.labelProps = value;
     this.requestRenderAll();

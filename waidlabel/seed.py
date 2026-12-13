@@ -153,17 +153,17 @@ def _logo(file: str, top: int, height: float, left: int = 8) -> dict:
 def _label(width_px: int, height_px: int, objects: list[dict]) -> dict:
     return {
         "canvas": {"version": FABRIC_VERSION, "objects": objects},
-        "label": {"printDirection": "top", "size": {"width": width_px, "height": height_px}},
+        "label": {"printDirection": "top", "size": {"width": width_px, "height": height_px}, "dpmm": DPMM},
     }
 
 
 def meat_template(width_px: int, height_px: int) -> dict:
     w = width_px - 16
     s = width_px / 384
-    pic = round(64 * s)  # Piktogramm oben rechts
+    pic = round(64 * s)  # Piktogramm oben rechts (Platz in px), Größe im Platzhalter in mm
     return _label(width_px, height_px, [
         _logo("waidfleisch.svg", 8, round(24 * s)),
-        _text(f"{{piktogramme|{pic}}}", 8, 12, 110, left=width_px - 8 - 110, align="right", autosize=False),
+        _text(f"{{piktogramme|{round(64 * s / DPMM)}mm}}", 8, 12, 110, left=width_px - 8 - 110, align="right", autosize=False),
         _text("{tier}", 42, round(40 * s), w - pic - 8, bold=True),
         _text("{teilstueck}", 88, round(28 * s), w),
         _text("{gewicht}", 124, round(44 * s), w, bold=True),
@@ -180,7 +180,7 @@ def sausage_template(width_px: int, height_px: int) -> dict:
         _text("{bezeichnung}", 38, round(28 * s), w, bold=True),
         _text("{zubereitung}", 70, round(22 * s), w),
         _text("Zutaten: {zutaten}", 98, round(15 * s), w, autosize=False),
-        _text("{piktogramme|30}", 152, 12, w, autosize=False),
+        _text("{piktogramme|4mm}", 152, 12, w, autosize=False),
         _text("Prod.: {datum}   {gewicht}", 190, round(18 * s), w),
         _text("{lagerung}", 214, round(15 * s), w),
     ])
@@ -192,6 +192,22 @@ DEFAULT_TEMPLATES = [
     ("Bratwurst 50×30", "sausage", 50, 30, sausage_template(384, 240)),
     ("Bratwurst 40×30", "sausage", 40, 30, sausage_template(320, 240)),
 ]
+
+
+def restore_default_templates(db: Session) -> int:
+    """Standard-Templates auf Auslieferungszustand setzen (gleichnamige ersetzen, fehlende anlegen)."""
+    count = 0
+    for name, kind, w, h, label in DEFAULT_TEMPLATES:
+        tpl = db.scalar(select(Template).where(Template.name == name).order_by(Template.id))
+        if tpl is None:
+            tpl = Template(name=name)
+            db.add(tpl)
+        tpl.kind, tpl.width_mm, tpl.height_mm, tpl.label = kind, w, h, label
+        tpl.thumbnail = None
+        tpl.is_default = True
+        count += 1
+    db.commit()
+    return count
 
 
 def _empty(db: Session, model, *where) -> bool:

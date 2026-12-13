@@ -19,6 +19,7 @@
   let newKind = $state<TemplateKind>("meat");
   let newW = $state(50);
   let newH = $state(30);
+  let newDpmm = $state(8);
   let fileInput: HTMLInputElement;
 
   const load = async () => {
@@ -31,7 +32,7 @@
 
   const create = async () => {
     try {
-      const label = blankLabel(newW, newH);
+      const label = blankLabel(newW, newH, newDpmm);
       const t = await store.createTemplate(newName.trim() || `Neues Template ${newW}×${newH}`, newKind, label);
       showNew = false;
       router.go(`/templates/${t.id}`);
@@ -58,6 +59,22 @@
     if (res !== "yes") return;
     try {
       await store.deleteTemplate(t.id);
+      await load();
+    } catch (e) {
+      Toasts.error(e);
+    }
+  };
+
+  const restoreDefaults = async () => {
+    const res = await appConfirm({
+      title: "Standard-Templates wiederherstellen?",
+      message: "Die mitgelieferten Templates (gleicher Name) werden auf den Auslieferungszustand zurückgesetzt. Eigene Templates bleiben unverändert.",
+      buttons: ["yes", "no"],
+    });
+    if (res !== "yes") return;
+    try {
+      const r = await store.restoreDefaultTemplates();
+      Toasts.message(`${r.restored} Standard-Templates wiederhergestellt`);
       await load();
     } catch (e) {
       Toasts.error(e);
@@ -105,6 +122,7 @@
 
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
   <h2 class="h4 mb-0 me-auto"><MdIcon icon="label" /> Templates</h2>
+  <button class="btn btn-outline-secondary" onclick={restoreDefaults} title="Mitgelieferte Templates zurücksetzen"><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>
   <button class="btn btn-outline-secondary" onclick={() => fileInput.click()}><MdIcon icon="upload_file" /> Importieren (niimblue JSON)</button>
   <button class="btn btn-success" onclick={() => (showNew = true)}><MdIcon icon="add" /> Neues Template</button>
   <input type="file" accept=".json,application/json" multiple class="d-none" bind:this={fileInput} onchange={importFiles} />
@@ -121,6 +139,7 @@
           <div class="fw-semibold">{t.name}</div>
           <div class="small text-secondary">
             {KIND_LABEL[t.kind]} {#if t.width_mm}· {t.width_mm} × {t.height_mm} mm{/if}
+            {#if t.dpi && t.dpi !== 203}· {t.dpi} dpi{/if}
           </div>
         </div>
         <div class="card-footer d-flex gap-1">
@@ -167,7 +186,17 @@
       <input type="number" class="form-control" min="10" max="200" bind:value={newH} aria-label="Höhe" />
       <span class="input-group-text">mm</span>
     </div>
-    <div class="form-text">B1/B21/B3S drucken max. 48 mm breit (203 dpi). Größe/Druckrichtung ist im Editor änderbar.</div>
+    <div class="input-group mt-2">
+      <span class="input-group-text">Auflösung</span>
+      <select class="form-select" bind:value={newDpmm}>
+        <option value={8}>203 dpi (B1, B21, B3S …)</option>
+        <option value={11.81}>300 dpi (B1 Pro …)</option>
+      </select>
+    </div>
+    <div class="form-text">
+      Max. 48 mm Breite. Beim Drucken wird automatisch auf die Auflösung des verbundenen Druckers umgerechnet –
+      ein 203-dpi-Template druckt auch auf dem B1 Pro in der richtigen Größe.
+    </div>
     {#snippet footer()}
       <button class="btn btn-secondary" onclick={() => (showNew = false)}>Abbrechen</button>
       <button class="btn btn-success" onclick={create}>Anlegen & bearbeiten</button>

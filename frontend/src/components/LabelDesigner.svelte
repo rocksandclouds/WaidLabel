@@ -173,7 +173,37 @@
     }
   };
 
+  /** WaidLabel: keep the physical size of all objects when the label resolution changes */
+  const rescaleForDpmm = (oldDpmm: number, newDpmm: number) => {
+    const ratio = newDpmm / oldDpmm;
+    if (!fabricCanvas || Math.abs(ratio - 1) < 0.001) return;
+    fabricCanvas.discardActiveObject();
+    fabricCanvas.forEachObject((obj) => {
+      obj.set({ left: (obj.left ?? 0) * ratio, top: (obj.top ?? 0) * ratio });
+      if (obj instanceof fabric.IText) {
+        // text: scale font size and box width instead of the object scale
+        obj.set({ fontSize: (obj.fontSize ?? 16) * ratio });
+        if (obj instanceof fabric.Textbox) obj.set({ width: obj.width * ratio });
+        // pixel sizes in WaidLabel placeholders, e.g. {piktogramme|60}
+        obj.set({
+          text: (obj.text ?? "").replace(
+            /(\{\s*piktogramme?\s*\|\s*)(\d+(?:[.,]\d+)?)(\s*(?:px)?\s*\})/gi,
+            (_m, pre: string, num: string, post: string) => `${pre}${Math.round(parseFloat(num.replace(",", ".")) * ratio)}${post}`,
+          ),
+        });
+      } else {
+        obj.set({ scaleX: (obj.scaleX ?? 1) * ratio, scaleY: (obj.scaleY ?? 1) * ratio });
+        CanvasUtils.fixFabricObjectScale(obj);
+      }
+      obj.setCoords();
+    });
+    fabricCanvas.requestRenderAll();
+  };
+
   const onUpdateLabelProps = (newProps: LabelProps) => {
+    if (fabricCanvas && !undo.paused) {
+      rescaleForDpmm(labelProps.dpmm ?? 8, newProps.dpmm ?? 8);
+    }
     labelProps = newProps;
     hasUnsavedChanges = true;
     fabricCanvas!.setDimensions(labelProps.size);

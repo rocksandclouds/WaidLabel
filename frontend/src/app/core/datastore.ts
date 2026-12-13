@@ -29,6 +29,7 @@ export interface DataStore {
   ): Promise<TemplateFull>;
   duplicateTemplate(id: number): Promise<TemplateFull>;
   deleteTemplate(id: number): Promise<void>;
+  restoreDefaultTemplates(): Promise<{ restored: number }>;
 
   listHistory(opts?: { kind?: LabelKind; q?: string; limit?: number; offset?: number }): Promise<{
     items: PrintJob[];
@@ -101,6 +102,7 @@ export class HttpDataStore implements DataStore {
     this.req<TemplateFull>("PATCH", `/templates/${id}`, patch);
   duplicateTemplate = (id: number) => this.req<TemplateFull>("POST", `/templates/${id}/duplicate`);
   deleteTemplate = (id: number) => this.req<void>("DELETE", `/templates/${id}`);
+  restoreDefaultTemplates = () => this.req<{ restored: number }>("POST", "/templates/restore-defaults");
 
   listHistory = (opts: { kind?: LabelKind; q?: string; limit?: number; offset?: number } = {}) => {
     const p = new URLSearchParams();

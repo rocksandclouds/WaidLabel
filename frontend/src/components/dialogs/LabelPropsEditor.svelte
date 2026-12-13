@@ -113,16 +113,18 @@
 
     // width must me multiple of 8
     if (printDirection === "left") {
+      newHeight = Math.round(newHeight);
       newHeight -= newHeight % 8;
     } else {
+      newWidth = Math.round(newWidth);
       newWidth -= newWidth % 8;
     }
 
     onChange({
       printDirection: printDirection,
       size: {
-        width: Math.floor(newWidth),
-        height: Math.floor(newHeight),
+        width: Math.round(newWidth),
+        height: Math.round(newHeight),
       },
       shape,
       split,
@@ -131,6 +133,7 @@
       tailLength: Math.floor(newTailLength),
       mirror,
       offset: hasPresetOffset ? { ...offset } : undefined,
+      dpmm,
     });
   };
 
@@ -265,15 +268,17 @@
       height = Math.floor(height * dpmm);
       tailLength = Math.floor(tailLength * dpmm);
     } else if (prevUnit === "px" && unit === "mm") {
-      width = Math.floor(width / dpmm);
-      height = Math.floor(height / dpmm);
-      tailLength = Math.floor(tailLength / dpmm);
+      // WaidLabel: one decimal instead of floor, so re-applying does not shrink the label
+      width = Math.round((width / dpmm) * 10) / 10;
+      height = Math.round((height / dpmm) * 10) / 10;
+      tailLength = Math.round((tailLength / dpmm) * 10) / 10;
     }
     prevUnit = unit;
   };
 
   const fillWithCurrentParams = () => {
     prevUnit = "px";
+    dpmm = labelProps.dpmm ?? 8; // WaidLabel: show mm in the label's own resolution
     width = labelProps.size.width;
     height = labelProps.size.height;
     printDirection = labelProps.printDirection;

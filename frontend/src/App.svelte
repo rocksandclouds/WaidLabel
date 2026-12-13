@@ -14,6 +14,7 @@
   import TemplateEditor from "$/app/pages/TemplateEditor.svelte";
   import Templates from "$/app/pages/Templates.svelte";
   import Logo from "$/app/components/Logo.svelte";
+  import { theme } from "$/app/core/theme.svelte";
   import type { MaterialIcon } from "material-icons";
 
   const NAV: [string, string, MaterialIcon][] = [
@@ -40,8 +41,15 @@
 <nav class="navbar navbar-expand-lg sticky-top wl-navbar">
   <div class="container-fluid">
     <a class="navbar-brand" href="#/" aria-label="WaidLabel – Start"><Logo size={34} /></a>
-    <div class="order-lg-last ms-auto me-2 me-lg-0">
+    <div class="order-lg-last ms-auto me-2 me-lg-0 d-flex align-items-center gap-2">
       <PrinterConnector />
+      <button
+        class="btn btn-sm btn-outline-secondary wl-theme-toggle"
+        title={theme.current === "dark" ? "Hellen Modus verwenden" : "Dunklen Modus verwenden"}
+        aria-label="Hell/Dunkel umschalten"
+        onclick={() => theme.toggle()}>
+        <MdIcon icon={theme.current === "dark" ? "light_mode" : "dark_mode"} />
+      </button>
     </div>
     <button class="navbar-toggler" aria-label="Menü" onclick={() => (navOpen = !navOpen)}>
       <span class="navbar-toggler-icon"></span>

@@ -8,7 +8,7 @@ from ..schemas import TemplateIn, TemplateOut, TemplatePatch, TemplateSummary
 
 router = APIRouter(prefix="/api/templates", tags=["Templates"])
 
-DPMM = 8  # 203 dpi; nur für die Anzeige der Größe in mm
+DEFAULT_DPMM = 8  # 203 dpi, wenn das Label keine Auflösung angibt
 
 
 def _apply_label(tpl: Template, label: dict) -> None:
@@ -21,8 +21,9 @@ def _apply_label(tpl: Template, label: dict) -> None:
     if thumb:
         tpl.thumbnail = thumb
     size = label["label"]["size"]
-    tpl.width_mm = round(size["width"] / DPMM, 1)
-    tpl.height_mm = round(size["height"] / DPMM, 1)
+    dpmm = label["label"].get("dpmm") or DEFAULT_DPMM
+    tpl.width_mm = round(size["width"] / dpmm, 1)
+    tpl.height_mm = round(size["height"] / dpmm, 1)
 
 
 def _get(db: Session, template_id: int) -> Template:
@@ -38,6 +39,13 @@ def list_templates(kind: str | None = None, db: Session = Depends(get_db)):
     if kind in ("meat", "sausage"):
         q = q.where(Template.kind.in_((kind, "any")))
     return db.scalars(q.order_by(Template.kind, Template.name)).all()
+
+
+@router.post("/restore-defaults")
+def restore_defaults(db: Session = Depends(get_db)):
+    from ..seed import restore_default_templates
+
+    return {"restored": restore_default_templates(db)}
 
 
 @router.get("/{template_id}", response_model=TemplateOut)
