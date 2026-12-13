@@ -8,7 +8,8 @@
   import { PLACEHOLDERS, sampleVariables } from "../core/placeholders";
   import { renderThumbnail } from "../core/render";
   import type { Pictogram } from "../core/pictograms";
-  import type { BusinessField, TemplateFull, TemplateKind } from "../core/types";
+  import { TEMPLATE_KINDS, templateKindLabel } from "../core/kinds";
+  import type { BusinessField, LabelKind, TemplateFull, TemplateKind } from "../core/types";
 
   interface Props {
     id: number;
@@ -24,7 +25,7 @@
 
   const variables = $derived(
     [
-      ...PLACEHOLDERS.filter((p) => kind === "any" || p.kinds.includes(kind as "meat" | "sausage")),
+      ...PLACEHOLDERS.filter((p) => kind === "any" || p.kinds.includes(kind as LabelKind)),
       ...fields.map((f) => ({ key: f.key, label: f.label || f.key })),
     ].map((p) => ({ key: p.key, label: p.label })),
   );
@@ -66,9 +67,9 @@
   {#if tpl}
     <input class="form-control w-auto flex-grow-1" bind:value={name} onchange={saveMeta} aria-label="Name" />
     <select class="form-select w-auto" bind:value={kind} onchange={saveMeta} aria-label="Verwendung">
-      <option value="meat">Wildfleisch</option>
-      <option value="sausage">Bratwurst</option>
-      <option value="any">Universell</option>
+      {#each TEMPLATE_KINDS as k (k)}
+        <option value={k}>{templateKindLabel(k)}</option>
+      {/each}
     </select>
   {/if}
 </div>

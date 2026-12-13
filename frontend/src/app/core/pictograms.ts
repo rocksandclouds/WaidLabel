@@ -1,12 +1,23 @@
 import * as fabric from "fabric";
 import { CustomCanvas } from "$/fabric-object/custom_canvas";
+import type { LabelKind } from "./types";
 
 export interface Pictogram {
   name: string;
   keywords: string[];
   /** Bild als Data-URL (SVG/PNG) */
   data: string;
+  /** Verwendung; fehlt = Wildfleisch und Bratwurst */
+  kinds?: LabelKind[];
 }
+
+const WILD_KINDS: LabelKind[] = ["meat", "sausage"];
+
+export const pictogramKinds = (p: Pictogram): LabelKind[] => (p.kinds?.length ? p.kinds : WILD_KINDS);
+
+/** Nur die Piktogramme einer Verwendung (Haushalt-Bilder wie „Salz“ nicht auf Bratwurst-Labels) */
+export const pictogramsFor = (pictograms: Pictogram[], kind: LabelKind): Pictogram[] =>
+  pictograms.filter((p) => pictogramKinds(p).includes(kind));
 
 /** Variable, in der die Piktogramm-Bilder (JSON-Liste von Data-URLs) an das Rendering gehen */
 export const PICTOGRAM_VAR = "__piktogramme";

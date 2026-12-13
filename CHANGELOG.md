@@ -1,5 +1,24 @@
 # Changelog
 
+## v1.2.0 – 2026-12-13
+
+### Haushalt
+- Neuer Bereich **Haushalt** (Startseite, Menü, `#/haushalt`) zum Beschriften von Behältern, Dosen und Vorräten:
+  mehrere Labels in einer Liste mit Inhalt, optionalem Zusatz (z. B. „Type 405“) und Anzahl, auch Nachdruck aus der Historie
+- Stammdaten-Reiter **Haushalt** mit Gruppen (Backen, Vorrat, Frühstück, Gewürze & Kräuter, Nüsse & Saaten) als Schnellauswahl
+- 24 Haushalt-**Piktogramme** (game-icons.net, CC BY 3.0); Piktogramme haben jetzt eine Verwendung (Wild/Haushalt),
+  damit z. B. „Salz“ nicht auf Bratwurst-Labels erscheint
+- Templates **Haushalt 50×30** und **Haushalt 50×30 mit Piktogramm**, Platzhalter `{inhalt}` und `{zusatz}`
+- Bestehende Installationen bekommen Templates und Piktogramme einmalig nachgetragen
+
+### Templates
+- Übersicht nach Verwendungszweck gruppiert (Wildfleisch, Bratwurst, Haushalt, Universell)
+
+### Rezepte
+- Knopf **Auf 1 kg normieren**: Rezept mit den tatsächlichen Mengen eingeben (auch „2,5 kg“) und auf 1 kg umrechnen
+- Grammangaben in Rezepten, Rechner und Mengen-Schritt in ganzen Gramm (kleine Mengen mindestens 1 g);
+  Hausrezepte (Seed) gerundet
+
 ## v1.1.2 – 2026-12-13
 
 ### Rezepte

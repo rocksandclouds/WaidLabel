@@ -6,6 +6,7 @@
   import AppPrompt from "$/components/dialogs/AppPrompt.svelte";
   import { router } from "$/app/core/router.svelte";
   import History from "$/app/pages/History.svelte";
+  import HouseholdWizard from "$/app/pages/HouseholdWizard.svelte";
   import Home from "$/app/pages/Home.svelte";
   import MasterData from "$/app/pages/MasterData.svelte";
   import MeatWizard from "$/app/pages/MeatWizard.svelte";
@@ -20,10 +21,14 @@
   import PrinterStatus from "$/app/components/PrinterStatus.svelte";
   import { theme } from "$/app/core/theme.svelte";
   import type { MaterialIcon } from "material-icons";
+  import type { LabelKind } from "$/app/core/types";
 
-  const NAV: [string, string, MaterialIcon | "meat" | "sausage"][] = [
+  const FOOD_ICONS: string[] = ["meat", "sausage", "household"];
+
+  const NAV: [string, string, MaterialIcon | LabelKind][] = [
     ["/fleisch", "Wildfleisch", "meat"],
     ["/bratwurst", "Bratwurst", "sausage"],
+    ["/haushalt", "Haushalt", "household"],
     ["/rezepte", "Rezepte", "menu_book"],
     ["/historie", "Historie", "history"],
     ["/templates", "Templates", "label"],
@@ -65,7 +70,7 @@
         {#each NAV as [href, label, icon] (href)}
           <li class="nav-item">
             <a class="nav-link {path.startsWith(href) ? 'active' : ''}" href="#{href}" title={label}
-              >{#if icon === "meat" || icon === "sausage"}<FoodIcon kind={icon} />{:else}<MdIcon {icon} />{/if}
+              >{#if FOOD_ICONS.includes(icon)}<FoodIcon kind={icon as LabelKind} />{:else}<MdIcon icon={icon as MaterialIcon} />{/if}
               <span class="wl-nav-label">{label}</span></a>
           </li>
         {/each}
@@ -83,6 +88,8 @@
       <MeatWizard />
     {:else if path === "/bratwurst"}
       <SausageWizard />
+    {:else if path === "/haushalt"}
+      <HouseholdWizard />
     {:else if path === "/rezepte"}
       <Recipes />
     {:else if path === "/historie"}

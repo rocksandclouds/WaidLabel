@@ -168,11 +168,52 @@ def test_restore_default_templates(client):
     broken = {"canvas": {"version": "7.0.0", "objects": []}, "label": {"printDirection": "top", "size": {"width": 472, "height": 354}}}
     client.patch(f"/api/templates/{t['id']}", json={"label": broken})
     client.delete(f"/api/templates/{tpls[1]['id']}")
-    assert client.post("/api/templates/restore-defaults").json()["restored"] == 4
+    assert client.post("/api/templates/restore-defaults").json()["restored"] == 6
     after = client.get("/api/templates").json()
-    assert len(after) == 4 and all(x["is_default"] and x["dpi"] == 203 for x in after)
+    assert len(after) == 6 and all(x["is_default"] and x["dpi"] == 203 for x in after)
     assert {x["name"] for x in after} >= {"Wildfleisch 50×70 quer", "Bratwurst 50×70 quer"}
     assert client.get(f"/api/templates/{t['id']}").json()["label"]["canvas"]["objects"]
+
+
+def test_household_seeded(client):
+    items = client.get("/api/master/household_item").json()
+    mehl = next(i for i in items if i["name"] == "Mehl")
+    assert mehl["group"] == "Backen" and any(i["group"] == "Gewürze & Kräuter" for i in items)
+    tpls = client.get("/api/templates", params={"kind": "household"}).json()
+    assert {t["name"] for t in tpls} == {"Haushalt 50×30", "Haushalt 50×30 mit Piktogramm"}
+    assert all(t["width_mm"] == 50 and t["height_mm"] == 30 for t in tpls)
+    assert not any(t["kind"] == "household" for t in client.get("/api/templates", params={"kind": "meat"}).json())
+    pics = client.get("/api/assets/pictograms").json()
+    salz = next(p for p in pics if p["name"] == "Salz")
+    assert salz["kinds"] == ["household"]
+    assert "kinds" not in next(p for p in pics if p["name"] == "Reh")
+    job = {"kind": "household", "title": "Mehl", "data": {"items": [{"name": "Mehl", "extra": "", "quantity": 2}]}, "label_count": 2}
+    assert client.post("/api/history", json=job).status_code == 201
+    assert client.get("/api/history", params={"kind": "household"}).json()["total"] == 1
+
+
+def test_household_added_to_existing_install(client):
+    """Bestehende Installation (vor Haushalt): Templates/Piktogramme einmalig nachtragen, Gelöschtes nicht erneut."""
+    from waidlabel.db import session_scope
+    from waidlabel.models import Setting, Template
+    from waidlabel.seed import seed
+
+    with session_scope() as db:
+        for t in db.query(Template).filter(Template.kind == "household"):
+            db.delete(t)
+        pics = db.get(Setting, "assets_pictograms")
+        pics.value = [p for p in pics.value if "kinds" not in p]
+        db.delete(db.get(Setting, "seeded"))
+        db.commit()
+        added = seed(db)
+    assert added["templates"] == 2 and added["pictograms"] > 20
+    assert len(client.get("/api/templates", params={"kind": "household"}).json()) == 2
+
+    tpl = client.get("/api/templates", params={"kind": "household"}).json()[0]
+    client.delete(f"/api/templates/{tpl['id']}")
+    with session_scope() as db:
+        assert "templates" not in seed(db)
+    assert len(client.get("/api/templates", params={"kind": "household"}).json()) == 1
 
 
 def test_master_restore_defaults(client):

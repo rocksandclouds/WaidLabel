@@ -73,19 +73,19 @@ def _fat(grams: float) -> dict:
     return _r(FETT, grams, fat=SPECK_FETT)
 
 
-# Hausrezepte (Originalmengen auf 1 kg Gesamtmasse umgerechnet, ml Milch = g)
+# Hausrezepte (Originalmengen auf 1 kg Gesamtmasse umgerechnet, ganze Gramm, ml Milch = g)
 HOUSE_STYLES: list[tuple[str, list[dict]]] = [
-    ("Merguez", [_r(S, 695.8), _fat(167), _r(SALZ, 13.9, pct=False),
-                 *_spices(("Merguez-Gewürzmischung", 16.7), ("Chili", 1.9)), _r("Brauner Zucker", 2.8, pct=False),
-                 _r(KUTTER, 4.5, pct=False), _r("Trinkwasser (Eis)", 27.8, pct=False), _r("Milch", 69.6)]),
-    ("Nürnberger", [_r(S, 726.5), _fat(174.4), _r(SALZ, 15.3, pct=False),
-                    *_spices(("Nürnberger Gewürzmischung", 6.5)), _r(KUTTER, 4.6, pct=False), _r("Milch", 72.7)]),
-    ("Gyros", [_r(S, 563.4), _fat(185.9), *_spices(("Gyros-Gewürzmischung", 11.3)), _r(SALZ, 4.2, pct=False),
-               _r(KUTTER, 4.2, pct=False), _r("Milch", 90.1), _r("Cheddar", 140.8)]),
-    ("Feuerwurst", [_r(S, 527), _fat(218.7), _r(SALZ, 10.5, pct=False),
-                    *_spices(("Merguez-Gewürzmischung", 9.2), ("Chili", 6.6), ("Paprika Extra Rot", 4)),
-                    _r(KUTTER, 4, pct=False), _r("Brauner Zucker", 4, pct=False), _r("Milch", 84.3),
-                    _r("Käse", 131.8)]),
+    ("Merguez", [_r(S, 694), _fat(167), _r(SALZ, 14, pct=False),
+                 *_spices(("Merguez-Gewürzmischung", 17), ("Chili", 2)), _r("Brauner Zucker", 3, pct=False),
+                 _r(KUTTER, 5, pct=False), _r("Trinkwasser (Eis)", 28, pct=False), _r("Milch", 70)]),
+    ("Nürnberger", [_r(S, 726), _fat(174), _r(SALZ, 15, pct=False),
+                    *_spices(("Nürnberger Gewürzmischung", 7)), _r(KUTTER, 5, pct=False), _r("Milch", 73)]),
+    ("Gyros", [_r(S, 564), _fat(186), *_spices(("Gyros-Gewürzmischung", 11)), _r(SALZ, 4, pct=False),
+               _r(KUTTER, 4, pct=False), _r("Milch", 90), _r("Cheddar", 141)]),
+    ("Feuerwurst", [_r(S, 527), _fat(219), _r(SALZ, 10, pct=False),
+                    *_spices(("Merguez-Gewürzmischung", 9), ("Chili", 7), ("Paprika Extra Rot", 4)),
+                    _r(KUTTER, 4, pct=False), _r("Brauner Zucker", 4, pct=False), _r("Milch", 84),
+                    _r("Käse", 132)]),
 ]
 
 SAUSAGE_STYLES: list[tuple[str, list[dict]]] = [
@@ -105,12 +105,29 @@ SAUSAGE_STYLES: list[tuple[str, list[dict]]] = [
 ]
 
 
+# Haushalt (Behälter, Dosen, Vorräte): (Gruppe, Name) – Gruppe gliedert die Schnellauswahl
+HOUSEHOLD_ITEMS = [
+    *(("Backen", n) for n in (
+        "Mehl", "Dinkelmehl", "Vollkornmehl", "Zucker", "Brauner Zucker", "Puderzucker", "Vanillezucker",
+        "Speisestärke", "Backpulver", "Natron", "Kakao", "Schokodrops")),
+    *(("Vorrat", n) for n in (
+        "Reis", "Basmatireis", "Risottoreis", "Nudeln", "Spaghetti", "Linsen", "Couscous", "Bulgur", "Grieß",
+        "Semmelbrösel", "Popcorn-Mais")),
+    *(("Frühstück", n) for n in ("Haferflocken", "Müsli", "Honig", "Kaffee", "Espresso", "Tee", "Kekse")),
+    *(("Gewürze & Kräuter", n) for n in (
+        "Salz", "Pfeffer", "Paprika edelsüß", "Chili", "Curry", "Zimt", "Muskat", "Kümmel", "Wildgewürz",
+        "Oregano", "Basilikum", "Thymian", "Rosmarin", "Majoran", "Lorbeer", "Knoblauch")),
+    *(("Nüsse & Saaten", n) for n in (
+        "Mandeln", "Haselnüsse", "Walnüsse", "Sonnenblumenkerne", "Kürbiskerne", "Leinsamen", "Sesam")),
+]
+
 # Startwerte je Bereich: (Gruppe, Name, Rezept)
 MASTER_DEFAULTS: dict[str, list[tuple[str | None, str, list[dict] | None]]] = {
     "species": [(None, n, None) for n in SPECIES],
     "cut": [(g, n, None) for g, n in CUTS],
     "sausage_type": [(None, n, None) for n in SAUSAGE_TYPES],
     "sausage_style": [(None, n, r) for n, r in SAUSAGE_STYLES],
+    "household_item": [(g, n, None) for g, n in HOUSEHOLD_ITEMS],
 }
 
 # Freie Felder für alle Labels (Platzhalter = key)
@@ -135,6 +152,34 @@ PICTOGRAMS = [
     ("schaf.svg", "Schaf", ["Schaf", "Lamm", "Muffel"]),
     ("gams.svg", "Gams", ["Gams", "Ziege"]),
 ]
+# Haushalt: eigene Piktogramme (kinds), damit z. B. "Salz" nicht auf Bratwurst-Labels erscheint
+HOUSEHOLD_PICTOGRAMS = [
+    ("haushalt-mehl.svg", "Mehl", ["Mehl", "Grieß", "Stärke"]),
+    ("haushalt-getreide.svg", "Getreide", ["Getreide", "Hafer", "Müsli", "Dinkel", "Weizen", "Roggen", "Couscous", "Bulgur"]),
+    ("haushalt-zucker.svg", "Zucker", ["Zucker"]),
+    ("haushalt-backpulver.svg", "Backpulver", ["Backpulver", "Natron", "Hefe"]),
+    ("haushalt-salz.svg", "Salz", ["Salz"]),
+    ("haushalt-gewuerze.svg", "Gewürze", ["Gewürz", "Pfeffer", "Paprika", "Curry", "Zimt", "Muskat", "Kümmel"]),
+    ("haushalt-kraeuter.svg", "Kräuter", ["Kräuter", "Oregano", "Basilikum", "Thymian", "Rosmarin", "Majoran",
+                                          "Lorbeer", "Petersilie", "Schnittlauch"]),
+    ("haushalt-chili.svg", "Chili", ["Chili", "Cayenne", "Peperoni"]),
+    ("haushalt-knoblauch.svg", "Knoblauch", ["Knoblauch"]),
+    ("haushalt-kaffee.svg", "Kaffee", ["Kaffee", "Espresso"]),
+    ("haushalt-tee.svg", "Tee", ["Tee"]),
+    ("haushalt-reis.svg", "Reis", ["Reis"]),
+    ("haushalt-nudeln.svg", "Nudeln", ["Nudeln", "Pasta", "Spaghetti", "Penne", "Spätzle"]),
+    ("haushalt-honig.svg", "Honig", ["Honig"]),
+    ("haushalt-nuesse.svg", "Nüsse", ["Nuss", "Nüsse", "Mandel", "Cashew", "Pistazie", "Kerne", "Saaten", "Leinsamen", "Sesam"]),
+    ("haushalt-kekse.svg", "Kekse", ["Kekse", "Plätzchen", "Cookies"]),
+    ("haushalt-schokolade.svg", "Schokolade", ["Schoko", "Kakao", "Kuvertüre"]),
+    ("haushalt-oel.svg", "Öl", ["Öl", "Oliven"]),
+    ("haushalt-pilze.svg", "Pilze", ["Pilze", "Steinpilz", "Pfifferling", "Champignon"]),
+    ("haushalt-mais.svg", "Mais", ["Mais", "Popcorn", "Polenta"]),
+    ("haushalt-beeren.svg", "Beeren", ["Beeren", "Erdbeer", "Marmelade", "Konfitüre"]),
+    ("haushalt-milch.svg", "Milch", ["Milch", "Sahne"]),
+    ("haushalt-brot.svg", "Brot", ["Brot", "Semmelbrösel", "Paniermehl"]),
+    ("haushalt-tomate.svg", "Tomate", ["Tomate"]),
+]
 PICTOGRAM_DIR = Path(__file__).parent / "pictograms"
 # Produktlogos (erzeugt von tools/logos.py), als eigene Icons im Designer verfügbar
 LOGO_DIR = Path(__file__).parent / "logos"
@@ -149,12 +194,23 @@ def logo_icons() -> list[dict]:
     return [{"name": name, "data": (LOGO_DIR / file).read_text()} for file, name in LOGOS]
 
 
-def pictogram_assets() -> list[dict]:
+def _pictograms(defs: list[tuple[str, str, list[str]]], kinds: list[str] | None = None) -> list[dict]:
     out = []
-    for file, name, keywords in PICTOGRAMS:
+    for file, name, keywords in defs:
         data = base64.b64encode((PICTOGRAM_DIR / file).read_bytes()).decode()
-        out.append({"name": name, "keywords": keywords, "data": f"data:image/svg+xml;base64,{data}"})
+        item = {"name": name, "keywords": keywords, "data": f"data:image/svg+xml;base64,{data}"}
+        if kinds:
+            item["kinds"] = kinds  # fehlt = Wildfleisch und Bratwurst
+        out.append(item)
     return out
+
+
+def household_pictograms() -> list[dict]:
+    return _pictograms(HOUSEHOLD_PICTOGRAMS, ["household"])
+
+
+def pictogram_assets() -> list[dict]:
+    return _pictograms(PICTOGRAMS) + household_pictograms()
 
 
 PRINT_DEFAULTS = {"density": 3, "labelType": 1, "printTaskName": None}
@@ -269,12 +325,39 @@ def sausage_template_quer() -> dict:
     ], direction="left")
 
 
+def household_template() -> dict:
+    """50×30: Inhalt groß in der Mitte, Zusatz klein darunter – für Dosen, Gläser, Behälter."""
+    w = 384 - 24
+    return _label(384, 240, [
+        _text("{inhalt}", 78, 72, w, bold=True, left=12, align="center"),
+        _text("{zusatz}", 168, 28, w, left=12, align="center"),
+    ])
+
+
+def household_template_pictogram() -> dict:
+    """50×30 mit Piktogramm links."""
+    left = 12 + 136 + 12
+    w = 384 - left - 12
+    return _label(384, 240, [
+        _text("{piktogramme|17mm}", 52, 12, 136, left=12, align="center", autosize=False),
+        _text("{inhalt}", 86, 56, w, bold=True, left=left),
+        _text("{zusatz}", 152, 26, w, left=left),
+    ])
+
+
 DEFAULT_TEMPLATES = [
     ("Wildfleisch 50×30", "meat", 50, 30, meat_template()),
     ("Wildfleisch 50×70 quer", "meat", 70, 50, meat_template_quer()),
     ("Bratwurst 50×30", "sausage", 50, 30, sausage_template()),
     ("Bratwurst 50×70 quer", "sausage", 70, 50, sausage_template_quer()),
+    ("Haushalt 50×30", "household", 50, 30, household_template()),
+    ("Haushalt 50×30 mit Piktogramm", "household", 50, 30, household_template_pictogram()),
 ]
+
+# Funktionen, die nach dem ersten Release dazukamen: in bestehende Installationen einmalig nachtragen
+# (Setting "seeded" merkt sich, was schon angeboten wurde – Gelöschtes kommt nicht wieder).
+FEATURE_TEMPLATES = {"household": [t for t in DEFAULT_TEMPLATES if t[1] == "household"]}
+FEATURE_PICTOGRAMS = {"household": household_pictograms}
 
 
 def restore_master(db: Session, kind: str) -> None:
@@ -318,7 +401,8 @@ def seed(db: Session) -> dict[str, int]:
             db.add(MasterItem(kind=kind, name=name, group=group, recipe=recipe, sort=i * 10, active=True))
         added[kind] = len(rows)
 
-    if _empty(db, Template):
+    fresh = _empty(db, Template)
+    if fresh:
         for name, kind, w, h, label in DEFAULT_TEMPLATES:
             db.add(Template(name=name, kind=kind, width_mm=w, height_mm=h, label=label, is_default=True))
         added["templates"] = len(DEFAULT_TEMPLATES)
@@ -333,6 +417,31 @@ def seed(db: Session) -> dict[str, int]:
                 updated += 1
         if updated:
             added["templates_updated"] = updated
+
+    fresh_pictograms = db.get(Setting, "assets_pictograms") is None
+    seeded = db.get(Setting, "seeded")
+    done = list(seeded.value) if seeded is not None else []
+    for feature, templates in FEATURE_TEMPLATES.items():
+        if feature in done:
+            continue
+        if not fresh:
+            names = set(db.scalars(select(Template.name)))
+            for name, kind, w, h, label in templates:
+                if name not in names:
+                    db.add(Template(name=name, kind=kind, width_mm=w, height_mm=h, label=label, is_default=True))
+                    added["templates"] = added.get("templates", 0) + 1
+        if not fresh_pictograms and feature in FEATURE_PICTOGRAMS:
+            row = db.get(Setting, "assets_pictograms")
+            have = {p.get("name") for p in row.value}
+            extra = [p for p in FEATURE_PICTOGRAMS[feature]() if p["name"] not in have]
+            if extra:
+                row.value = [*row.value, *extra]
+                added["pictograms"] = len(extra)
+        done.append(feature)
+    if seeded is None:
+        db.add(Setting(key="seeded", value=done))
+    else:
+        seeded.value = done
 
     for key, value in (
         ("business_fields", BUSINESS_FIELDS),

@@ -11,7 +11,7 @@
   import { store } from "../core/datastore";
   import { formatDate, formatWeight, meatPages, meatTitle, parseWeight, todayIso } from "../core/placeholders";
   import { lastTemplate, router } from "../core/router.svelte";
-  import { matchPictograms, type Pictogram } from "../core/pictograms";
+  import { matchPictograms, pictogramsFor, type Pictogram } from "../core/pictograms";
   import type { BusinessField, MasterItem, MeatJobData, PrintJob, TemplateFull, TemplateSummary } from "../core/types";
 
   interface Row {
@@ -176,7 +176,7 @@
         store.listMaster("cut"),
       ]);
       fields = (await store.getSettings()).business_fields;
-      pictograms = await store.getAssets<Pictogram>("pictograms");
+      pictograms = pictogramsFor(await store.getAssets<Pictogram>("pictograms"), "meat");
       const from = Number(router.query.get("from"));
       if (from) {
         await loadFromHistory(from);

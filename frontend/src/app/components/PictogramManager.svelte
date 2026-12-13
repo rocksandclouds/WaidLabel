@@ -4,14 +4,30 @@
   import { appConfirm } from "$/stores/confirm";
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
-  import { matchPictograms, normalizeSvgDataUrl, type Pictogram } from "../core/pictograms";
+  import { matchPictograms, normalizeSvgDataUrl, pictogramKinds, pictogramsFor, type Pictogram } from "../core/pictograms";
+  import type { LabelKind } from "../core/types";
+
+  /** Verwendung eines Piktogramms: Wild (Fleisch + Wurst) oder Haushalt */
+  type Use = "wild" | "household";
+  const USE_KINDS: Record<Use, LabelKind[] | undefined> = { wild: undefined, household: ["household"] };
+  const useOf = (p: Pictogram): Use => (pictogramKinds(p).includes("household") ? "household" : "wild");
 
   let pictograms = $state<Pictogram[]>([]);
-  let testText = $state("30% Reh, 30% Wildschwein, 30% Schweinerückenspeck, Speisesalz, Gewürze");
+  const WILD_TEST = "30% Reh, 30% Wildschwein, 30% Schweinerückenspeck, Speisesalz, Gewürze";
+  let testText = $state(WILD_TEST);
+  let testUse = $state<Use>("wild");
+  let filter = $state<Use | "">("");
   let fileInput: HTMLInputElement;
   let replaceIdx: number | null = null;
 
-  const matched = $derived(matchPictograms(testText, pictograms));
+  const matched = $derived(matchPictograms(testText, pictogramsFor(pictograms, testUse === "wild" ? "sausage" : "household")));
+
+  const setUse = (p: Pictogram, use: Use) => {
+    const kinds = USE_KINDS[use];
+    if (kinds) p.kinds = kinds;
+    else delete p.kinds;
+    save();
+  };
 
   const save = async () => {
     try {
@@ -45,7 +61,7 @@
         pictograms[replaceIdx].data = data;
       } else {
         const name = file.name.replace(/\.[^.]+$/, "");
-        pictograms.push({ name, keywords: [name], data });
+        pictograms.push({ name, keywords: [name], data, ...(filter === "household" ? { kinds: ["household"] } : {}) });
       }
     }
     fileInput.value = "";
@@ -89,15 +105,22 @@
 </script>
 
 <p class="small text-secondary">
-  Piktogramme werden beim Wildfleisch über die <b>Tierart</b>, bei der Bratwurst über die <b>Zutaten</b> gefunden
-  (je Zutat gewinnt der längste passende Suchbegriff – „Wildschwein“ schlägt „Schwein“). Am besten schwarze
+  Piktogramme werden beim Wildfleisch über die <b>Tierart</b>, bei der Bratwurst über die <b>Zutaten</b> und im
+  Haushalt über den <b>Inhalt</b> gefunden – jeweils nur unter den Piktogrammen dieser Verwendung (je Zutat gewinnt der längste passende Suchbegriff – „Wildschwein“ schlägt „Schwein“). Am besten schwarze
   SVG- oder PNG-Grafiken mit transparentem Hintergrund verwenden.
 </p>
 
 <div class="card mb-3">
   <div class="card-body py-2">
     <label class="form-label small mb-1" for="pictest">Test: Text eingeben → erkannte Piktogramme</label>
-    <input id="pictest" class="form-control form-control-sm mb-2" bind:value={testText} />
+    <div class="input-group input-group-sm mb-2">
+      <select class="form-select" style="max-width: 9rem" bind:value={testUse} aria-label="Verwendung"
+        onchange={() => (testText = testUse === "household" ? "Dinkelmehl, Haferflocken, Paprika edelsüß" : WILD_TEST)}>
+        <option value="wild">Wild</option>
+        <option value="household">Haushalt</option>
+      </select>
+      <input id="pictest" class="form-control" bind:value={testText} />
+    </div>
     <div class="d-flex flex-wrap gap-3">
       {#each matched as p (p.name)}
         <div class="text-center small"><img class="wl-pic" src={p.data} alt="" style="height: 2.5rem" /><br />{p.name}</div>
@@ -108,8 +131,15 @@
   </div>
 </div>
 
+<div class="btn-group btn-group-sm mb-2">
+  <button class="btn {filter === '' ? 'btn-secondary' : 'btn-outline-secondary'}" onclick={() => (filter = "")}>Alle</button>
+  <button class="btn {filter === 'wild' ? 'btn-secondary' : 'btn-outline-secondary'}" onclick={() => (filter = "wild")}>Wild</button>
+  <button class="btn {filter === 'household' ? 'btn-secondary' : 'btn-outline-secondary'}" onclick={() => (filter = "household")}>Haushalt</button>
+</div>
+
 <ul class="list-group mb-3">
   {#each pictograms as p, idx (idx)}
+    {#if !filter || useOf(p) === filter}
     <li class="list-group-item d-flex flex-wrap gap-2 align-items-center">
       <button class="btn btn-outline-secondary p-1" title="Bild ersetzen" onclick={() => pick(idx)}>
         <img class="wl-pic" src={p.data} alt={p.name} style="height: 2.75rem; width: 2.75rem; object-fit: contain" />
@@ -122,8 +152,13 @@
         placeholder="Suchbegriffe, kommagetrennt"
         onchange={(e) => setKeywords(p, e.currentTarget.value)}
         aria-label="Suchbegriffe" />
+      <select class="form-select form-select-sm" style="max-width: 9rem" value={useOf(p)} onchange={(e) => setUse(p, e.currentTarget.value as Use)} aria-label="Verwendung" title="Verwendung">
+        <option value="wild">Wild</option>
+        <option value="household">Haushalt</option>
+      </select>
       <button class="btn btn-sm btn-outline-danger" title="löschen" onclick={() => remove(idx)}><MdIcon icon="delete" /></button>
     </li>
+    {/if}
   {/each}
 </ul>
 
@@ -135,5 +170,5 @@
 
 <p class="small text-secondary mt-3">
   Start-Piktogramme: <a href="https://game-icons.net" target="_blank" rel="noreferrer">game-icons.net</a>
-  (Caro Asercion, Lorc, Delapouite, Skoll), Lizenz CC BY 3.0.
+  (Caro Asercion, Lorc, Delapouite, Skoll, Rihlsul), Lizenz CC BY 3.0.
 </p>

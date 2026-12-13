@@ -4,6 +4,7 @@
   import AssetsManager from "../components/AssetsManager.svelte";
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
+  import { KINDS } from "../core/kinds";
   import { PLACEHOLDERS } from "../core/placeholders";
   import type { BusinessField } from "../core/types";
 
@@ -84,7 +85,7 @@
           <tr>
             <td><code>{`{${p.key}}`}</code></td>
             <td>{p.label}</td>
-            <td>{p.kinds.map((k) => (k === "meat" ? "Fleisch" : "Wurst")).join(", ")}</td>
+            <td>{p.kinds.map((k) => KINDS[k].short).join(", ")}</td>
             <td class="text-secondary">{p.example}</td>
           </tr>
         {/each}

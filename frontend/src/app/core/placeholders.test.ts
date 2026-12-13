@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatDate, formatWeight, formatWeightKg, meatPages, parseWeight, sausagePages, sausageTitle,
+  formatDate, formatWeight, formatWeightKg, householdPages, meatPages, parseWeight, sausagePages, sausageTitle,
 } from "./placeholders";
+import { PICTOGRAM_VAR, type Pictogram } from "./pictograms";
 
 describe("Gewicht", () => {
   it("formatiert g und kg", () => {
@@ -65,6 +66,31 @@ describe("Platzhalter", () => {
     expect(page.quantity).toBe(12);
     expect(page.variables.zubereitung).toBe("Chili-Cheese");
     expect(page.variables.datum).toBe("05.01.2026");
+  });
+
+  it("Haushalt: ein Label je Zeile, nur Haushalt-Piktogramme", () => {
+    const pics: Pictogram[] = [
+      { name: "Hausschwein", keywords: ["Schwein", "Speck"], data: "data:schwein" },
+      { name: "Salz", keywords: ["Salz"], data: "data:salz", kinds: ["household"] },
+      { name: "Mehl", keywords: ["Mehl"], data: "data:mehl", kinds: ["household"] },
+    ];
+    const pages = householdPages(
+      { items: [{ name: "Dinkelmehl", extra: "Type 630", quantity: 2 }, { name: " ", extra: "", quantity: 1 }, { name: "Speck-Salz", extra: "", quantity: 1 }] },
+      fields,
+      pics,
+    );
+    expect(pages).toHaveLength(2);
+    expect(pages[0]).toMatchObject({ quantity: 2, variables: { inhalt: "Dinkelmehl", zusatz: "Type 630", bezeichnung: "Dinkelmehl Type 630" } });
+    expect(JSON.parse(pages[0].variables[PICTOGRAM_VAR])).toEqual(["data:mehl"]);
+    expect(JSON.parse(pages[1].variables[PICTOGRAM_VAR])).toEqual(["data:salz"]);
+    // Bratwurst ignoriert Haushalt-Piktogramme ("Speisesalz")
+    const [wurst] = sausagePages(
+      { sausage_type: "Reh", sausage_style: "", title: "", ingredients: "Schweinespeck, Speisesalz", weight: "", quantity: 1 },
+      "2026-01-05",
+      fields,
+      pics,
+    );
+    expect(JSON.parse(wurst.variables[PICTOGRAM_VAR])).toEqual(["data:schwein"]);
   });
 
   it("Bezeichnung und Datum", () => {

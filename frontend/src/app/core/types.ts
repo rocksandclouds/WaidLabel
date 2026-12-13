@@ -1,8 +1,8 @@
 import type { ExportedLabelTemplate } from "$/types";
 
-export type LabelKind = "meat" | "sausage";
+export type LabelKind = "meat" | "sausage" | "household";
 export type TemplateKind = LabelKind | "any";
-export type MasterKind = "species" | "cut" | "sausage_type" | "sausage_style";
+export type MasterKind = "species" | "cut" | "sausage_type" | "sausage_style" | "household_item";
 
 export interface MasterItem {
   id: number;
@@ -85,7 +85,20 @@ export interface SausageJobData {
   amounts?: RecipeRow[];
 }
 
-export interface PrintJob<D = MeatJobData | SausageJobData> {
+/** Ein Label im Haushalt-Wizard (Behälter, Dose …) */
+export interface HouseholdItem {
+  name: string;
+  extra: string;
+  quantity: number;
+}
+
+export interface HouseholdJobData {
+  items: HouseholdItem[];
+}
+
+export type JobData = MeatJobData | SausageJobData | HouseholdJobData;
+
+export interface PrintJob<D = JobData> {
   id: number;
   kind: LabelKind;
   title: string;
@@ -103,7 +116,7 @@ export interface PrintJobInput {
   title: string;
   template_id: number | null;
   production_date: string | null;
-  data: MeatJobData | SausageJobData;
+  data: JobData;
   label_count: number;
   reprint_of?: number | null;
 }

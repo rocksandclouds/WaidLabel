@@ -3,6 +3,7 @@ import {
   expandRecipe,
   fatContent,
   ingredientsFromAmounts,
+  normalizeRecipe,
   totalForIngredient,
   ingredientsFromRecipe,
   parseAmount,
@@ -83,6 +84,28 @@ describe("Rezept je 1 kg", () => {
     ).toEqual([
       { name: "{sorte}", grams: 750 },
       { name: "Speck", grams: 250 },
+    ]);
+  });
+
+  it("normiert eingegebene Mengen auf 1 kg in ganzen Gramm", () => {
+    const rows = normalizeRecipe([
+      { name: "{sorte}", grams: 2500 },
+      { name: "Rückenfett", grams: 600 },
+      { name: "Salz", grams: 50 },
+      { name: "Chili", grams: 7 },
+      { name: "Muskat", grams: 1 },
+      { name: "Gewürze", grams: null },
+    ]);
+    expect(rows.map((r) => r.grams)).toEqual([791, 190, 16, 2, 1, null]);
+    expect(rows.reduce((s, r) => s + (r.grams ?? 0), 0)).toBe(1000);
+    const none = [{ name: "A", grams: null }];
+    expect(normalizeRecipe(none)).toBe(none);
+  });
+
+  it("hochgerechnete Mengen in ganzen Gramm", () => {
+    expect(expandRecipe([{ name: "Salz", grams: 13.9 }, { name: "Muskat", grams: 0.3 }], "Reh")).toEqual([
+      { name: "Salz", grams: 14 },
+      { name: "Muskat", grams: 1 },
     ]);
   });
 

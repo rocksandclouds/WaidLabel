@@ -5,7 +5,8 @@
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
   import { formatDate, formatWeight } from "../core/placeholders";
-  import type { LabelKind, MeatJobData, PrintJob, SausageJobData } from "../core/types";
+  import { KINDS, LABEL_KINDS } from "../core/kinds";
+  import type { HouseholdJobData, LabelKind, MeatJobData, PrintJob, SausageJobData } from "../core/types";
 
   interface Props {
     limit?: number;
@@ -38,7 +39,7 @@
     }
   };
 
-  const reprintHref = (job: PrintJob) => `#/${job.kind === "meat" ? "fleisch" : "bratwurst"}?from=${job.id}`;
+  const reprintHref = (job: PrintJob) => `#${KINDS[job.kind]?.route ?? "/"}?from=${job.id}`;
 
   const remove = async (job: PrintJob) => {
     const res = await appConfirm({ title: "Eintrag löschen?", message: job.title, buttons: ["yes", "no"] });
@@ -69,8 +70,9 @@
   <div class="d-flex flex-wrap gap-2 mb-3">
     <div class="btn-group">
       <button class="btn {kind === '' ? 'btn-secondary' : 'btn-outline-secondary'}" onclick={() => { kind = ""; load(); }}>Alle</button>
-      <button class="btn {kind === 'meat' ? 'btn-secondary' : 'btn-outline-secondary'}" onclick={() => { kind = "meat"; load(); }}>Wildfleisch</button>
-      <button class="btn {kind === 'sausage' ? 'btn-secondary' : 'btn-outline-secondary'}" onclick={() => { kind = "sausage"; load(); }}>Bratwurst</button>
+      {#each LABEL_KINDS as k (k)}
+        <button class="btn {kind === k ? 'btn-secondary' : 'btn-outline-secondary'}" onclick={() => { kind = k; load(); }}>{KINDS[k].label}</button>
+      {/each}
     </div>
     <input class="form-control w-auto flex-grow-1" placeholder="Suchen …" bind:value={q} oninput={onSearch} />
   </div>
@@ -84,13 +86,11 @@
   {#each items as job (job.id)}
     <div class="list-group-item">
       <div class="d-flex flex-wrap align-items-center gap-2">
-        <span class="badge {job.kind === 'meat' ? 'wl-badge-meat' : 'wl-badge-sausage'}">
-          {job.kind === "meat" ? "Fleisch" : "Wurst"}
-        </span>
+        <span class="badge wl-badge-{job.kind}">{KINDS[job.kind]?.short ?? job.kind}</span>
         <button class="btn btn-link p-0 text-start text-decoration-none text-body flex-grow-1" style="min-width: 0" onclick={() => (open = open === job.id ? null : job.id)}>
           <div class="fw-semibold text-truncate">{job.title || "(ohne Titel)"}</div>
           <div class="small text-secondary">
-            {when(job.created_at)} · Prod. {formatDate(job.production_date)} · {job.label_count} Label(s)
+            {when(job.created_at)}{#if job.production_date} · Prod. {formatDate(job.production_date)}{/if} · {job.label_count} Label(s)
             {#if job.template_name}· {job.template_name}{/if}
             {#if job.reprint_of}· Nachdruck{/if}
           </div>
@@ -108,6 +108,13 @@
             <ul class="mb-0">
               {#each d.items as it, i (i)}
                 <li>{it.cut}{it.weight_g ? ` / ${formatWeight(it.weight_g)}` : ""}{it.quantity > 1 ? ` (× ${it.quantity})` : ""}</li>
+              {/each}
+            </ul>
+          {:else if job.kind === "household"}
+            {@const d = job.data as HouseholdJobData}
+            <ul class="mb-0">
+              {#each d.items as it, i (i)}
+                <li>{it.name}{it.extra ? ` – ${it.extra}` : ""}{it.quantity > 1 ? ` (× ${it.quantity})` : ""}</li>
               {/each}
             </ul>
           {:else}

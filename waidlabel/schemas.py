@@ -6,9 +6,9 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validat
 # SQLite speichert Zeitstempel ohne Zeitzone; gespeichert wird immer UTC (models.utcnow)
 UTCDateTime = Annotated[datetime, AfterValidator(lambda v: v if v.tzinfo else v.replace(tzinfo=timezone.utc))]
 
-MasterKind = Literal["species", "cut", "sausage_type", "sausage_style"]
-LabelKind = Literal["meat", "sausage"]
-TemplateKind = Literal["meat", "sausage", "any"]
+MasterKind = Literal["species", "cut", "sausage_type", "sausage_style", "household_item"]
+LabelKind = Literal["meat", "sausage", "household"]
+TemplateKind = Literal["meat", "sausage", "household", "any"]
 
 
 class ORM(BaseModel):

@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Template
+from ..models import LABEL_KINDS, Template
 from ..schemas import TemplateIn, TemplateOut, TemplatePatch, TemplateSummary, ThumbnailIn
 
 router = APIRouter(prefix="/api/templates", tags=["Templates"])
@@ -36,7 +36,7 @@ def _get(db: Session, template_id: int) -> Template:
 @router.get("", response_model=list[TemplateSummary])
 def list_templates(kind: str | None = None, db: Session = Depends(get_db)):
     q = select(Template)
-    if kind in ("meat", "sausage"):
+    if kind in LABEL_KINDS:
         q = q.where(Template.kind.in_((kind, "any")))
     return db.scalars(q.order_by(Template.kind, Template.name)).all()
 
