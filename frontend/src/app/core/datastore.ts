@@ -13,6 +13,7 @@ export interface DataStore {
   createMaster(kind: MasterKind, item: MasterItemInput): Promise<MasterItem>;
   updateMaster(kind: MasterKind, id: number, item: MasterItemInput): Promise<MasterItem>;
   deleteMaster(kind: MasterKind, id: number): Promise<void>;
+  deleteMasterMany(kind: MasterKind, ids: number[]): Promise<void>;
   reorderMaster(kind: MasterKind, ids: number[]): Promise<void>;
   /** alle Einträge des Bereichs durch die Startwerte ersetzen */
   restoreMaster(kind: MasterKind): Promise<MasterItem[]>;
@@ -87,6 +88,7 @@ export class HttpDataStore implements DataStore {
   updateMaster = (kind: MasterKind, id: number, item: MasterItemInput) =>
     this.req<MasterItem>("PUT", `/master/${kind}/${id}`, item);
   deleteMaster = (kind: MasterKind, id: number) => this.req<void>("DELETE", `/master/${kind}/${id}`);
+  deleteMasterMany = (kind: MasterKind, ids: number[]) => this.req<void>("POST", `/master/${kind}/delete`, { ids });
   reorderMaster = (kind: MasterKind, ids: number[]) => this.req<void>("POST", `/master/${kind}/reorder`, { ids });
   restoreMaster = (kind: MasterKind) => this.req<MasterItem[]>("POST", `/master/${kind}/restore-defaults`);
 

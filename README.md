@@ -54,6 +54,6 @@ cd frontend && npm ci && npm run dev                                  # Vite-Dev
 ## Lizenz
 
 MIT. Enthält Code aus [niimblue](https://github.com/MultiMote/niimblue) (MIT, © MultiMote) unter
-`frontend/` (siehe `frontend/LICENSE.niimblue`). Start-Piktogramme von
-[game-icons.net](https://game-icons.net), CC BY 3.0 (siehe `waidlabel/pictograms/LICENSE.md`).
+`frontend/` (siehe `frontend/LICENSE.niimblue`). Start-Piktogramme und Menü-Icons
+(Steak, Bratwurst) von [game-icons.net](https://game-icons.net), CC BY 3.0 (siehe `waidlabel/pictograms/LICENSE.md`).
 Schrift Josefin Sans: SIL Open Font License (`tools/fonts/OFL.txt`).

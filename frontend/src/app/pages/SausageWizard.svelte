@@ -3,6 +3,7 @@
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import { Toasts } from "$/utils/toasts";
   import ChoiceGrid from "../components/ChoiceGrid.svelte";
+  import FoodIcon from "../components/FoodIcon.svelte";
   import LabelImage from "../components/LabelImage.svelte";
   import PrintStep from "../components/PrintStep.svelte";
   import Stepper from "../components/Stepper.svelte";
@@ -177,7 +178,7 @@
   });
 </script>
 
-<h2 class="h4 mb-3"><MdIcon icon="kebab_dining" /> Wildbratwurst-Labels {#if reprintOf}<span class="badge text-bg-secondary fs-6">Nachdruck</span>{/if}</h2>
+<h2 class="h4 mb-3"><FoodIcon kind="sausage" /> Wildbratwurst-Labels {#if reprintOf}<span class="badge text-bg-secondary fs-6">Nachdruck</span>{/if}</h2>
 
 <Stepper steps={STEPS} current={step} {reachable} onSelect={goto} />
 

@@ -4,6 +4,7 @@
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
   import PictogramManager from "../components/PictogramManager.svelte";
+  import AppModal from "$/components/basic/AppModal.svelte";
   import type { MasterItem, MasterKind } from "../core/types";
 
   type Tab = MasterKind | "pictograms";
@@ -17,6 +18,10 @@
 
   let tab = $state<Tab>("species");
   let items = $state<MasterItem[]>([]);
+  let selected = $state<Set<number>>(new Set());
+  let editing = $state<MasterItem | null>(null);
+  let editName = $state("");
+  let editIngredients = $state("");
   let newName = $state("");
   let newGroup = $state("");
 
@@ -24,6 +29,7 @@
 
   const load = async () => {
     try {
+      selected = new Set();
       if (tab === "pictograms") return;
       items = await store.listMaster(tab, true);
     } catch (e) {
@@ -40,9 +46,15 @@
     e.preventDefault();
     if (tab === "pictograms" || !newName.trim()) return;
     try {
-      await store.createMaster(tab, { name: newName.trim(), group: tab === "cut" ? newGroup.trim() || null : null });
+      const created = await store.createMaster(tab, {
+        name: newName.trim(),
+        group: tab === "cut" ? newGroup.trim() || null : null,
+      });
       newName = "";
       await load();
+      // neue Zubereitung: gleich die Zutaten erfassen
+      const fresh = items.find((i) => i.id === created.id);
+      if (tab === "sausage_style" && fresh) startEdit(fresh);
     } catch (err) {
       Toasts.error(err);
     }
@@ -88,6 +100,49 @@
   };
 
   const TAB_LABEL = Object.fromEntries(TABS) as Record<Tab, string>;
+
+  const allSelected = $derived(items.length > 0 && items.every((i) => selected.has(i.id)));
+
+  const toggle = (id: number) => {
+    const next = new Set(selected);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    selected = next;
+  };
+
+  const toggleAll = () => {
+    selected = allSelected ? new Set() : new Set(items.map((i) => i.id));
+  };
+
+  const removeSelected = async () => {
+    if (tab === "pictograms" || selected.size === 0) return;
+    const res = await appConfirm({
+      title: `${selected.size} Einträge löschen?`,
+      message: "Tipp: Deaktivieren blendet Einträge nur aus.",
+      buttons: ["yes", "no"],
+    });
+    if (res !== "yes") return;
+    try {
+      await store.deleteMasterMany(tab, [...selected]);
+      await load();
+    } catch (e) {
+      Toasts.error(e);
+    }
+  };
+
+  const startEdit = (item: MasterItem) => {
+    editing = item;
+    editName = item.name;
+    editIngredients = item.ingredients ?? "";
+  };
+
+  const saveEdit = async () => {
+    if (!editing || !editName.trim()) return;
+    editing.name = editName.trim();
+    editing.ingredients = editIngredients.trim() || null;
+    await update(editing);
+    editing = null;
+  };
 
   const restoreDefaults = async () => {
     if (tab === "pictograms") return;
@@ -139,10 +194,28 @@
     <button class="btn btn-success" disabled={!newName.trim()}><MdIcon icon="add" /> Hinzufügen</button>
   </form>
 
+  {#if items.length}
+    <div class="d-flex align-items-center gap-2 mb-2 px-3">
+      <input class="form-check-input mt-0" type="checkbox" checked={allSelected} onchange={toggleAll} aria-label="alle auswählen" />
+      <span class="small text-secondary me-auto">{selected.size ? `${selected.size} ausgewählt` : "alle auswählen"}</span>
+      {#if selected.size}
+        <button class="btn btn-sm btn-outline-danger" onclick={removeSelected}><MdIcon icon="delete" /> Ausgewählte löschen ({selected.size})</button>
+      {/if}
+    </div>
+  {/if}
+
   <ul class="list-group">
     {#each items as item, idx (item.id)}
       <li class="list-group-item d-flex flex-wrap gap-2 align-items-center {item.active ? '' : 'opacity-50'}">
-        <input class="form-control form-control-sm" style="flex: 1 1 12rem" bind:value={item.name} onchange={() => update(item)} aria-label="Name" />
+        <input class="form-check-input mt-0" type="checkbox" checked={selected.has(item.id)} onchange={() => toggle(item.id)} aria-label="auswählen" />
+        {#if tab === "sausage_style"}
+          <button class="btn btn-link text-start text-decoration-none text-body p-0 wl-style" onclick={() => startEdit(item)}>
+            <div class="fw-semibold">{item.name}</div>
+            <div class="small text-secondary text-truncate">{item.ingredients || "keine Zutaten hinterlegt"}</div>
+          </button>
+        {:else}
+          <input class="form-control form-control-sm" style="flex: 1 1 12rem" bind:value={item.name} onchange={() => update(item)} aria-label="Name" />
+        {/if}
         {#if tab === "cut"}
           <input class="form-control form-control-sm" style="max-width: 10rem" placeholder="Gruppe" list="cut-groups" bind:value={item.group} onchange={() => update(item)} aria-label="Gruppe" />
         {/if}
@@ -150,20 +223,42 @@
           <input class="form-check-input" type="checkbox" bind:checked={item.active} onchange={() => update(item)} aria-label="aktiv" />
         </div>
         <div class="btn-group btn-group-sm">
+          {#if tab === "sausage_style"}
+            <button class="btn btn-outline-secondary" onclick={() => startEdit(item)} title="bearbeiten"><MdIcon icon="edit" /></button>
+          {/if}
           <button class="btn btn-outline-secondary" onclick={() => move(idx, -1)} title="nach oben"><MdIcon icon="arrow_upward" /></button>
           <button class="btn btn-outline-secondary" onclick={() => move(idx, 1)} title="nach unten"><MdIcon icon="arrow_downward" /></button>
           <button class="btn btn-outline-danger" onclick={() => remove(item)} title="löschen"><MdIcon icon="delete" /></button>
         </div>
-        {#if tab === "sausage_style"}
-          <textarea
-            class="form-control form-control-sm w-100"
-            rows="2"
-            placeholder="Zutaten, z. B. 60% {'{sorte}'}, 30% Schweinerückenspeck, Speisesalz, Gewürze"
-            bind:value={item.ingredients}
-            onchange={() => update(item)}
-            aria-label="Zutaten"></textarea>
-        {/if}
       </li>
     {/each}
   </ul>
 {/if}
+
+{#if editing}
+  <AppModal title="Zubereitung bearbeiten" onClose={() => (editing = null)} size="lg">
+    <div class="mb-3">
+      <label class="form-label" for="style-name">Name</label>
+      <input id="style-name" class="form-control" bind:value={editName} />
+    </div>
+    <label class="form-label" for="style-ingredients">Zutaten</label>
+    <textarea
+      id="style-ingredients"
+      class="form-control"
+      rows="4"
+      placeholder="z. B. 60% {'{sorte}'}, 30% Schweinerückenspeck, Speisesalz, Gewürze"
+      bind:value={editIngredients}></textarea>
+    <div class="form-text"><code>{"{sorte}"}</code> wird im Wizard durch die gewählte Wurstsorte ersetzt.</div>
+    {#snippet footer()}
+      <button class="btn btn-secondary" onclick={() => (editing = null)}>Abbrechen</button>
+      <button class="btn btn-success" disabled={!editName.trim()} onclick={saveEdit}><MdIcon icon="save" /> Speichern</button>
+    {/snippet}
+  </AppModal>
+{/if}
+
+<style>
+  .wl-style {
+    flex: 1 1 14rem;
+    min-width: 0;
+  }
+</style>

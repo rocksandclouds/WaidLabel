@@ -41,7 +41,7 @@ class MasterItemOut(ORM):
     ingredients: str | None
 
 
-class ReorderIn(BaseModel):
+class IdsIn(BaseModel):
     ids: list[int]
 
 
