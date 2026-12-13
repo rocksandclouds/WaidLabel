@@ -14,6 +14,7 @@
   import TemplateEditor from "$/app/pages/TemplateEditor.svelte";
   import Templates from "$/app/pages/Templates.svelte";
   import Logo from "$/app/components/Logo.svelte";
+  import PrinterStatus from "$/app/components/PrinterStatus.svelte";
   import { theme } from "$/app/core/theme.svelte";
   import type { MaterialIcon } from "material-icons";
 
@@ -42,6 +43,7 @@
   <div class="container-fluid">
     <a class="navbar-brand" href="#/" aria-label="WaidLabel – Start"><Logo size={34} /></a>
     <div class="order-lg-last ms-auto me-2 me-lg-0 d-flex align-items-center gap-2">
+      <span class="d-none d-xl-inline"><PrinterStatus compact /></span>
       <PrinterConnector />
       <button
         class="btn btn-sm btn-outline-secondary wl-theme-toggle"
@@ -58,7 +60,7 @@
       <ul class="navbar-nav me-auto">
         {#each NAV as [href, label, icon] (href)}
           <li class="nav-item">
-            <a class="nav-link {path.startsWith(href) ? 'active' : ''}" href="#{href}"><MdIcon {icon} /> {label}</a>
+            <a class="nav-link {path.startsWith(href) ? 'active' : ''}" href="#{href}" title={label}><MdIcon {icon} /> <span class="wl-nav-label">{label}</span></a>
           </li>
         {/each}
       </ul>

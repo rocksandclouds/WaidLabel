@@ -22,17 +22,9 @@ def upgrade() -> None:
         sa.Column("sort", sa.Integer(), nullable=False),
         sa.Column("active", sa.Boolean(), nullable=False),
         sa.Column("group", sa.String(100), nullable=True),
+        sa.Column("ingredients", sa.Text(), nullable=True),
     )
     op.create_index("ix_master_items_kind", "master_items", ["kind"])
-    op.create_table(
-        "recipes",
-        sa.Column("id", sa.Integer(), primary_key=True),
-        sa.Column("sausage_type", sa.String(200), nullable=False),
-        sa.Column("sausage_style", sa.String(200), nullable=False),
-        sa.Column("ingredients", sa.Text(), nullable=False),
-        sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
-    )
     op.create_table(
         "templates",
         sa.Column("id", sa.Integer(), primary_key=True),
@@ -69,5 +61,5 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    for t in ("settings", "print_jobs", "templates", "recipes", "master_items"):
+    for t in ("settings", "print_jobs", "templates", "master_items"):
         op.drop_table(t)

@@ -1,6 +1,7 @@
 <script lang="ts">
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import History from "./History.svelte";
+  import PrinterStatus from "../components/PrinterStatus.svelte";
 
   const secure = window.isSecureContext;
   const bluetooth = "bluetooth" in navigator;
@@ -17,6 +18,8 @@
     verwenden, auf dem iPhone z. B. den Browser „Bluefy“.
   </div>
 {/if}
+
+<PrinterStatus />
 
 <div class="wl-hero mb-4">
   <h1 class="h3 mb-1">Was soll etikettiert werden?</h1>

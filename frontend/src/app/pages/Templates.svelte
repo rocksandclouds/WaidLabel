@@ -6,7 +6,9 @@
   import { ExportedLabelTemplateSchema } from "$/types";
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
-  import { blankLabel } from "../core/render";
+  import { blankLabel, renderThumbnail } from "../core/render";
+  import { sampleVariables } from "../core/placeholders";
+  import type { Pictogram } from "../core/pictograms";
   import { router } from "../core/router.svelte";
   import type { TemplateKind, TemplateSummary } from "../core/types";
 
@@ -22,9 +24,33 @@
   let newDpmm = $state(8);
   let fileInput: HTMLInputElement;
 
+  let generating = $state<Set<number>>(new Set());
+
+  /** fehlende Vorschaubilder erzeugen und speichern (einmalig, danach für alle Geräte vorhanden) */
+  const generateMissingThumbnails = async () => {
+    const missing = templates.filter((t) => !t.thumbnail);
+    if (missing.length === 0) return;
+    const [settings, pictograms] = await Promise.all([store.getSettings(), store.getAssets<Pictogram>("pictograms")]);
+    for (const t of missing) {
+      const vars = sampleVariables(settings.business_fields, pictograms, t.kind);
+      generating = new Set([...generating, t.id]);
+      try {
+        const full = await store.getTemplate(t.id);
+        const thumb = await renderThumbnail(full.label, vars);
+        await store.setTemplateThumbnail(t.id, thumb);
+        templates = templates.map((x) => (x.id === t.id ? { ...x, thumbnail: thumb } : x));
+      } catch (e) {
+        console.warn("Vorschau für", t.name, "nicht erzeugt:", e);
+      } finally {
+        generating = new Set([...generating].filter((id) => id !== t.id));
+      }
+    }
+  };
+
   const load = async () => {
     try {
       templates = await store.listTemplates();
+      generateMissingThumbnails();
     } catch (e) {
       Toasts.error(e);
     }
@@ -133,7 +159,13 @@
     <div class="col-sm-6 col-lg-4 col-xl-3">
       <div class="card h-100">
         <a class="thumb" href="#/templates/{t.id}">
-          {#if t.thumbnail}<img src={t.thumbnail} alt={t.name} />{:else}<span class="text-secondary small">Vorschau nach dem ersten Speichern</span>{/if}
+          {#if t.thumbnail}
+            <img src={t.thumbnail} alt={t.name} />
+          {:else if generating.has(t.id)}
+            <span class="spinner-border spinner-border-sm text-secondary" role="status" aria-label="Vorschau wird erzeugt"></span>
+          {:else}
+            <span class="text-secondary small">keine Vorschau</span>
+          {/if}
         </a>
         <div class="card-body py-2">
           <div class="fw-semibold">{t.name}</div>

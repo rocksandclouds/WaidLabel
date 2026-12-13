@@ -102,8 +102,16 @@ h2.h4 > .mdi {
 
 .wl-navbar .nav-link {
   border-radius: 999px;
-  padding: 0.4rem 0.85rem !important;
+  padding: 0.4rem 0.6rem !important;
   font-weight: 500;
+  white-space: nowrap;
+}
+
+/* schmale Desktop-Breiten: nur Symbole, damit die Leiste nicht umbricht */
+@media (min-width: 992px) and (max-width: 1239.98px) {
+  .wl-navbar .nav-link .wl-nav-label {
+    display: none;
+  }
 }
 
 .wl-navbar .nav-link.active {

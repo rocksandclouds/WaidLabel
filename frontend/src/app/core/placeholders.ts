@@ -116,6 +116,14 @@ export const meatPages = (
     }));
 };
 
+/** Zutaten-Vorlage der Zubereitung mit Sorte füllen ({sorte}) */
+export const fillIngredients = (template: string | null | undefined, sausageType: string): string =>
+  (template ?? "").replaceAll("{sorte}", sausageType.trim());
+
+/** Umkehrung zum Speichern in der Zubereitung: Sortenname wieder durch {sorte} ersetzen */
+export const toIngredientTemplate = (ingredients: string, sausageType: string): string =>
+  sausageType.trim() ? ingredients.replaceAll(sausageType.trim(), "{sorte}") : ingredients;
+
 /** Vorschlag für die Bezeichnung, z. B. "Reh-Bratwurst" oder "Bratwurst (Reh/Wildschwein gemischt)" */
 export const sausageTitle = (sausageType: string): string => {
   const t = sausageType.trim();
@@ -152,11 +160,27 @@ export const sausagePages = (
   },
 ];
 
-/** Beispielwerte für Vorschau im Designer */
-export const sampleVariables = (fields: BusinessField[], pictograms: Pictogram[] = []): Record<string, string> => ({
-  ...pictogramVariable(pictograms.slice(0, 3)),
-  ...Object.fromEntries(PLACEHOLDERS.filter((p) => !p.key.includes("|")).map((p) => [p.key, p.example])),
-  ...Object.fromEntries(fields.map((f) => [f.key, f.value || f.label || f.key])),
-});
+/** Beispielwerte für Vorschau im Designer und Vorschaubilder */
+export const sampleVariables = (
+  fields: BusinessField[],
+  pictograms: Pictogram[] = [],
+  kind: LabelKind | "any" = "any",
+): Record<string, string> => {
+  const pic = (names: string[]) => pictograms.filter((p) => names.includes(p.name));
+  const vars: Record<string, string> = {
+    ...Object.fromEntries(PLACEHOLDERS.filter((p) => !p.key.includes("|")).map((p) => [p.key, p.example])),
+    ...Object.fromEntries(fields.map((f) => [f.key, f.value || f.label || f.key])),
+  };
+  if (kind === "sausage") {
+    return {
+      ...vars,
+      bezeichnung: "Reh-Bratwurst",
+      gewicht: "4 Stück · 400 g",
+      ...pictogramVariable(pic(["Reh", "Hausschwein"])),
+    };
+  }
+  // Fleisch (und universell): ein Piktogramm zur Tierart
+  return { ...vars, ...pictogramVariable(pic(["Reh"])) };
+};
 
 export const countLabels = (pages: PrintPage[]): number => pages.reduce((n, p) => n + p.quantity, 0);

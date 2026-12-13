@@ -3,9 +3,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import MasterItem, Recipe
+from ..models import MasterItem
 from ..schemas import (
-    MasterItemIn, MasterItemOut, MasterKind, RecipeIn, RecipeOut, ReorderIn,
+    MasterItemIn, MasterItemOut, MasterKind, ReorderIn,
 )
 
 router = APIRouter(prefix="/api", tags=["Stammdaten"])
@@ -24,7 +24,9 @@ def create_item(kind: MasterKind, body: MasterItemIn, db: Session = Depends(get_
     sort = body.sort
     if sort is None:
         sort = (db.scalar(select(func.max(MasterItem.sort)).where(MasterItem.kind == kind)) or 0) + 10
-    item = MasterItem(kind=kind, name=body.name, sort=sort, active=body.active, group=body.group)
+    item = MasterItem(
+        kind=kind, name=body.name, sort=sort, active=body.active, group=body.group, ingredients=body.ingredients
+    )
     db.add(item)
     db.commit()
     return item
@@ -43,6 +45,7 @@ def update_item(kind: MasterKind, item_id: int, body: MasterItemIn, db: Session 
     item.name = body.name
     item.active = body.active
     item.group = body.group
+    item.ingredients = body.ingredients
     if body.sort is not None:
         item.sort = body.sort
     db.commit()
@@ -55,42 +58,18 @@ def delete_item(kind: MasterKind, item_id: int, db: Session = Depends(get_db)):
     db.commit()
 
 
+@router.post("/master/{kind}/restore-defaults", response_model=list[MasterItemOut])
+def restore_defaults(kind: MasterKind, db: Session = Depends(get_db)):
+    """Alle Einträge dieses Bereichs durch die Startwerte ersetzen."""
+    from ..seed import restore_master
+
+    restore_master(db, kind)
+    return db.scalars(select(MasterItem).where(MasterItem.kind == kind).order_by(MasterItem.sort)).all()
+
+
 @router.post("/master/{kind}/reorder", status_code=204)
 def reorder(kind: MasterKind, body: ReorderIn, db: Session = Depends(get_db)):
     for pos, item_id in enumerate(body.ids):
         item = _get_item(db, kind, item_id)
         item.sort = pos * 10
-    db.commit()
-
-
-@router.get("/recipes", response_model=list[RecipeOut])
-def list_recipes(db: Session = Depends(get_db)):
-    return db.scalars(select(Recipe).order_by(Recipe.sausage_type, Recipe.sausage_style)).all()
-
-
-@router.post("/recipes", response_model=RecipeOut, status_code=201)
-def create_recipe(body: RecipeIn, db: Session = Depends(get_db)):
-    recipe = Recipe(**body.model_dump())
-    db.add(recipe)
-    db.commit()
-    return recipe
-
-
-@router.put("/recipes/{recipe_id}", response_model=RecipeOut)
-def update_recipe(recipe_id: int, body: RecipeIn, db: Session = Depends(get_db)):
-    recipe = db.get(Recipe, recipe_id)
-    if recipe is None:
-        raise HTTPException(404, "Rezept nicht gefunden")
-    for k, v in body.model_dump().items():
-        setattr(recipe, k, v)
-    db.commit()
-    return recipe
-
-
-@router.delete("/recipes/{recipe_id}", status_code=204)
-def delete_recipe(recipe_id: int, db: Session = Depends(get_db)):
-    recipe = db.get(Recipe, recipe_id)
-    if recipe is None:
-        raise HTTPException(404, "Rezept nicht gefunden")
-    db.delete(recipe)
     db.commit()

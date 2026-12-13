@@ -7,6 +7,9 @@ def test_seed_master_data(client):
     assert "Reh" in [s["name"] for s in species]
     cuts = client.get("/api/master/cut").json()
     assert any(c["name"] == "Keule (mit Knochen)" and c["group"] == "Keule" for c in cuts)
+    styles = client.get("/api/master/sausage_style").json()
+    gouda = next(s for s in styles if s["name"] == "Nürnberger mit Gouda")
+    assert gouda["ingredients"].startswith("50% {sorte}")
 
 
 def test_master_crud(client):
@@ -160,4 +163,32 @@ def test_restore_default_templates(client):
     assert client.post("/api/templates/restore-defaults").json()["restored"] == 4
     after = client.get("/api/templates").json()
     assert len(after) == 4 and all(x["is_default"] and x["dpi"] == 203 for x in after)
+    assert {x["name"] for x in after} >= {"Wildfleisch 50×70 quer", "Bratwurst 50×70 quer"}
     assert client.get(f"/api/templates/{t['id']}").json()["label"]["canvas"]["objects"]
+
+
+def test_master_restore_defaults(client):
+    styles = client.get("/api/master/sausage_style").json()
+    client.put(f"/api/master/sausage_style/{styles[0]['id']}", json={"name": "Geändert", "ingredients": "x"})
+    client.post("/api/master/sausage_style", json={"name": "Eigene", "ingredients": "y"})
+    restored = client.post("/api/master/sausage_style/restore-defaults").json()
+    names = [s["name"] for s in restored]
+    assert "Geändert" not in names and "Eigene" not in names and names[0] == "Klassisch (grob)"
+    assert all(s["ingredients"] for s in restored)
+
+
+def test_pictograms_restore_defaults(client):
+    client.put("/api/assets/pictograms", json=[{"name": "x", "data": "data:,"}])
+    restored = client.post("/api/assets/pictograms/restore-defaults").json()
+    reh = next(p for p in restored if p["name"] == "Reh")
+    assert "Rehbock" in reh["keywords"]
+    assert len(client.get("/api/assets/pictograms").json()) == len(restored)
+
+
+def test_thumbnail_keeps_default(client):
+    t = client.get("/api/templates").json()[0]
+    r = client.put(f"/api/templates/{t['id']}/thumbnail", json={"thumbnail": "data:image/jpeg;base64,AAAA"})
+    assert r.status_code == 204
+    after = client.get(f"/api/templates/{t['id']}").json()
+    assert after["thumbnail"] == "data:image/jpeg;base64,AAAA" and after["is_default"] is True
+    assert client.put(f"/api/templates/{t['id']}/thumbnail", json={"thumbnail": "javascript:x"}).status_code == 422

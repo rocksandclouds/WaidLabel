@@ -1,7 +1,7 @@
 <script lang="ts">
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import PrintPreview from "$/components/dialogs/PrintPreview.svelte";
-  import { connectionState } from "$/stores/app";
+  import { connectionState, printerClient } from "$/stores/app";
   import type { PrintPage } from "$/types";
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
@@ -22,6 +22,8 @@
   const total = $derived(countLabels(pages));
 
   const onPrinted = async (result: { ok: boolean; error?: string }) => {
+    // Papierverbrauch aktualisieren (Anzeige in der Übersicht)
+    $printerClient?.fetchRfidInfo().catch(() => undefined);
     if (!result.ok) return;
     try {
       savedJob = await store.addHistory(buildJob());

@@ -36,3 +36,25 @@ export const blankLabel = (widthMm: number, heightMm: number, dpmm = 8): Exporte
     label: { printDirection: "top", size: { width, height: Math.round(heightMm * dpmm) }, dpmm },
   };
 };
+
+/** Vorschaubild (JPEG, max. `maxWidth` px breit) eines Templates mit Beispielwerten */
+export const renderThumbnail = async (
+  tpl: ExportedLabelTemplate,
+  variables: Record<string, string>,
+  maxWidth = 360,
+): Promise<string> => {
+  const url = await renderLabel(tpl, variables);
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const scale = Math.min(1, maxWidth / img.width);
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * scale);
+  c.height = Math.round(img.height * scale);
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85);
+};

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import Template
-from ..schemas import TemplateIn, TemplateOut, TemplatePatch, TemplateSummary
+from ..schemas import TemplateIn, TemplateOut, TemplatePatch, TemplateSummary, ThumbnailIn
 
 router = APIRouter(prefix="/api/templates", tags=["Templates"])
 
@@ -75,6 +75,14 @@ def update_template(template_id: int, body: TemplatePatch, db: Session = Depends
     tpl.is_default = False
     db.commit()
     return tpl
+
+
+@router.put("/{template_id}/thumbnail", status_code=204)
+def set_thumbnail(template_id: int, body: ThumbnailIn, db: Session = Depends(get_db)):
+    """Vorschaubild setzen (z. B. automatisch erzeugt); markiert das Template nicht als bearbeitet."""
+    tpl = _get(db, template_id)
+    tpl.thumbnail = body.thumbnail
+    db.commit()
 
 
 @router.post("/{template_id}/duplicate", response_model=TemplateOut, status_code=201)
