@@ -223,6 +223,17 @@ def seed(db: Session) -> dict[str, int]:
         for name, kind, w, h, label in DEFAULT_TEMPLATES:
             db.add(Template(name=name, kind=kind, width_mm=w, height_mm=h, label=label, is_default=True))
         added["templates"] = len(DEFAULT_TEMPLATES)
+    else:
+        # Nie bearbeitete Standard-Templates (is_default) auf die aktuelle Fassung bringen
+        current = {name: label for name, _kind, _w, _h, label in DEFAULT_TEMPLATES}
+        updated = 0
+        for tpl in db.scalars(select(Template).where(Template.is_default.is_(True))):
+            if tpl.name in current and tpl.label != current[tpl.name]:
+                tpl.label = current[tpl.name]
+                tpl.thumbnail = None  # alte Vorschau passt nicht mehr
+                updated += 1
+        if updated:
+            added["templates_updated"] = updated
 
     for key, value in (
         ("business_fields", BUSINESS_FIELDS),
