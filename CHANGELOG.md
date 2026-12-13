@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.2 – 2026-12-13
+
+### Rezepte
+- Schweinerückenfett/-speck mit **100 % Fett** (statt 85 %); bestehende Rezepte mit dem bisherigen Wert 85 % werden
+  per Migration `0004` angepasst, eigene Werte bleiben
+- Käse in den Hausrezepten ohne „(Milch)“ (auch in den Beispielrezepten)
+- Beispielrezepte „Nürnberger Art“ und „Nürnberger mit Gouda“ entfernt (bestehende Installationen behalten sie)
+
 ## v1.1.1 – 2026-12-13
 
 ### Rezepte
