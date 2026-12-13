@@ -14,13 +14,14 @@
   import TemplateEditor from "$/app/pages/TemplateEditor.svelte";
   import Templates from "$/app/pages/Templates.svelte";
   import Logo from "$/app/components/Logo.svelte";
+  import FoodIcon from "$/app/components/FoodIcon.svelte";
   import PrinterStatus from "$/app/components/PrinterStatus.svelte";
   import { theme } from "$/app/core/theme.svelte";
   import type { MaterialIcon } from "material-icons";
 
-  const NAV: [string, string, MaterialIcon][] = [
-    ["/fleisch", "Wildfleisch", "restaurant"],
-    ["/bratwurst", "Bratwurst", "kebab_dining"],
+  const NAV: [string, string, MaterialIcon | "meat" | "sausage"][] = [
+    ["/fleisch", "Wildfleisch", "meat"],
+    ["/bratwurst", "Bratwurst", "sausage"],
     ["/historie", "Historie", "history"],
     ["/templates", "Templates", "label"],
     ["/stammdaten", "Stammdaten", "category"],
@@ -60,7 +61,9 @@
       <ul class="navbar-nav me-auto">
         {#each NAV as [href, label, icon] (href)}
           <li class="nav-item">
-            <a class="nav-link {path.startsWith(href) ? 'active' : ''}" href="#{href}" title={label}><MdIcon {icon} /> <span class="wl-nav-label">{label}</span></a>
+            <a class="nav-link {path.startsWith(href) ? 'active' : ''}" href="#{href}" title={label}
+              >{#if icon === "meat" || icon === "sausage"}<FoodIcon kind={icon} />{:else}<MdIcon {icon} />{/if}
+              <span class="wl-nav-label">{label}</span></a>
           </li>
         {/each}
       </ul>

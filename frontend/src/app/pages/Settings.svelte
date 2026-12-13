@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import MdIcon from "$/components/basic/MdIcon.svelte";
-  import FontsMenu from "$/components/dialogs/FontsMenu.svelte";
+  import AssetsManager from "../components/AssetsManager.svelte";
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
   import { PLACEHOLDERS } from "../core/placeholders";
@@ -37,11 +37,19 @@
 <h2 class="h4 mb-3"><MdIcon icon="settings" /> Einstellungen</h2>
 
 <div class="card mb-4">
-  <div class="card-header fw-semibold">Feste Angaben (für alle Labels)</div>
+  <div class="card-header fw-semibold">Schriftarten & Logos</div>
+  <div class="card-body">
+    <p class="small text-secondary">Werden zentral auf dem Server gespeichert und stehen auf allen Geräten zur Verfügung.</p>
+    <AssetsManager />
+  </div>
+</div>
+
+<div class="card mb-4">
+  <div class="card-header fw-semibold">Individuelle Platzhalter</div>
   <div class="card-body">
     <p class="small text-secondary">
-      Werte, die auf vielen Labels gleich sind (Betrieb, Adresse, Lagerhinweis …). Im Template als
-      <code>{"{platzhalter}"}</code> verwenden.
+      Eigene Platzhalter mit festem Wert, z. B. Betrieb, Adresse oder Lagerhinweis. Im Template als
+      <code>{"{platzhalter}"}</code> verwenden – geändert wird der Wert dann nur noch hier.
     </p>
     {#each fields as f, idx (idx)}
       <div class="row g-2 mb-2 align-items-center">
@@ -63,17 +71,6 @@
       <button class="btn btn-outline-secondary btn-sm" onclick={addField}><MdIcon icon="add" /> Feld</button>
       <button class="btn btn-success btn-sm" disabled={!dirty} onclick={save}><MdIcon icon="save" /> Speichern</button>
     </div>
-  </div>
-</div>
-
-<div class="card mb-4">
-  <div class="card-header fw-semibold">Schriftarten & Logos</div>
-  <div class="card-body small">
-    <p>
-      Eigene Schriftarten und Icons/Logos werden zentral auf dem Server gespeichert und stehen auf allen Geräten
-      zur Verfügung. Logos im Template-Editor über <MdIcon icon="emoji_emotions" /> → eigene Icons hinzufügen.
-    </p>
-    <FontsMenu />
   </div>
 </div>
 
@@ -100,5 +97,7 @@
 <div class="small text-secondary">
   WaidLabel basiert auf <a href="https://github.com/MultiMote/niimblue" target="_blank" rel="noreferrer">niimblue</a>
   und <a href="https://github.com/MultiMote/niimbluelib" target="_blank" rel="noreferrer">niimbluelib</a> von MultiMote (MIT-Lizenz).
+  Piktogramme und Menü-Icons: <a href="https://game-icons.net" target="_blank" rel="noreferrer">game-icons.net</a> (CC BY 3.0).
+  Schrift: Josefin Sans (SIL Open Font License).
 </div>
 

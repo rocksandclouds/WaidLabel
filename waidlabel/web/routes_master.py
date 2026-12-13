@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import MasterItem
 from ..schemas import (
-    MasterItemIn, MasterItemOut, MasterKind, ReorderIn,
+    IdsIn, MasterItemIn, MasterItemOut, MasterKind,
 )
 
 router = APIRouter(prefix="/api", tags=["Stammdaten"])
@@ -67,8 +67,16 @@ def restore_defaults(kind: MasterKind, db: Session = Depends(get_db)):
     return db.scalars(select(MasterItem).where(MasterItem.kind == kind).order_by(MasterItem.sort)).all()
 
 
+@router.post("/master/{kind}/delete", status_code=204)
+def delete_many(kind: MasterKind, body: IdsIn, db: Session = Depends(get_db)):
+    """Mehrere Einträge auf einmal löschen (z. B. nicht benötigte Musterdaten)."""
+    for item in db.scalars(select(MasterItem).where(MasterItem.kind == kind, MasterItem.id.in_(body.ids))):
+        db.delete(item)
+    db.commit()
+
+
 @router.post("/master/{kind}/reorder", status_code=204)
-def reorder(kind: MasterKind, body: ReorderIn, db: Session = Depends(get_db)):
+def reorder(kind: MasterKind, body: IdsIn, db: Session = Depends(get_db)):
     for pos, item_id in enumerate(body.ids):
         item = _get_item(db, kind, item_id)
         item.sort = pos * 10

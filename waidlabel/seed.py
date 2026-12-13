@@ -44,7 +44,7 @@ CUTS = [
     ("Innereien", "Nieren"),
 ]
 
-SAUSAGE_TYPES = ["Reh", "Rotwild", "Damwild", "Wildschwein", "Biber", "Reh/Wildschwein gemischt"]
+SAUSAGE_TYPES = ["Reh", "Rotwild", "Damwild", "Wildschwein", "Biber", "Reh/Wildschwein"]
 
 # Zubereitungen mit Zutaten-Vorlage; {sorte} wird im Wizard durch die Wurstsorte ersetzt.
 # Mengenangaben sind Beispiele und müssen an das eigene Rezept angepasst werden.

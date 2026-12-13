@@ -192,3 +192,14 @@ def test_thumbnail_keeps_default(client):
     after = client.get(f"/api/templates/{t['id']}").json()
     assert after["thumbnail"] == "data:image/jpeg;base64,AAAA" and after["is_default"] is True
     assert client.put(f"/api/templates/{t['id']}/thumbnail", json={"thumbnail": "javascript:x"}).status_code == 422
+
+
+def test_master_delete_many(client):
+    items = client.get("/api/master/cut").json()
+    ids = [i["id"] for i in items[:3]]
+    other = client.get("/api/master/species").json()[0]["id"]
+    assert client.post("/api/master/cut/delete", json={"ids": ids + [other]}).status_code == 204
+    left = [i["id"] for i in client.get("/api/master/cut", params={"include_inactive": True}).json()]
+    assert not set(ids) & set(left) and len(left) == len(items) - 3
+    # fremde Art wird nicht gelöscht
+    assert other in [i["id"] for i in client.get("/api/master/species").json()]

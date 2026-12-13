@@ -904,6 +904,7 @@
           <option value={name}>
             {#if detectedPrintTaskName === name}✔{/if}
             {name}
+            {#if detectedPrintTaskName === name && $printerMeta?.model}(erkannt für {$printerMeta.model}){/if}
           </option>
         {/each}
       </select>

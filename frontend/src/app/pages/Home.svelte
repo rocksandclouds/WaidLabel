@@ -2,6 +2,7 @@
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import History from "./History.svelte";
   import PrinterStatus from "../components/PrinterStatus.svelte";
+  import FoodIcon from "../components/FoodIcon.svelte";
 
   const secure = window.isSecureContext;
   const bluetooth = "bluetooth" in navigator;
@@ -30,7 +31,7 @@
   <div class="col-md-6">
     <a class="wl-tile card text-decoration-none h-100 meat" href="#/fleisch">
       <div class="card-body">
-        <span class="ico"><MdIcon icon="restaurant" /></span>
+        <span class="ico"><FoodIcon kind="meat" /></span>
         <div class="flex-grow-1">
           <div class="h4 mb-1">Wildfleisch</div>
           <div class="text-secondary">Teilstücke mit Gewicht – mehrere Labels in einer Liste</div>
@@ -42,7 +43,7 @@
   <div class="col-md-6">
     <a class="wl-tile card text-decoration-none h-100 sausage" href="#/bratwurst">
       <div class="card-body">
-        <span class="ico"><MdIcon icon="kebab_dining" /></span>
+        <span class="ico"><FoodIcon kind="sausage" /></span>
         <div class="flex-grow-1">
           <div class="h4 mb-1">Wildbratwurst</div>
           <div class="text-secondary">Sorte, Zubereitung, Zutaten und Anzahl</div>
@@ -94,8 +95,9 @@
     align-items: center;
     justify-content: center;
   }
-  .ico :global(.mdi) {
-    font-size: 2.4rem;
+  .ico :global(.wl-food-icon) {
+    width: 2.6rem;
+    height: 2.6rem;
   }
   .meat .ico {
     background: var(--wl-brown-soft);
