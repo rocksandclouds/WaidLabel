@@ -5,6 +5,8 @@
   import { store } from "../core/datastore";
   import PictogramManager from "../components/PictogramManager.svelte";
   import AppModal from "$/components/basic/AppModal.svelte";
+  import { formatWeight } from "../core/placeholders";
+  import { ingredientsFromAmounts, ingredientsFromRecipe, parseAmount, totalGrams } from "../core/recipe";
   import type { MasterItem, MasterKind } from "../core/types";
 
   type Tab = MasterKind | "pictograms";
@@ -21,7 +23,8 @@
   let selected = $state<Set<number>>(new Set());
   let editing = $state<MasterItem | null>(null);
   let editName = $state("");
-  let editIngredients = $state("");
+  let editRows = $state<{ name: string; amount: string }[]>([]);
+  const editTotal = $derived(totalGrams(editRows.map((r) => ({ name: r.name, grams: parseAmount(r.amount) }))));
   let newName = $state("");
   let newGroup = $state("");
 
@@ -67,7 +70,7 @@
         name: item.name,
         active: item.active,
         group: item.group || null,
-        ingredients: item.ingredients || null,
+        recipe: item.recipe?.length ? item.recipe : null,
       });
     } catch (e) {
       Toasts.error(e);
@@ -133,13 +136,20 @@
   const startEdit = (item: MasterItem) => {
     editing = item;
     editName = item.name;
-    editIngredients = item.ingredients ?? "";
+    editRows = (item.recipe ?? []).map((r) => ({ name: r.name, amount: r.grams !== null ? String(r.grams) : "" }));
+    if (editRows.length === 0) editRows = [{ name: "{sorte}", amount: "" }];
   };
 
   const saveEdit = async () => {
     if (!editing || !editName.trim()) return;
     editing.name = editName.trim();
-    editing.ingredients = editIngredients.trim() || null;
+    if (editRows.some((r) => r.amount.trim() && parseAmount(r.amount) === null)) {
+      Toasts.error("Menge nicht erkannt – Angabe in g je kg, z. B. 500");
+      return;
+    }
+    editing.recipe = editRows
+      .filter((r) => r.name.trim())
+      .map((r) => ({ name: r.name.trim(), grams: parseAmount(r.amount) }));
     await update(editing);
     editing = null;
   };
@@ -181,8 +191,8 @@
 {:else}
   {#if tab === "sausage_style"}
     <p class="small text-secondary">
-      Die Zutaten werden im Bratwurst-Wizard automatisch übernommen. <code>{"{sorte}"}</code> wird dabei durch die
-      gewählte Wurstsorte ersetzt, z. B. „50% {"{sorte}"}, 25% Schweinerückenspeck …“ → „50% Reh, …“.
+      Jede Zubereitung hat ein Rezept mit Mengen je 1 kg. Im Bratwurst-Wizard wird es auf die Gesamtmenge der
+      Charge hochgerechnet; <code>{"{sorte}"}</code> steht für die gewählte Wurstsorte. Bearbeiten über den Stift.
     </p>
   {/if}
   <form class="input-group mb-3" onsubmit={add}>
@@ -211,7 +221,9 @@
         {#if tab === "sausage_style"}
           <button class="btn btn-link text-start text-decoration-none text-body p-0 wl-style" onclick={() => startEdit(item)}>
             <div class="fw-semibold">{item.name}</div>
-            <div class="small text-secondary text-truncate">{item.ingredients || "keine Zutaten hinterlegt"}</div>
+            <div class="small text-secondary text-truncate">
+              {item.recipe?.length ? ingredientsFromRecipe(item.recipe, "{sorte}") : "kein Rezept hinterlegt"}
+            </div>
           </button>
         {:else}
           <input class="form-control form-control-sm" style="flex: 1 1 12rem" bind:value={item.name} onchange={() => update(item)} aria-label="Name" />
@@ -241,14 +253,35 @@
       <label class="form-label" for="style-name">Name</label>
       <input id="style-name" class="form-control" bind:value={editName} />
     </div>
-    <label class="form-label" for="style-ingredients">Zutaten</label>
-    <textarea
-      id="style-ingredients"
-      class="form-control"
-      rows="4"
-      placeholder="z. B. 60% {'{sorte}'}, 30% Schweinerückenspeck, Speisesalz, Gewürze"
-      bind:value={editIngredients}></textarea>
-    <div class="form-text"><code>{"{sorte}"}</code> wird im Wizard durch die gewählte Wurstsorte ersetzt.</div>
+    <div class="form-label">Rezept – Mengen je 1 kg Wurstmasse</div>
+    <ul class="list-group mb-2">
+      {#each editRows as row, idx (idx)}
+        <li class="list-group-item d-flex gap-2 align-items-center">
+          <input class="form-control form-control-sm" bind:value={row.name} placeholder="Zutat" aria-label="Zutat" />
+          <div class="input-group input-group-sm" style="max-width: 9rem">
+            <input
+              class="form-control {row.amount.trim() && parseAmount(row.amount) === null ? 'is-invalid' : ''}"
+              inputmode="decimal"
+              bind:value={row.amount}
+              placeholder="ohne"
+              aria-label="Menge je kg" />
+            <span class="input-group-text">g</span>
+          </div>
+          <button class="btn btn-sm btn-outline-danger" title="entfernen" onclick={() => editRows.splice(idx, 1)}><MdIcon icon="delete" /></button>
+        </li>
+      {/each}
+    </ul>
+    <div class="d-flex align-items-center gap-2 mb-2">
+      <button class="btn btn-sm btn-outline-secondary" onclick={() => editRows.push({ name: "", amount: "" })}><MdIcon icon="add" /> Zutat</button>
+      <span class="ms-auto small {Math.abs(editTotal - 1000) > 50 && editTotal > 0 ? 'text-warning-emphasis' : 'text-secondary'}">
+        Summe: {formatWeight(editTotal) || "–"} von 1 kg
+      </span>
+    </div>
+    <div class="form-text">
+      <code>{"{sorte}"}</code> wird im Wizard durch die Wurstsorte ersetzt (bei „Reh/Wildschwein“ hälftig aufgeteilt).
+      Leere Menge = Zutat ohne Mengenangabe (z. B. Gewürze). Vorschau:
+      {ingredientsFromAmounts(editRows.filter((r) => r.name.trim()).map((r) => ({ name: r.name, grams: parseAmount(r.amount) })))}
+    </div>
     {#snippet footer()}
       <button class="btn btn-secondary" onclick={() => (editing = null)}>Abbrechen</button>
       <button class="btn btn-success" disabled={!editName.trim()} onclick={saveEdit}><MdIcon icon="save" /> Speichern</button>

@@ -9,11 +9,10 @@
   import Stepper from "../components/Stepper.svelte";
   import TemplatePicker from "../components/TemplatePicker.svelte";
   import { store } from "../core/datastore";
+  import { formatWeight, sausagePages, sausagePictograms, sausageTitle, todayIso } from "../core/placeholders";
   import {
-    fillIngredients, formatWeight, sausagePages, sausagePictograms, sausageTitle, todayIso, toIngredientTemplate,
-  } from "../core/placeholders";
-  import {
-    ingredientsFromAmounts, parseAmount, rowsFromTemplate, totalGrams, type AmountRow,
+    expandRecipe, ingredientsFromAmounts, ingredientsFromRecipe, parseAmount, recipeFromRows, REFERENCE_GRAMS,
+    totalGrams, type AmountRow,
   } from "../core/recipe";
   import { matchPictograms, type Pictogram } from "../core/pictograms";
   import { lastTemplate, router } from "../core/router.svelte";
@@ -40,6 +39,8 @@
   let ingredients = $state("");
   /** Mengen-Schritt: Zutat + Mengeneingabe als Text ("2 kg", "400 g") */
   let rows = $state<{ name: string; amount: string }[]>([]);
+  /** Gesamtmenge der Charge, auf die das Rezept (je 1 kg) hochgerechnet wird */
+  let batchText = $state("1 kg");
   let weight = $state("");
   let productionDate = $state(todayIso());
   let quantity = $state(10);
@@ -60,9 +61,13 @@
   const amountsTotal = $derived(totalGrams(amountRows()));
   const amountsPreview = $derived(ingredientsFromAmounts(amountRows()));
 
-  /** Zeilen für den Mengen-Schritt aus der Vorlage der Zubereitung */
+  const batchGrams = $derived(parseAmount(batchText));
+
+  const toRowInput = (r: AmountRow) => ({ name: r.name, amount: r.grams !== null ? formatWeight(r.grams) : "" });
+
+  /** Zeilen aus dem Rezept der Zubereitung, hochgerechnet auf die Gesamtmenge */
   const resetRows = () => {
-    rows = rowsFromTemplate(currentStyle?.ingredients, sausageType).map((r) => ({ name: r.name, amount: "" }));
+    rows = expandRecipe(currentStyle?.recipe, sausageType, batchGrams ?? REFERENCE_GRAMS).map(toRowInput);
     if (rows.length === 0) rows = [{ name: "", amount: "" }];
   };
 
@@ -71,8 +76,26 @@
       Toasts.error("Menge nicht erkannt – z. B. 2 kg, 400 g oder 60");
       return;
     }
-    ingredients = amountsTotal > 0 ? ingredientsFromAmounts(amountRows()) : fillIngredients(currentStyle?.ingredients, sausageType);
+    ingredients = ingredientsFromAmounts(amountRows());
     goto(4);
+  };
+
+  /** tatsächliche Mengen als Rezept (je 1 kg) der Zubereitung speichern */
+  const saveRecipe = async () => {
+    const st = currentStyle;
+    if (!st || rows.some(invalidAmount)) return;
+    try {
+      const updated = await store.updateMaster("sausage_style", st.id, {
+        name: st.name,
+        active: st.active,
+        group: st.group,
+        recipe: recipeFromRows(amountRows(), sausageType),
+      });
+      styles = styles.map((x) => (x.id === updated.id ? updated : x));
+      Toasts.message(`Rezept „${st.name}“ gespeichert (Mengen je 1 kg)`);
+    } catch (e) {
+      Toasts.error(e);
+    }
   };
 
   const skipAmounts = () => {
@@ -102,9 +125,9 @@
     }
   };
 
-  /** Zutaten aus der Zubereitung übernehmen ({sorte} → gewählte Sorte) */
+  /** Zutatenliste aus dem Rezept der Zubereitung ({sorte} → gewählte Sorte) */
   const applyStyleIngredients = () => {
-    ingredients = fillIngredients(currentStyle?.ingredients, sausageType);
+    ingredients = ingredientsFromRecipe(currentStyle?.recipe, sausageType);
   };
 
   const pickType = (t: string) => {
@@ -122,24 +145,6 @@
     applyStyleIngredients();
     resetRows();
     goto(3);
-  };
-
-  /** geänderte Zutaten als Vorlage der Zubereitung speichern */
-  const saveToStyle = async () => {
-    const st = currentStyle;
-    if (!st) return;
-    try {
-      const updated = await store.updateMaster("sausage_style", st.id, {
-        name: st.name,
-        active: st.active,
-        group: st.group,
-        ingredients: toIngredientTemplate(ingredients.trim(), sausageType),
-      });
-      styles = styles.map((x) => (x.id === updated.id ? updated : x));
-      Toasts.message(`Zutaten für „${st.name}“ gespeichert`);
-    } catch (e) {
-      Toasts.error(e);
-    }
   };
 
   const toPrint = () => {
@@ -185,10 +190,7 @@
       templateId = job.template_id;
       rows = d.amounts?.length
         ? d.amounts.map((a) => ({ name: a.name, amount: a.grams ? String(a.grams) : "" }))
-        : rowsFromTemplate(styles.find((st) => st.name === d.sausage_style)?.ingredients, d.sausage_type).map((r) => ({
-            name: r.name,
-            amount: "",
-          }));
+        : expandRecipe(styles.find((st) => st.name === d.sausage_style)?.recipe, d.sausage_type).map(toRowInput);
       reachable = 5;
       step = 4;
     } else {
@@ -242,9 +244,21 @@
     allowEmpty="ohne Angabe" />
 {:else if step === 3}
   <p class="text-secondary mb-2">
-    Welche Mengen wurden für diese Charge verwendet? Daraus werden die Anteile berechnet. Zutaten ohne Menge
-    (z. B. Gewürze) erscheinen ohne Prozentangabe.
+    Gesamtmenge der Charge eingeben – die Mengen werden aus dem Rezept (je 1 kg) hochgerechnet und können
+    angepasst werden. Daraus werden die Anteile berechnet; Zutaten ohne Menge (z. B. Gewürze) erscheinen ohne
+    Prozentangabe.
   </p>
+  <form class="input-group mb-3" style="max-width: 26rem" onsubmit={(e) => { e.preventDefault(); resetRows(); }}>
+    <span class="input-group-text">Gesamtmenge</span>
+    <input
+      class="form-control {batchText.trim() && batchGrams === null ? 'is-invalid' : ''}"
+      inputmode="decimal"
+      bind:value={batchText}
+      onchange={resetRows}
+      placeholder="z. B. 5,76 kg"
+      aria-label="Gesamtmenge" />
+    <button class="btn btn-outline-secondary" type="submit" title="Mengen aus dem Rezept neu berechnen"><MdIcon icon="calculate" /> Hochrechnen</button>
+  </form>
   <div class="row g-3">
     <div class="col-lg-7">
       <ul class="list-group mb-2">
@@ -265,7 +279,11 @@
       </ul>
       <div class="d-flex flex-wrap gap-2 mb-3">
         <button class="btn btn-outline-secondary" onclick={() => rows.push({ name: "", amount: "" })}><MdIcon icon="add" /> Zutat</button>
-        <button class="btn btn-outline-secondary" onclick={resetRows} title="Zeilen aus der Zubereitung neu laden"><MdIcon icon="restart_alt" /> Vorlage</button>
+        {#if currentStyle}
+          <button class="btn btn-outline-success" onclick={saveRecipe} title="Mengen auf 1 kg umrechnen und als Rezept der Zubereitung speichern">
+            <MdIcon icon="save" /> Als Rezept speichern
+          </button>
+        {/if}
         <span class="ms-auto align-self-center">Gesamt: <b>{formatWeight(amountsTotal) || "–"}</b></span>
       </div>
       <div class="d-flex flex-wrap gap-2">
@@ -308,9 +326,6 @@
             </button>
             <button class="btn btn-sm btn-outline-secondary" title="Zutaten der Zubereitung erneut übernehmen" onclick={applyStyleIngredients}>
               <MdIcon icon="restart_alt" /> Vorlage
-            </button>
-            <button class="btn btn-sm btn-outline-success" disabled={!ingredients.trim()} onclick={saveToStyle}>
-              <MdIcon icon="save" /> In Zubereitung speichern
             </button>
           {/if}
         </div>

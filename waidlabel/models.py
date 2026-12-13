@@ -30,8 +30,9 @@ class MasterItem(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Kategorie für Zuschnitte (z. B. "Keule", "Rücken") zur Gruppierung der Schnellauswahl
     group: Mapped[str | None] = mapped_column(String(100), nullable=True)
-    # Zutatenliste je Zubereitung; {sorte} wird im Wizard durch die Wurstsorte ersetzt
-    ingredients: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Rezept je Zubereitung: [{name, grams}] bezogen auf 1 kg Wurstmasse; grams=None → ohne Menge (Gewürze);
+    # {sorte} im Namen wird im Wizard durch die Wurstsorte ersetzt
+    recipe: Mapped[list | None] = mapped_column(JSON, nullable=True)
 
 
 class Template(Base):

@@ -14,3 +14,6 @@ declare type FontData = {
 
 declare function queryLocalFonts(): Promise<ReadonlyArray<FontData>>;
 
+
+/** WaidLabel-Version aus package.json */
+declare const __WAIDLABEL_VERSION__: string;

@@ -15,12 +15,17 @@ class ORM(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class RecipeRow(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    grams: float | None = Field(default=None, ge=0)
+
+
 class MasterItemIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     sort: int | None = None
     active: bool = True
     group: str | None = Field(default=None, max_length=100)
-    ingredients: str | None = None
+    recipe: list[RecipeRow] | None = None
 
     @field_validator("name")
     @classmethod
@@ -38,7 +43,7 @@ class MasterItemOut(ORM):
     sort: int
     active: bool
     group: str | None
-    ingredients: str | None
+    recipe: list[RecipeRow] | None
 
 
 class IdsIn(BaseModel):

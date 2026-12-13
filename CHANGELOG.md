@@ -1,0 +1,31 @@
+# Changelog
+
+## v1.0.0 – 2026-12-13
+
+Erste stabile Version.
+
+### Etiketten
+- **Wildfleisch-Wizard:** Template → Tierart → Produktionsdatum → Labelliste (Schnellauswahl gängiger
+  Zuschnitte, Freitext, Gewicht in g/kg, Anzahl) → Vorschau & Druck
+- **Bratwurst-Wizard:** Template → Sorte → Zubereitung → **Mengen** → Angaben → Druck. Rezepte je 1 kg
+  werden auf die Gesamtmenge der Charge hochgerechnet; Anteile absteigend nach Gewicht (LMIV), Zutaten
+  ohne Menge ohne Prozent. Mischsorten (Reh/Wildschwein) werden aufgeteilt
+- **Historie** mit Nachdruck (Datum anpassen), inkl. Mengen der Charge
+- **Piktogramme** je Tierart bzw. aus den Zutaten (`{piktogramme|9mm}`)
+
+### Templates
+- Eingebauter Designer (niimblue), Platzhalter, Import/Export im niimblue-Format
+- Start-Templates 50×30 und 50×70 quer mit Produktlogos WAIDFLEISCH / WAIDWURSCHT, Schrift Josefin Sans
+- Auflösung je Template (203/300 dpi); beim Druck automatische Umrechnung auf den Drucker (z. B. B1 Pro)
+- Automatische Vorschaubilder, „Standard wiederherstellen“
+
+### Verwaltung
+- Stammdaten (Tierarten, Zuschnitte, Wurstsorten, Zubereitungen mit Rezept, Piktogramme) mit
+  Mehrfachauswahl, Löschen und „Standard wiederherstellen“
+- Eigene Schriften und Logos zentral für alle Geräte, individuelle Platzhalter
+- Druckerstatus mit Etiketten-Verbrauch (RFID) und Papierformat
+- Hell-/Dunkelmodus, Versionsanzeige
+
+### Betrieb
+- Proxmox-LXC-Installer (Einzeiler), Update-Skript, tägliches SQLite-Backup, systemd
+- Drucken per Web Bluetooth/Serial im Browser (HTTPS erforderlich)

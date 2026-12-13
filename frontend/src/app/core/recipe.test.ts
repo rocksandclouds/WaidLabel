@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ingredientsFromAmounts, parseAmount, rowsFromTemplate } from "./recipe";
+import { expandRecipe, ingredientsFromAmounts, ingredientsFromRecipe, parseAmount, recipeFromRows } from "./recipe";
 
 describe("Mengen → Zutatenliste", () => {
   it("Beispiel: Reh/Wildschwein mit Gouda", () => {
@@ -32,20 +32,53 @@ describe("Mengen → Zutatenliste", () => {
   });
 });
 
-describe("Zeilen aus der Vorlage", () => {
-  it("teilt Mischsorten auf und entfernt Prozente", () => {
-    const rows = rowsFromTemplate(
-      "50% {sorte}, 25% Schweinerückenspeck, 10% Gouda (Milch), Speisesalz, Gewürze (u. a. Majoran, Kümmel)",
-      "Reh/Wildschwein",
-    );
-    expect(rows.map((r) => r.name)).toEqual([
-      "Reh",
-      "Wildschwein",
-      "Schweinerückenspeck",
-      "Gouda (Milch)",
-      "Speisesalz",
-      "Gewürze (u. a. Majoran, Kümmel)",
+describe("Rezept je 1 kg", () => {
+  const recipe = [
+    { name: "{sorte}", grams: 500 },
+    { name: "Schweinerückenspeck", grams: 250 },
+    { name: "Speisesalz", grams: 18 },
+    { name: "Gewürze", grams: null },
+  ];
+
+  it("rechnet auf die Gesamtmenge hoch, Mischsorten hälftig", () => {
+    expect(expandRecipe(recipe, "Reh/Wildschwein", 4000)).toEqual([
+      { name: "Reh", grams: 1000 },
+      { name: "Wildschwein", grams: 1000 },
+      { name: "Schweinerückenspeck", grams: 1000 },
+      { name: "Speisesalz", grams: 72 },
+      { name: "Gewürze", grams: null },
     ]);
-    expect(rows.every((r) => r.grams === null)).toBe(true);
+    expect(expandRecipe(recipe, "Reh")[0]).toEqual({ name: "Reh", grams: 500 });
+  });
+
+  it("rechnet tatsächliche Mengen auf 1 kg zurück", () => {
+    const rows = [
+      { name: "Reh", grams: 3000 },
+      { name: "Speck", grams: 1000 },
+      { name: "Gewürze", grams: null },
+    ];
+    expect(recipeFromRows(rows, "Reh")).toEqual([
+      { name: "{sorte}", grams: 750 },
+      { name: "Speck", grams: 250 },
+      { name: "Gewürze", grams: null },
+    ]);
+    // Mischsorte: Sorten-Zeilen werden zu {sorte} zusammengefasst
+    expect(
+      recipeFromRows(
+        [
+          { name: "Reh", grams: 2000 },
+          { name: "Wildschwein", grams: 1000 },
+          { name: "Speck", grams: 1000 },
+        ],
+        "Reh/Wildschwein",
+      ),
+    ).toEqual([
+      { name: "{sorte}", grams: 750 },
+      { name: "Speck", grams: 250 },
+    ]);
+  });
+
+  it("Zutatenliste aus dem Rezept", () => {
+    expect(ingredientsFromRecipe(recipe, "Reh")).toBe("65% Reh, 33% Schweinerückenspeck, 2% Speisesalz, Gewürze");
   });
 });
