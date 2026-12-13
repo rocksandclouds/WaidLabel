@@ -10,13 +10,16 @@
   import TemplatePicker from "../components/TemplatePicker.svelte";
   import { store } from "../core/datastore";
   import {
-    fillIngredients, sausagePages, sausagePictograms, sausageTitle, todayIso, toIngredientTemplate,
+    fillIngredients, formatWeight, sausagePages, sausagePictograms, sausageTitle, todayIso, toIngredientTemplate,
   } from "../core/placeholders";
+  import {
+    ingredientsFromAmounts, parseAmount, rowsFromTemplate, totalGrams, type AmountRow,
+  } from "../core/recipe";
   import { matchPictograms, type Pictogram } from "../core/pictograms";
   import { lastTemplate, router } from "../core/router.svelte";
   import type { BusinessField, MasterItem, PrintJob, SausageJobData, TemplateFull, TemplateSummary } from "../core/types";
 
-  const STEPS = ["Template", "Sorte", "Zubereitung", "Angaben", "Drucken"];
+  const STEPS = ["Template", "Sorte", "Zubereitung", "Mengen", "Angaben", "Drucken"];
 
   let step = $state(0);
   let reachable = $state(0);
@@ -35,6 +38,8 @@
   let title = $state("");
   let titleTouched = $state(false);
   let ingredients = $state("");
+  /** Mengen-Schritt: Zutat + Mengeneingabe als Text ("2 kg", "400 g") */
+  let rows = $state<{ name: string; amount: string }[]>([]);
   let weight = $state("");
   let productionDate = $state(todayIso());
   let quantity = $state(10);
@@ -46,7 +51,34 @@
     ingredients: ingredients.trim(),
     weight: weight.trim(),
     quantity: Math.max(1, Math.round(quantity || 1)),
+    amounts: amountRows().some((r) => r.grams !== null) ? amountRows() : undefined,
   });
+
+  const amountRows = (): AmountRow[] =>
+    rows.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), grams: parseAmount(r.amount) }));
+  const invalidAmount = (r: { amount: string }) => r.amount.trim() !== "" && parseAmount(r.amount) === null;
+  const amountsTotal = $derived(totalGrams(amountRows()));
+  const amountsPreview = $derived(ingredientsFromAmounts(amountRows()));
+
+  /** Zeilen für den Mengen-Schritt aus der Vorlage der Zubereitung */
+  const resetRows = () => {
+    rows = rowsFromTemplate(currentStyle?.ingredients, sausageType).map((r) => ({ name: r.name, amount: "" }));
+    if (rows.length === 0) rows = [{ name: "", amount: "" }];
+  };
+
+  const applyAmounts = () => {
+    if (rows.some(invalidAmount)) {
+      Toasts.error("Menge nicht erkannt – z. B. 2 kg, 400 g oder 60");
+      return;
+    }
+    ingredients = amountsTotal > 0 ? ingredientsFromAmounts(amountRows()) : fillIngredients(currentStyle?.ingredients, sausageType);
+    goto(4);
+  };
+
+  const skipAmounts = () => {
+    applyStyleIngredients();
+    goto(4);
+  };
   const pages = $derived(sausagePages(data(), productionDate, fields, pictograms));
   const matchedPics = $derived(sausagePictograms(data(), pictograms));
   const typeIcon = (name: string) => matchPictograms(name, pictograms)[0]?.data;
@@ -64,7 +96,7 @@
       template = await store.getTemplate(id);
       templateId = id;
       lastTemplate.set("sausage", id);
-      goto(sausageType ? 3 : 1);
+      goto(sausageType ? 4 : 1);
     } catch (e) {
       Toasts.error(e);
     }
@@ -78,13 +110,17 @@
   const pickType = (t: string) => {
     sausageType = t;
     if (!titleTouched) title = sausageTitle(t);
-    if (currentStyle) applyStyleIngredients();
+    if (currentStyle) {
+      applyStyleIngredients();
+      resetRows();
+    }
     goto(2);
   };
 
   const pickStyle = (s: string) => {
     sausageStyle = s;
     applyStyleIngredients();
+    resetRows();
     goto(3);
   };
 
@@ -111,7 +147,7 @@
       Toasts.error("Bitte eine Sorte wählen");
       return;
     }
-    goto(4);
+    goto(5);
   };
 
   const buildJob = () => {
@@ -147,8 +183,14 @@
     if (job.template_id && templates.some((t) => t.id === job.template_id)) {
       template = await store.getTemplate(job.template_id);
       templateId = job.template_id;
-      reachable = 4;
-      step = 3;
+      rows = d.amounts?.length
+        ? d.amounts.map((a) => ({ name: a.name, amount: a.grams ? String(a.grams) : "" }))
+        : rowsFromTemplate(styles.find((st) => st.name === d.sausage_style)?.ingredients, d.sausage_type).map((r) => ({
+            name: r.name,
+            amount: "",
+          }));
+      reachable = 5;
+      step = 4;
     } else {
       Toasts.message("Template des Auftrags existiert nicht mehr – bitte neu wählen");
     }
@@ -199,6 +241,48 @@
     freeTextLabel="Andere Zubereitung"
     allowEmpty="ohne Angabe" />
 {:else if step === 3}
+  <p class="text-secondary mb-2">
+    Welche Mengen wurden für diese Charge verwendet? Daraus werden die Anteile berechnet. Zutaten ohne Menge
+    (z. B. Gewürze) erscheinen ohne Prozentangabe.
+  </p>
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <ul class="list-group mb-2">
+        {#each rows as row, idx (idx)}
+          <li class="list-group-item d-flex gap-2 align-items-center">
+            <input class="form-control" bind:value={row.name} placeholder="Zutat" aria-label="Zutat" />
+            <input
+              class="form-control {invalidAmount(row) ? 'is-invalid' : ''}"
+              style="max-width: 9rem"
+              inputmode="decimal"
+              bind:value={row.amount}
+              placeholder="Menge"
+              aria-label="Menge" />
+            <span class="small text-secondary text-nowrap" style="min-width: 4.5rem">{formatWeight(parseAmount(row.amount)) || "–"}</span>
+            <button class="btn btn-sm btn-outline-danger" title="entfernen" onclick={() => rows.splice(idx, 1)}><MdIcon icon="delete" /></button>
+          </li>
+        {/each}
+      </ul>
+      <div class="d-flex flex-wrap gap-2 mb-3">
+        <button class="btn btn-outline-secondary" onclick={() => rows.push({ name: "", amount: "" })}><MdIcon icon="add" /> Zutat</button>
+        <button class="btn btn-outline-secondary" onclick={resetRows} title="Zeilen aus der Zubereitung neu laden"><MdIcon icon="restart_alt" /> Vorlage</button>
+        <span class="ms-auto align-self-center">Gesamt: <b>{formatWeight(amountsTotal) || "–"}</b></span>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-primary btn-lg" onclick={applyAmounts}>Anteile übernehmen <MdIcon icon="arrow_forward" /></button>
+        <button class="btn btn-outline-secondary btn-lg" onclick={skipAmounts}>Ohne Mengen weiter</button>
+      </div>
+    </div>
+    <div class="col-lg-5">
+      <div class="card">
+        <div class="card-body">
+          <div class="small text-secondary mb-1">Zutatenliste (berechnet, absteigend nach Gewicht)</div>
+          <div>{amountsTotal > 0 ? amountsPreview : "Noch keine Mengen eingegeben."}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+{:else if step === 4}
   <div class="row g-3">
     <div class="col-lg-5 order-lg-2">
       <div class="card sticky-lg-top" style="top: 4.5rem">
@@ -219,6 +303,9 @@
         <div class="d-flex align-items-end gap-2 mb-1">
           <label class="form-label mb-0 me-auto" for="ingredients">Zutaten</label>
           {#if currentStyle}
+            <button class="btn btn-sm btn-outline-secondary" title="Mengen der Charge erfassen" onclick={() => goto(3)}>
+              <MdIcon icon="scale" /> Mengen
+            </button>
             <button class="btn btn-sm btn-outline-secondary" title="Zutaten der Zubereitung erneut übernehmen" onclick={applyStyleIngredients}>
               <MdIcon icon="restart_alt" /> Vorlage
             </button>
@@ -267,6 +354,6 @@
       <button class="btn btn-primary btn-lg" onclick={toPrint}>Weiter zum Druck <MdIcon icon="arrow_forward" /></button>
     </div>
   </div>
-{:else if step === 4 && template}
+{:else if step === 5 && template}
   <PrintStep {template} {pages} {buildJob} {onSaved} />
 {/if}

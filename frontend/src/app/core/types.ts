@@ -69,6 +69,8 @@ export interface SausageJobData {
   ingredients: string;
   weight: string;
   quantity: number;
+  /** Mengen der Charge (Mengen-Schritt), daraus berechnete Anteile in `ingredients` */
+  amounts?: { name: string; grams: number | null }[];
 }
 
 export interface PrintJob<D = MeatJobData | SausageJobData> {
