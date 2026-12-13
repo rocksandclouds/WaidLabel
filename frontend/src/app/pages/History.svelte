@@ -114,6 +114,11 @@
             {@const d = job.data as SausageJobData}
             <div>{d.title} · {d.sausage_style || "ohne Zubereitung"} · {d.quantity} Stück{d.weight ? ` · ${d.weight}` : ""}</div>
             <div class="text-secondary">Zutaten: {d.ingredients || "–"}</div>
+            {#if d.amounts?.some((x) => x.grams)}
+              <div class="text-secondary">
+                Mengen: {d.amounts.filter((x) => x.grams).map((x) => `${formatWeight(x.grams)} ${x.name}`).join(", ")}
+              </div>
+            {/if}
           {/if}
         </div>
       {/if}
