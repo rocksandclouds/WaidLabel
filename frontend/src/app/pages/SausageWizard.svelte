@@ -11,8 +11,8 @@
   import { store } from "../core/datastore";
   import { formatWeight, sausagePages, sausagePictograms, sausageTitle, todayIso } from "../core/placeholders";
   import {
-    expandRecipe, ingredientsFromAmounts, ingredientsFromRecipe, parseAmount, recipeFromRows, REFERENCE_GRAMS,
-    totalGrams, type AmountRow,
+    expandRecipe, fatContent, formatPercent, ingredientsFromAmounts, ingredientsFromRecipe, parseAmount, recipeFromRows,
+    REFERENCE_GRAMS, totalGrams, type AmountRow,
   } from "../core/recipe";
   import { matchPictograms, type Pictogram } from "../core/pictograms";
   import { lastTemplate, router } from "../core/router.svelte";
@@ -37,8 +37,9 @@
   let title = $state("");
   let titleTouched = $state(false);
   let ingredients = $state("");
-  /** Mengen-Schritt: Zutat + Mengeneingabe als Text ("2 kg", "400 g") */
-  let rows = $state<{ name: string; amount: string }[]>([]);
+  /** Mengen-Schritt: Zutat + Mengeneingabe als Text ("2 kg", "400 g") + Angaben aus dem Rezept */
+  type RowInput = Omit<AmountRow, "grams"> & { amount: string };
+  let rows = $state<RowInput[]>([]);
   /** Gesamtmenge der Charge, auf die das Rezept (je 1 kg) hochgerechnet wird */
   let batchText = $state("1 kg");
   let weight = $state("");
@@ -56,14 +57,20 @@
   });
 
   const amountRows = (): AmountRow[] =>
-    rows.filter((r) => r.name.trim()).map((r) => ({ name: r.name.trim(), grams: parseAmount(r.amount) }));
+    rows
+      .filter((r) => r.name.trim())
+      .map(({ amount, ...r }) => ({ ...r, name: r.name.trim(), grams: parseAmount(amount) }));
   const invalidAmount = (r: { amount: string }) => r.amount.trim() !== "" && parseAmount(r.amount) === null;
   const amountsTotal = $derived(totalGrams(amountRows()));
   const amountsPreview = $derived(ingredientsFromAmounts(amountRows()));
+  const amountsFat = $derived(fatContent(amountRows()));
 
   const batchGrams = $derived(parseAmount(batchText));
 
-  const toRowInput = (r: AmountRow) => ({ name: r.name, amount: r.grams !== null ? formatWeight(r.grams) : "" });
+  const toRowInput = ({ grams, ...r }: AmountRow): RowInput => ({
+    ...r,
+    amount: grams !== null ? formatWeight(grams) : "",
+  });
 
   /** Zeilen aus dem Rezept der Zubereitung, hochgerechnet auf die Gesamtmenge */
   const resetRows = () => {
@@ -189,7 +196,7 @@
       template = await store.getTemplate(job.template_id);
       templateId = job.template_id;
       rows = d.amounts?.length
-        ? d.amounts.map((a) => ({ name: a.name, amount: a.grams ? String(a.grams) : "" }))
+        ? d.amounts.map(({ grams, ...a }) => ({ ...a, amount: grams ? String(grams) : "" }))
         : expandRecipe(styles.find((st) => st.name === d.sausage_style)?.recipe, d.sausage_type).map(toRowInput);
       reachable = 5;
       step = 4;
@@ -245,8 +252,8 @@
 {:else if step === 3}
   <p class="text-secondary mb-2">
     Gesamtmenge der Charge eingeben – die Mengen werden aus dem Rezept (je 1 kg) hochgerechnet und können
-    angepasst werden. Daraus werden die Anteile berechnet; Zutaten ohne Menge (z. B. Gewürze) erscheinen ohne
-    Prozentangabe.
+    angepasst werden. Daraus werden die Anteile berechnet; Zutaten ohne Menge oder ohne Haken „%“ erscheinen
+    ohne Prozentangabe, Zutaten einer Label-Gruppe (z. B. Gewürze) zusammengefasst.
   </p>
   <form class="input-group mb-3" style="max-width: 26rem" onsubmit={(e) => { e.preventDefault(); resetRows(); }}>
     <span class="input-group-text">Gesamtmenge</span>
@@ -273,6 +280,12 @@
               placeholder="Menge"
               aria-label="Menge" />
             <span class="small text-secondary text-nowrap" style="min-width: 4.5rem">{formatWeight(parseAmount(row.amount)) || "–"}</span>
+            <div class="form-check mb-0" title="Anteil (%) auf dem Label angeben">
+              <input class="form-check-input" type="checkbox" id="pct-{idx}" checked={row.show_percent !== false}
+                onchange={(e) => (row.show_percent = e.currentTarget.checked ? undefined : false)} />
+              <label class="form-check-label small" for="pct-{idx}">%</label>
+            </div>
+            {#if row.label_group}<span class="badge text-bg-secondary" title="Label-Gruppe">{row.label_group}</span>{/if}
             <button class="btn btn-sm btn-outline-danger" title="entfernen" onclick={() => rows.splice(idx, 1)}><MdIcon icon="delete" /></button>
           </li>
         {/each}
@@ -284,7 +297,12 @@
             <MdIcon icon="save" /> Als Rezept speichern
           </button>
         {/if}
-        <span class="ms-auto align-self-center">Gesamt: <b>{formatWeight(amountsTotal) || "–"}</b></span>
+        <span class="ms-auto align-self-center text-end">
+          Gesamt: <b>{formatWeight(amountsTotal) || "–"}</b>
+          {#if amountsFat && amountsTotal > 0}
+            <br /><span class="small text-secondary">Fett ca. {formatPercent(amountsFat.share)} ({formatWeight(Math.round(amountsFat.grams))})</span>
+          {/if}
+        </span>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <button class="btn btn-primary btn-lg" onclick={applyAmounts}>Anteile übernehmen <MdIcon icon="arrow_forward" /></button>

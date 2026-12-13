@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { expandRecipe, ingredientsFromAmounts, ingredientsFromRecipe, parseAmount, recipeFromRows } from "./recipe";
+import {
+  expandRecipe,
+  fatContent,
+  ingredientsFromAmounts,
+  totalForIngredient,
+  ingredientsFromRecipe,
+  parseAmount,
+  recipeFromRows,
+} from "./recipe";
 
 describe("Mengen → Zutatenliste", () => {
   it("Beispiel: Reh/Wildschwein mit Gouda", () => {
@@ -80,5 +88,54 @@ describe("Rezept je 1 kg", () => {
 
   it("Zutatenliste aus dem Rezept", () => {
     expect(ingredientsFromRecipe(recipe, "Reh")).toBe("65% Reh, 33% Schweinerückenspeck, 2% Speisesalz, Gewürze");
+  });
+});
+
+describe("Label-Gruppen, Prozent-Flag, Fett", () => {
+  const rows = [
+    { name: "Reh", grams: 620 },
+    { name: "Schweinerückenspeck", grams: 340, fat_percent: 85 },
+    { name: "Speisesalz", grams: 18, show_percent: false },
+    { name: "Majoran", grams: 3, show_percent: false, label_group: "Gewürze" },
+    { name: "Pfeffer", grams: 2, show_percent: false, label_group: "Gewürze" },
+    { name: "Phosphat", grams: null, show_percent: false },
+  ];
+
+  it("fasst Gruppen zusammen, ohne Prozent wo abgewählt", () => {
+    expect(ingredientsFromAmounts(rows)).toBe("63% Reh, 35% Schweinerückenspeck, Speisesalz, Gewürze, Phosphat");
+  });
+
+  it("Gruppe wird nach summiertem Gewicht einsortiert", () => {
+    const r = [
+      { name: "A", grams: 10, label_group: "G" },
+      { name: "B", grams: 15 },
+      { name: "C", grams: 10, label_group: "G" },
+    ];
+    expect(ingredientsFromAmounts(r)).toBe("57% G, 43% B");
+  });
+
+  it("Fettgehalt aus Zeilen mit Fettanteil", () => {
+    const fat = fatContent(rows)!;
+    expect(fat.grams).toBeCloseTo(289);
+    expect(fat.share).toBeCloseTo(289 / 983);
+    expect(fatContent([{ name: "Reh", grams: 100 }])).toBeNull();
+  });
+
+  it("Flags bleiben bei Hoch- und Zurückrechnen erhalten", () => {
+    const recipe = [
+      { name: "{sorte}", grams: 600 },
+      { name: "Speck", grams: 400, fat_percent: 85 },
+      { name: "Majoran", grams: null, show_percent: false, label_group: "Gewürze" },
+    ];
+    const expanded = expandRecipe(recipe, "Reh", 2000);
+    expect(expanded[1]).toEqual({ name: "Speck", grams: 800, fat_percent: 85 });
+    expect(expanded[2]).toEqual({ name: "Majoran", grams: null, show_percent: false, label_group: "Gewürze" });
+    expect(recipeFromRows(expanded, "Reh")).toEqual(recipe);
+  });
+
+  it("Gesamtmenge aus einer Zutat", () => {
+    const perKg = expandRecipe([{ name: "{sorte}", grams: 500 }, { name: "Speck", grams: 500 }], "Reh");
+    expect(totalForIngredient(perKg, 0, 2000)).toBe(4000);
+    expect(totalForIngredient([{ name: "Gewürze", grams: null }], 0, 10)).toBeNull();
   });
 });

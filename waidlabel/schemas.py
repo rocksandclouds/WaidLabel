@@ -18,6 +18,12 @@ class ORM(BaseModel):
 class RecipeRow(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     grams: float | None = Field(default=None, ge=0)
+    # Anteil (%) auf dem Label angeben; ohne Haken nur der Name (Reihenfolge nach Gewicht bleibt)
+    show_percent: bool = True
+    # auf dem Label zusammengefasst unter diesem Namen (z. B. Einzelgewürze → "Gewürze")
+    label_group: str | None = Field(default=None, max_length=100)
+    # Fettanteil in % (nur für die Fettberechnung, z. B. Speck); leer = zählt nicht
+    fat_percent: float | None = Field(default=None, ge=0, le=100)
 
 
 class MasterItemIn(BaseModel):

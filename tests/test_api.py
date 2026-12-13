@@ -11,8 +11,11 @@ def test_seed_master_data(client):
     assert any(c["name"] == "Keule (mit Knochen)" and c["group"] == "Keule" for c in cuts)
     styles = client.get("/api/master/sausage_style").json()
     gouda = next(s for s in styles if s["name"] == "Nürnberger mit Gouda")
-    assert gouda["recipe"][0] == {"name": "{sorte}", "grams": 500}
-    assert {"name": "Gewürze", "grams": None} in gouda["recipe"]
+    assert gouda["recipe"][0]["name"] == "{sorte}" and gouda["recipe"][0]["grams"] == 500
+    speck = next(r for r in gouda["recipe"] if r["name"] == "Schweinerückenspeck")
+    assert speck["fat_percent"] == 85
+    majoran = next(r for r in gouda["recipe"] if r["name"] == "Majoran")
+    assert majoran["label_group"] == "Gewürze" and majoran["show_percent"] is False
 
 
 def test_master_crud(client):
@@ -212,7 +215,11 @@ def test_recipe_validation(client):
     r = client.post("/api/master/sausage_style", json={"name": "Neu", "recipe": [{"name": "Reh", "grams": -5}]})
     assert r.status_code == 422
     r = client.post("/api/master/sausage_style", json={"name": "Neu", "recipe": [{"name": "Reh", "grams": 700}, {"name": "Salz"}]})
-    assert r.json()["recipe"] == [{"name": "Reh", "grams": 700}, {"name": "Salz", "grams": None}]
+    recipe = r.json()["recipe"]
+    assert [(x["name"], x["grams"], x["show_percent"], x["label_group"]) for x in recipe] == [
+        ("Reh", 700, True, None), ("Salz", None, True, None)]
+    r = client.post("/api/master/sausage_style", json={"name": "X", "recipe": [{"name": "Speck", "fat_percent": 120}]})
+    assert r.status_code == 422
 
 
 def test_migration_text_to_recipe(tmp_path):
