@@ -56,7 +56,8 @@ journalctl -u waidlabel -f                          # Log
 
 ## Drucken
 
-1. WaidLabel in Chrome/Edge (Desktop oder Android) über HTTPS öffnen.
+1. WaidLabel in Chrome/Edge (Desktop oder Android) über HTTPS öffnen. Auf iPhone/iPad: Safari mit der
+   Erweiterung [beacio](https://apps.apple.com/de/app/beacio/id6761301368) (nur Bluetooth, siehe README).
 2. Oben rechts Bluetooth (oder USB) wählen und verbinden.
 3. Wizard durchlaufen, im letzten Schritt „Drucken“. Druckdichte, Etikettentyp usw. stehen
    unter „Vorschau & Druckeinstellungen“ (mit dem Schloss-Symbol pro Gerät merken).

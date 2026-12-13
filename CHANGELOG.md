@@ -7,6 +7,12 @@
   Wikimedia Commons durchsuchen und ein Bild mit einem Klick übernehmen, ohne es vorher herunterzuladen;
   Quelle und Lizenz werden mitgespeichert (Tooltip am Bild)
 
+### iPhone & Dokumentation
+- Hinweis auf der Startseite empfiehlt für iPhone/iPad Safari mit der Erweiterung
+  [beacio](https://apps.apple.com/de/app/beacio/id6761301368) (statt Bluefy)
+- README überarbeitet: Screenshots, Funktionen nach Bereichen, unterstützte Geräte, iOS mit beacio,
+  Update & Backup, erste Schritte, Platzhalter, Datenschutz
+
 ## v1.2.1 – 2026-12-13
 
 ### Haushalt

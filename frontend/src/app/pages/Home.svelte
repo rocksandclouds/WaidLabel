@@ -16,7 +16,9 @@
 {:else if !bluetooth}
   <div class="alert alert-warning">
     <MdIcon icon="bluetooth_disabled" /> Dieser Browser unterstützt kein Web Bluetooth. Chrome oder Edge (Desktop/Android)
-    verwenden, auf dem iPhone z. B. den Browser „Bluefy“.
+    verwenden, auf dem iPhone/iPad Safari mit der Erweiterung
+    <a href="https://apps.apple.com/de/app/beacio/id6761301368" target="_blank" rel="noreferrer">beacio</a>
+    (in den Einstellungen unter Apps → Safari → Erweiterungen aktivieren).
   </div>
 {/if}
 
