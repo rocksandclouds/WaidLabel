@@ -20,6 +20,7 @@ class MasterItemIn(BaseModel):
     sort: int | None = None
     active: bool = True
     group: str | None = Field(default=None, max_length=100)
+    ingredients: str | None = None
 
     @field_validator("name")
     @classmethod
@@ -37,24 +38,11 @@ class MasterItemOut(ORM):
     sort: int
     active: bool
     group: str | None
+    ingredients: str | None
 
 
 class ReorderIn(BaseModel):
     ids: list[int]
-
-
-class RecipeIn(BaseModel):
-    sausage_type: str = ""
-    sausage_style: str = ""
-    ingredients: str = ""
-
-
-class RecipeOut(ORM):
-    id: int
-    sausage_type: str
-    sausage_style: str
-    ingredients: str
-    updated_at: UTCDateTime
 
 
 class TemplateIn(BaseModel):
@@ -80,6 +68,10 @@ class TemplatePatch(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     kind: TemplateKind | None = None
     label: dict[str, Any] | None = None
+
+
+class ThumbnailIn(BaseModel):
+    thumbnail: str = Field(pattern=r"^data:image/(png|jpeg|webp);base64,", max_length=2_000_000)
 
 
 class TemplateSummary(ORM):

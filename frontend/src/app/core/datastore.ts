@@ -1,7 +1,7 @@
 import type { ExportedLabelTemplate } from "$/types";
 import type {
-  AppSettings, LabelKind, MasterItem, MasterItemInput, MasterKind, PrintJob, PrintJobInput, Recipe,
-  RecipeInput, TemplateFull, TemplateKind, TemplateSummary,
+  AppSettings, LabelKind, MasterItem, MasterItemInput, MasterKind, PrintJob, PrintJobInput, TemplateFull,
+  TemplateKind, TemplateSummary,
 } from "./types";
 
 /**
@@ -14,11 +14,8 @@ export interface DataStore {
   updateMaster(kind: MasterKind, id: number, item: MasterItemInput): Promise<MasterItem>;
   deleteMaster(kind: MasterKind, id: number): Promise<void>;
   reorderMaster(kind: MasterKind, ids: number[]): Promise<void>;
-
-  listRecipes(): Promise<Recipe[]>;
-  createRecipe(r: RecipeInput): Promise<Recipe>;
-  updateRecipe(id: number, r: RecipeInput): Promise<Recipe>;
-  deleteRecipe(id: number): Promise<void>;
+  /** alle Einträge des Bereichs durch die Startwerte ersetzen */
+  restoreMaster(kind: MasterKind): Promise<MasterItem[]>;
 
   listTemplates(kind?: LabelKind): Promise<TemplateSummary[]>;
   getTemplate(id: number): Promise<TemplateFull>;
@@ -30,6 +27,8 @@ export interface DataStore {
   duplicateTemplate(id: number): Promise<TemplateFull>;
   deleteTemplate(id: number): Promise<void>;
   restoreDefaultTemplates(): Promise<{ restored: number }>;
+  /** Vorschaubild setzen, ohne das Template als bearbeitet zu markieren */
+  setTemplateThumbnail(id: number, thumbnail: string): Promise<void>;
 
   listHistory(opts?: { kind?: LabelKind; q?: string; limit?: number; offset?: number }): Promise<{
     items: PrintJob[];
@@ -44,6 +43,7 @@ export interface DataStore {
 
   getAssets<T>(kind: AssetKind): Promise<T[]>;
   saveAssets<T>(kind: AssetKind, items: T[]): Promise<T[]>;
+  restorePictograms<T>(): Promise<T[]>;
 }
 
 export type AssetKind = "fonts" | "icons" | "pictograms";
@@ -88,11 +88,7 @@ export class HttpDataStore implements DataStore {
     this.req<MasterItem>("PUT", `/master/${kind}/${id}`, item);
   deleteMaster = (kind: MasterKind, id: number) => this.req<void>("DELETE", `/master/${kind}/${id}`);
   reorderMaster = (kind: MasterKind, ids: number[]) => this.req<void>("POST", `/master/${kind}/reorder`, { ids });
-
-  listRecipes = () => this.req<Recipe[]>("GET", "/recipes");
-  createRecipe = (r: RecipeInput) => this.req<Recipe>("POST", "/recipes", r);
-  updateRecipe = (id: number, r: RecipeInput) => this.req<Recipe>("PUT", `/recipes/${id}`, r);
-  deleteRecipe = (id: number) => this.req<void>("DELETE", `/recipes/${id}`);
+  restoreMaster = (kind: MasterKind) => this.req<MasterItem[]>("POST", `/master/${kind}/restore-defaults`);
 
   listTemplates = (kind?: LabelKind) => this.req<TemplateSummary[]>("GET", `/templates${kind ? `?kind=${kind}` : ""}`);
   getTemplate = (id: number) => this.req<TemplateFull>("GET", `/templates/${id}`);
@@ -103,6 +99,8 @@ export class HttpDataStore implements DataStore {
   duplicateTemplate = (id: number) => this.req<TemplateFull>("POST", `/templates/${id}/duplicate`);
   deleteTemplate = (id: number) => this.req<void>("DELETE", `/templates/${id}`);
   restoreDefaultTemplates = () => this.req<{ restored: number }>("POST", "/templates/restore-defaults");
+  setTemplateThumbnail = (id: number, thumbnail: string) =>
+    this.req<void>("PUT", `/templates/${id}/thumbnail`, { thumbnail });
 
   listHistory = (opts: { kind?: LabelKind; q?: string; limit?: number; offset?: number } = {}) => {
     const p = new URLSearchParams();
@@ -118,6 +116,7 @@ export class HttpDataStore implements DataStore {
 
   getAssets = <T>(kind: AssetKind) => this.req<T[]>("GET", `/assets/${kind}`);
   saveAssets = <T>(kind: AssetKind, items: T[]) => this.req<T[]>("PUT", `/assets/${kind}`, items);
+  restorePictograms = <T>() => this.req<T[]>("POST", "/assets/pictograms/restore-defaults");
 }
 
 export const store: DataStore = new HttpDataStore();

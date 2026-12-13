@@ -11,6 +11,8 @@ export interface MasterItem {
   sort: number;
   active: boolean;
   group: string | null;
+  /** nur Zubereitungen: Zutatenliste, {sorte} = Wurstsorte */
+  ingredients: string | null;
 }
 
 export interface MasterItemInput {
@@ -18,17 +20,8 @@ export interface MasterItemInput {
   sort?: number | null;
   active?: boolean;
   group?: string | null;
+  ingredients?: string | null;
 }
-
-export interface Recipe {
-  id: number;
-  sausage_type: string;
-  sausage_style: string;
-  ingredients: string;
-  updated_at: string;
-}
-
-export type RecipeInput = Omit<Recipe, "id" | "updated_at">;
 
 export interface TemplateSummary {
   id: number;

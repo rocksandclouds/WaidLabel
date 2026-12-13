@@ -52,6 +52,21 @@
     await save();
   };
 
+  const restoreDefaults = async () => {
+    const res = await appConfirm({
+      title: "Piktogramme: Standard wiederherstellen?",
+      message: "Alle Piktogramme werden durch die mitgelieferten ersetzt. Eigene Piktogramme und Suchbegriffe gehen verloren.",
+      buttons: ["yes", "no"],
+    });
+    if (res !== "yes") return;
+    try {
+      pictograms = await store.restorePictograms<Pictogram>();
+      Toasts.message("Piktogramme wiederhergestellt");
+    } catch (e) {
+      Toasts.error(e);
+    }
+  };
+
   const remove = async (idx: number) => {
     const res = await appConfirm({ title: `Piktogramm „${pictograms[idx].name}“ löschen?`, buttons: ["yes", "no"] });
     if (res !== "yes") return;
@@ -112,7 +127,10 @@
   {/each}
 </ul>
 
-<button class="btn btn-success" onclick={() => pick(null)}><MdIcon icon="add" /> Piktogramm hochladen</button>
+<div class="d-flex flex-wrap gap-2">
+  <button class="btn btn-success" onclick={() => pick(null)}><MdIcon icon="add" /> Piktogramm hochladen</button>
+  <button class="btn btn-outline-secondary" onclick={restoreDefaults}><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>
+</div>
 <input type="file" accept="image/svg+xml,image/png,image/webp" multiple class="d-none" bind:this={fileInput} onchange={onFiles} />
 
 <p class="small text-secondary mt-3">

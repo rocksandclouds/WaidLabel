@@ -6,6 +6,7 @@
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
   import { PLACEHOLDERS, sampleVariables } from "../core/placeholders";
+  import { renderThumbnail } from "../core/render";
   import type { Pictogram } from "../core/pictograms";
   import type { BusinessField, TemplateFull, TemplateKind } from "../core/types";
 
@@ -29,6 +30,12 @@
   );
 
   const save = async (label: ExportedLabelTemplate) => {
+    // eigene Vorschau mit Beispielwerten statt niimblues kleinem Bild mit Platzhaltern
+    try {
+      label = { ...label, thumbnailBase64: await renderThumbnail(label, sampleVariables(fields, pictograms, kind)) };
+    } catch (e) {
+      console.warn("Vorschau nicht erzeugt", e);
+    }
     tpl = await store.updateTemplate(id, { name: name.trim() || tpl!.name, kind, label });
     Toasts.message("Template gespeichert");
   };
@@ -72,7 +79,7 @@
   <LabelDesigner
     initialLabel={tpl.label}
     onSave={save}
-    previewVariables={sampleVariables(fields, pictograms)}
+    previewVariables={sampleVariables(fields, pictograms, kind)}
     extraVariables={variables} />
 
   <details class="mt-4">

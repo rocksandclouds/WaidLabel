@@ -26,6 +26,8 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Logos | `tools/logos.py` erzeugt SVGs mit Josefin Sans als Pfaden (fonttools, nur Werkzeug): Produktlogos `waidlabel/logos/` (Rehbock-Kopf `tools/roe-head.txt` + „WAID“ dünn/Produkt fett, clean, ohne Rahmen/Unterzeile), App-Schriftzug `frontend/src/app/components/wordmark.svg`, `docs/logo*.svg` | einfarbig für Thermodruck |
 | Auflösung | Label speichert `label.dpmm` (8 = 203 dpi, 11.81 = 300 dpi; fehlt = 8). Editor zeigt mm in dieser Auflösung; DPI-Wechsel im Designer skaliert Objekte (Text über fontSize/Breite, px-Werte in `{piktogramme|N}`). **Druck rechnet auf die Druckerauflösung um** (`printerMeta.dpi` / `resolutionClass`, `toCanvasElement(dpiScale)` in PrintPreview) → ein 203-dpi-Template druckt auf dem B1 Pro (300 dpi) in richtiger Größe | niimblue kennt die Auflösung eines Labels nicht |
 | Theme | Hell/Dunkel folgt dem System, Umschalter in der Navigation (`core/theme.svelte.ts`, localStorage). Dunkel-Farben in `app.scss` unter `[data-bs-theme="dark"]` – dort auch `--bs-body-color` setzen! | |
+| Vorschaubilder | Werden im Browser gerendert (`core/render.ts#renderThumbnail`, Beispielwerte je Art aus `sampleVariables`): fehlende beim Öffnen der Template-Liste, sonst beim Speichern im Designer; `PUT /api/templates/{id}/thumbnail` lässt `is_default` unverändert | Server rendert nicht |
+| Druckerstatus | `components/PrinterStatus.svelte`: RFID-Verbrauch (`usedPaper/allPaper`) und Papierformat aus `rfidInfo` (Navigation ab xl + Karte auf der Startseite), nach Druck neu gelesen | |
 | Zeiten | DB speichert UTC; SQLite liefert sie ohne Zeitzone → `schemas.UTCDateTime` hängt UTC an | sonst falsche Ortszeit im Browser |
 | Deployment | `deploy/pve/waidlabel-lxc.sh` (Host, Community-Scripts-Stil, aus exaMaru übernommen), `deploy/install.sh` (idempotent = Update), `update.sh`, `backup.sh`, systemd-Units | |
 
@@ -46,15 +48,17 @@ Markiert mit `WaidLabel` im Code:
 
 ## Datenmodell (`waidlabel/models.py`)
 
-* `master_items` – kind (`species`/`cut`/`sausage_type`/`sausage_style`), name, sort, active, group (Zuschnitt-Gruppe)
-* `recipes` – sausage_type, sausage_style, ingredients (Namen, keine FKs)
+* `master_items` – kind (`species`/`cut`/`sausage_type`/`sausage_style`), name, sort, active, group (Zuschnitt-Gruppe),
+  ingredients (nur Zubereitungen: Zutaten-Vorlage, `{sorte}` = Wurstsorte; ersetzt frühere Rezepte)
 * `templates` – name, kind (`meat`/`sausage`/`any`), width_mm/height_mm (aus px / 8), label (JSON), thumbnail, is_default
 * `print_jobs` – kind, title, template_id (SET NULL), template_name, production_date (YYYY-MM-DD), data (JSON), label_count, reprint_of
   * meat: `{species, items: [{cut, weight_g, quantity}]}`
   * sausage: `{sausage_type, sausage_style, title, ingredients, weight, quantity}`
 * `settings` – key/JSON: `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data}]`)
 
-Seeds (`waidlabel/seed.py`) nur in leere Bereiche; Ausnahme: nie bearbeitete Standard-Templates (`is_default`, PATCH setzt es auf false) werden aktualisiert; `POST /api/templates/restore-defaults` (Knopf unter Templates) setzt sie gezielt zurück. `waidlabel init` = migrate + seed.
+Seeds (`waidlabel/seed.py`, `MASTER_DEFAULTS`, `DEFAULT_TEMPLATES`: 50×30 und 50×70 quer mit Druckrichtung `left`) nur in leere Bereiche; Ausnahme: nie bearbeitete Standard-Templates (`is_default`, PATCH setzt es auf false) werden aktualisiert; `POST /api/templates/restore-defaults` (Knopf unter Templates) setzt sie gezielt zurück. Stammdaten: `POST /api/master/{kind}/restore-defaults`, Piktogramme: `POST /api/assets/pictograms/restore-defaults` (je Reiter „Standard wiederherstellen“, ersetzt alles).
+
+**Migrationen:** Bis zur ersten produktiven Installation wird `0001_initial` direkt angepasst (Container neu anlegen); danach nur noch neue Revisionen. `waidlabel init` = migrate + seed.
 
 ## Platzhalter (`frontend/src/app/core/placeholders.ts`)
 

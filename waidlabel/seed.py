@@ -10,7 +10,7 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .models import MasterItem, Recipe, Setting, Template
+from .models import MasterItem, Setting, Template
 
 SPECIES = [
     "Reh", "Rotwild", "Damwild", "Sikawild", "Muffelwild", "Gamswild", "Wildschwein",
@@ -46,15 +46,31 @@ CUTS = [
 
 SAUSAGE_TYPES = ["Reh", "Rotwild", "Damwild", "Wildschwein", "Biber", "Reh/Wildschwein gemischt"]
 
+# Zubereitungen mit Zutaten-Vorlage; {sorte} wird im Wizard durch die Wurstsorte ersetzt.
+# Mengenangaben sind Beispiele und müssen an das eigene Rezept angepasst werden.
 SAUSAGE_STYLES = [
-    "Klassisch (grob)", "Fein", "Nürnberger Art", "Nürnberger mit Gouda", "Chili-Cheese",
-    "Käse", "Kräuter", "Bärlauch", "Knoblauch", "Thüringer Art", "Pfeffer",
+    ("Klassisch (grob)", "60% {sorte}, 30% Schweinerückenspeck, Trinkwasser, Speisesalz, Gewürze, Dextrose"),
+    ("Fein", "55% {sorte}, 30% Schweinerückenspeck, Trinkwasser, Speisesalz, Gewürze, Phosphat"),
+    ("Nürnberger Art", "60% {sorte}, 30% Schweinerückenspeck, Speisesalz, Gewürze (u. a. Majoran)"),
+    ("Nürnberger mit Gouda",
+     "50% {sorte}, 25% Schweinerückenspeck, 10% Gouda (Milch), 5% Milch, Speisesalz, Gewürze, Phosphat"),
+    ("Chili-Cheese",
+     "50% {sorte}, 25% Schweinerückenspeck, 10% Cheddar (Milch), Trinkwasser, Speisesalz, Chili, Gewürze"),
+    ("Käse", "50% {sorte}, 25% Schweinerückenspeck, 15% Emmentaler (Milch), Speisesalz, Gewürze"),
+    ("Kräuter", "60% {sorte}, 30% Schweinerückenspeck, Kräuter, Speisesalz, Gewürze"),
+    ("Bärlauch", "60% {sorte}, 30% Schweinerückenspeck, 3% Bärlauch, Speisesalz, Gewürze"),
+    ("Knoblauch", "60% {sorte}, 30% Schweinerückenspeck, Knoblauch, Speisesalz, Gewürze"),
+    ("Thüringer Art", "60% {sorte}, 30% Schweinerückenspeck, Speisesalz, Gewürze (u. a. Kümmel, Majoran)"),
+    ("Pfeffer", "60% {sorte}, 30% Schweinerückenspeck, 2% Pfeffer, Speisesalz, Gewürze"),
 ]
 
-RECIPES = [
-    ("Reh", "Nürnberger mit Gouda",
-     "50% Reh, 25% Schweinerückenspeck, 10% Gouda (Milch), 5% Milch, Speisesalz, Gewürze, Phosphat"),
-]
+# Startwerte je Bereich: (Gruppe, Name, Zutaten)
+MASTER_DEFAULTS: dict[str, list[tuple[str | None, str, str | None]]] = {
+    "species": [(None, n, None) for n in SPECIES],
+    "cut": [(g, n, None) for g, n in CUTS],
+    "sausage_type": [(None, n, None) for n in SAUSAGE_TYPES],
+    "sausage_style": [(None, n, i) for n, i in SAUSAGE_STYLES],
+}
 
 # Freie Felder für alle Labels (Platzhalter = key)
 BUSINESS_FIELDS = [
@@ -66,7 +82,7 @@ BUSINESS_FIELDS = [
 # Piktogramme: (Datei, Name, Suchbegriffe). Zuordnung über den längsten passenden Begriff,
 # damit "Wildschwein" nicht als "Schwein" (Hausschwein) erkannt wird.
 PICTOGRAMS = [
-    ("reh.svg", "Reh", ["Reh", "Rehwild"]),
+    ("reh.svg", "Reh", ["Reh", "Rehwild", "Rehbock"]),
     ("rotwild.svg", "Rotwild", ["Rotwild", "Hirsch", "Damwild", "Sikawild"]),
     ("wildschwein.svg", "Wildschwein", ["Wildschwein", "Schwarzwild", "Frischling", "Überläufer"]),
     ("hausschwein.svg", "Hausschwein", ["Schwein", "Speck", "Schweinefleisch"]),
@@ -150,48 +166,84 @@ def _logo(file: str, top: int, height: float, left: int = 8) -> dict:
     }
 
 
-def _label(width_px: int, height_px: int, objects: list[dict]) -> dict:
+def _label(width_px: int, height_px: int, objects: list[dict], direction: str = "top") -> dict:
     return {
         "canvas": {"version": FABRIC_VERSION, "objects": objects},
-        "label": {"printDirection": "top", "size": {"width": width_px, "height": height_px}, "dpmm": DPMM},
+        "label": {"printDirection": direction, "size": {"width": width_px, "height": height_px}, "dpmm": DPMM},
     }
 
 
-def meat_template(width_px: int, height_px: int) -> dict:
-    w = width_px - 16
-    s = width_px / 384
-    pic = round(64 * s)  # Piktogramm oben rechts (Platz in px), Größe im Platzhalter in mm
-    return _label(width_px, height_px, [
-        _logo("waidfleisch.svg", 8, round(24 * s)),
-        _text(f"{{piktogramme|{round(64 * s / DPMM)}mm}}", 8, 12, 110, left=width_px - 8 - 110, align="right", autosize=False),
-        _text("{tier}", 42, round(40 * s), w - pic - 8, bold=True),
-        _text("{teilstueck}", 88, round(28 * s), w),
-        _text("{gewicht}", 124, round(44 * s), w, bold=True),
-        _text("Produktionsdatum: {datum}", 182, round(20 * s), w),
-        _text("{lagerung}", 210, round(17 * s), w),
+def meat_template() -> dict:
+    """50×30 mm (Druckkopf 48 mm)."""
+    w = 384 - 16
+    return _label(384, 240, [
+        _logo("waidfleisch.svg", 8, 34),
+        _text("{piktogramme|8mm}", 8, 12, 110, left=384 - 8 - 110, align="right", autosize=False),
+        _text("{tier}", 56, 38, w - 80, bold=True),
+        _text("{teilstueck}", 102, 26, w),
+        _text("{gewicht}", 140, 32, w, bold=True),
+        _text("Produktionsdatum: {datum}", 196, 20, w),
     ])
 
 
-def sausage_template(width_px: int, height_px: int) -> dict:
-    w = width_px - 16
-    s = width_px / 384
-    return _label(width_px, height_px, [
-        _logo("waidwurscht.svg", 8, round(22 * s)),
-        _text("{bezeichnung}", 38, round(28 * s), w, bold=True),
-        _text("{zubereitung}", 70, round(22 * s), w),
-        _text("Zutaten: {zutaten}", 98, round(15 * s), w, autosize=False),
-        _text("{piktogramme|4mm}", 152, 12, w, autosize=False),
-        _text("Prod.: {datum}   {gewicht}", 190, round(18 * s), w),
-        _text("{lagerung}", 214, round(15 * s), w),
+def sausage_template() -> dict:
+    w = 384 - 16
+    return _label(384, 240, [
+        _logo("waidwurscht.svg", 8, 32),
+        _text("{bezeichnung}", 52, 26, w, bold=True),
+        _text("{zubereitung}", 84, 20, w),
+        _text("Zutaten: {zutaten}", 110, 15, w, autosize=False),
+        _text("{piktogramme|4mm}", 168, 12, w, autosize=False),
+        _text("Prod.: {datum}   {gewicht}", 208, 18, w),
     ])
+
+
+# 50×70 mm quer: 70 mm lang, 48 mm bedruckbar; Druckrichtung "left" (Drucker läuft die 70 mm entlang)
+QUER = (560, 384)
+
+
+def meat_template_quer() -> dict:
+    wd, ht = QUER
+    w = wd - 28
+    return _label(wd, ht, [
+        _logo("waidfleisch.svg", 14, 52, left=14),
+        _text("{piktogramme|14mm}", 14, 12, 120, left=wd - 14 - 120, align="right", autosize=False),
+        _text("{tier}", 96, 60, w - 140, bold=True, left=14),
+        _text("{teilstueck}", 166, 40, w, left=14),
+        _text("{gewicht}", 222, 50, w, bold=True, left=14),
+        _text("Produktionsdatum: {datum}", 318, 28, w, left=14),
+    ], direction="left")
+
+
+def sausage_template_quer() -> dict:
+    wd, ht = QUER
+    w = wd - 28
+    return _label(wd, ht, [
+        _logo("waidwurscht.svg", 14, 50, left=14),
+        _text("{bezeichnung}", 82, 42, w, bold=True, left=14),
+        _text("{zubereitung}", 132, 30, w, left=14),
+        _text("Zutaten: {zutaten}", 174, 22, w, autosize=False, left=14),
+        _text("{piktogramme|6mm}", 270, 14, w, autosize=False, left=14),
+        _text("Prod.: {datum}   {gewicht}", 330, 26, w, left=14),
+    ], direction="left")
 
 
 DEFAULT_TEMPLATES = [
-    ("Wildfleisch 50×30", "meat", 50, 30, meat_template(384, 240)),
-    ("Wildfleisch 40×30", "meat", 40, 30, meat_template(320, 240)),
-    ("Bratwurst 50×30", "sausage", 50, 30, sausage_template(384, 240)),
-    ("Bratwurst 40×30", "sausage", 40, 30, sausage_template(320, 240)),
+    ("Wildfleisch 50×30", "meat", 50, 30, meat_template()),
+    ("Wildfleisch 50×70 quer", "meat", 70, 50, meat_template_quer()),
+    ("Bratwurst 50×30", "sausage", 50, 30, sausage_template()),
+    ("Bratwurst 50×70 quer", "sausage", 70, 50, sausage_template_quer()),
 ]
+
+
+def restore_master(db: Session, kind: str) -> None:
+    """Alle Stammdaten eines Bereichs durch die Startwerte ersetzen."""
+    for item in db.scalars(select(MasterItem).where(MasterItem.kind == kind)):
+        db.delete(item)
+    db.flush()
+    for i, (group, name, ingredients) in enumerate(MASTER_DEFAULTS[kind]):
+        db.add(MasterItem(kind=kind, name=name, group=group, ingredients=ingredients, sort=i * 10, active=True))
+    db.commit()
 
 
 def restore_default_templates(db: Session) -> int:
@@ -218,22 +270,12 @@ def seed(db: Session) -> dict[str, int]:
     """Füllt leere Bereiche mit Startdaten. Gibt die Anzahl neuer Einträge je Bereich zurück."""
     added: dict[str, int] = {}
 
-    def master(kind: str, rows: list[tuple[str | None, str]]) -> None:
+    for kind, rows in MASTER_DEFAULTS.items():
         if not _empty(db, MasterItem, MasterItem.kind == kind):
-            return
-        for i, (group, name) in enumerate(rows):
-            db.add(MasterItem(kind=kind, name=name, group=group, sort=i * 10, active=True))
+            continue
+        for i, (group, name, ingredients) in enumerate(rows):
+            db.add(MasterItem(kind=kind, name=name, group=group, ingredients=ingredients, sort=i * 10, active=True))
         added[kind] = len(rows)
-
-    master("species", [(None, n) for n in SPECIES])
-    master("cut", CUTS)
-    master("sausage_type", [(None, n) for n in SAUSAGE_TYPES])
-    master("sausage_style", [(None, n) for n in SAUSAGE_STYLES])
-
-    if _empty(db, Recipe):
-        for st, style, ingredients in RECIPES:
-            db.add(Recipe(sausage_type=st, sausage_style=style, ingredients=ingredients))
-        added["recipes"] = len(RECIPES)
 
     if _empty(db, Template):
         for name, kind, w, h, label in DEFAULT_TEMPLATES:

@@ -42,3 +42,13 @@ def put_assets(
     db.merge(Setting(key=f"assets_{kind}", value=items))
     db.commit()
     return items
+
+
+@router.post("/pictograms/restore-defaults")
+def restore_pictograms(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    from ..seed import pictogram_assets
+
+    items = pictogram_assets()
+    db.merge(Setting(key="assets_pictograms", value=items))
+    db.commit()
+    return items

@@ -30,19 +30,8 @@ class MasterItem(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Kategorie für Zuschnitte (z. B. "Keule", "Rücken") zur Gruppierung der Schnellauswahl
     group: Mapped[str | None] = mapped_column(String(100), nullable=True)
-
-
-class Recipe(Base):
-    """Zutaten-Vorlage für Bratwurst (Sorte + Zubereitung → Zutatenliste)."""
-
-    __tablename__ = "recipes"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    sausage_type: Mapped[str] = mapped_column(String(200), default="")
-    sausage_style: Mapped[str] = mapped_column(String(200), default="")
-    ingredients: Mapped[str] = mapped_column(Text, default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    # Zutatenliste je Zubereitung; {sorte} wird im Wizard durch die Wurstsorte ersetzt
+    ingredients: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class Template(Base):

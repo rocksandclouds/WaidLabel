@@ -8,12 +8,12 @@
   import Stepper from "../components/Stepper.svelte";
   import TemplatePicker from "../components/TemplatePicker.svelte";
   import { store } from "../core/datastore";
-  import { sausagePages, sausagePictograms, sausageTitle, todayIso } from "../core/placeholders";
+  import {
+    fillIngredients, sausagePages, sausagePictograms, sausageTitle, todayIso, toIngredientTemplate,
+  } from "../core/placeholders";
   import { matchPictograms, type Pictogram } from "../core/pictograms";
   import { lastTemplate, router } from "../core/router.svelte";
-  import type {
-    BusinessField, MasterItem, PrintJob, Recipe, SausageJobData, TemplateFull, TemplateSummary,
-  } from "../core/types";
+  import type { BusinessField, MasterItem, PrintJob, SausageJobData, TemplateFull, TemplateSummary } from "../core/types";
 
   const STEPS = ["Template", "Sorte", "Zubereitung", "Angaben", "Drucken"];
 
@@ -25,7 +25,6 @@
   let template = $state<TemplateFull | null>(null);
   let types = $state<MasterItem[]>([]);
   let styles = $state<MasterItem[]>([]);
-  let recipes = $state<Recipe[]>([]);
   let fields = $state<BusinessField[]>([]);
   let pictograms = $state<Pictogram[]>([]);
   let reprintOf = $state<number | null>(null);
@@ -51,9 +50,7 @@
   const matchedPics = $derived(sausagePictograms(data(), pictograms));
   const typeIcon = (name: string) => matchPictograms(name, pictograms)[0]?.data;
 
-  const matchingRecipe = $derived(
-    recipes.find((r) => r.sausage_type === sausageType && r.sausage_style === sausageStyle) ?? null,
-  );
+  const currentStyle = $derived(styles.find((st) => st.name === sausageStyle) ?? null);
 
   const goto = (idx: number) => {
     step = idx;
@@ -72,35 +69,37 @@
     }
   };
 
+  /** Zutaten aus der Zubereitung übernehmen ({sorte} → gewählte Sorte) */
+  const applyStyleIngredients = () => {
+    ingredients = fillIngredients(currentStyle?.ingredients, sausageType);
+  };
+
   const pickType = (t: string) => {
     sausageType = t;
     if (!titleTouched) title = sausageTitle(t);
+    if (currentStyle) applyStyleIngredients();
     goto(2);
   };
 
   const pickStyle = (s: string) => {
     sausageStyle = s;
-    // Zutaten aus passendem Rezept übernehmen, solange noch nichts eingegeben ist
-    const r = recipes.find((x) => x.sausage_type === sausageType && x.sausage_style === s);
-    if (r && !ingredients.trim()) ingredients = r.ingredients;
+    applyStyleIngredients();
     goto(3);
   };
 
-  const applyRecipe = (r: Recipe) => {
-    ingredients = r.ingredients;
-  };
-
-  const saveRecipe = async () => {
-    const input = { sausage_type: sausageType, sausage_style: sausageStyle, ingredients: ingredients.trim() };
+  /** geänderte Zutaten als Vorlage der Zubereitung speichern */
+  const saveToStyle = async () => {
+    const st = currentStyle;
+    if (!st) return;
     try {
-      if (matchingRecipe) {
-        const updated = await store.updateRecipe(matchingRecipe.id, input);
-        recipes = recipes.map((r) => (r.id === updated.id ? updated : r));
-        Toasts.message("Rezept aktualisiert");
-      } else {
-        recipes = [...recipes, await store.createRecipe(input)];
-        Toasts.message("Rezept gespeichert");
-      }
+      const updated = await store.updateMaster("sausage_style", st.id, {
+        name: st.name,
+        active: st.active,
+        group: st.group,
+        ingredients: toIngredientTemplate(ingredients.trim(), sausageType),
+      });
+      styles = styles.map((x) => (x.id === updated.id ? updated : x));
+      Toasts.message(`Zutaten für „${st.name}“ gespeichert`);
     } catch (e) {
       Toasts.error(e);
     }
@@ -156,11 +155,10 @@
 
   onMount(async () => {
     try {
-      [templates, types, styles, recipes] = await Promise.all([
+      [templates, types, styles] = await Promise.all([
         store.listTemplates("sausage"),
         store.listMaster("sausage_type"),
         store.listMaster("sausage_style"),
-        store.listRecipes(),
       ]);
       fields = (await store.getSettings()).business_fields;
       pictograms = await store.getAssets<Pictogram>("pictograms");
@@ -219,24 +217,14 @@
       <div class="mb-3">
         <div class="d-flex align-items-end gap-2 mb-1">
           <label class="form-label mb-0 me-auto" for="ingredients">Zutaten</label>
-          {#if recipes.length}
-            <div class="dropdown">
-              <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">Rezept laden</button>
-              <ul class="dropdown-menu dropdown-menu-end">
-                {#each recipes as r (r.id)}
-                  <li>
-                    <button class="dropdown-item" onclick={() => applyRecipe(r)}>
-                      {r.sausage_type}{r.sausage_style ? ` – ${r.sausage_style}` : ""}
-                    </button>
-                  </li>
-                {/each}
-              </ul>
-            </div>
+          {#if currentStyle}
+            <button class="btn btn-sm btn-outline-secondary" title="Zutaten der Zubereitung erneut übernehmen" onclick={applyStyleIngredients}>
+              <MdIcon icon="restart_alt" /> Vorlage
+            </button>
+            <button class="btn btn-sm btn-outline-success" disabled={!ingredients.trim()} onclick={saveToStyle}>
+              <MdIcon icon="save" /> In Zubereitung speichern
+            </button>
           {/if}
-          <button class="btn btn-sm btn-outline-success" disabled={!ingredients.trim()} onclick={saveRecipe}>
-            <MdIcon icon="save" />
-            {matchingRecipe ? "Rezept aktualisieren" : "Als Rezept speichern"}
-          </button>
         </div>
         <textarea
           id="ingredients"
