@@ -27,7 +27,7 @@ waidlabel = "waidlabel.cli:main"
 include = ["waidlabel*"]
 
 [tool.setuptools.package-data]
-waidlabel = ["migrations/*", "migrations/**/*", "web/dist/**/*", "pictograms/*"]
+waidlabel = ["migrations/*", "migrations/**/*", "web/dist/**/*", "pictograms/*", "logos/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

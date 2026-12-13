@@ -1,7 +1,10 @@
-from datetime import datetime
-from typing import Any, Literal
+from datetime import datetime, timezone
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+
+# SQLite speichert Zeitstempel ohne Zeitzone; gespeichert wird immer UTC (models.utcnow)
+UTCDateTime = Annotated[datetime, AfterValidator(lambda v: v if v.tzinfo else v.replace(tzinfo=timezone.utc))]
 
 MasterKind = Literal["species", "cut", "sausage_type", "sausage_style"]
 LabelKind = Literal["meat", "sausage"]
@@ -51,7 +54,7 @@ class RecipeOut(ORM):
     sausage_type: str
     sausage_style: str
     ingredients: str
-    updated_at: datetime
+    updated_at: UTCDateTime
 
 
 class TemplateIn(BaseModel):
@@ -87,7 +90,7 @@ class TemplateSummary(ORM):
     height_mm: float | None
     thumbnail: str | None
     is_default: bool
-    updated_at: datetime
+    updated_at: UTCDateTime
 
 
 class TemplateOut(TemplateSummary):
@@ -114,7 +117,7 @@ class PrintJobOut(ORM):
     data: dict[str, Any]
     label_count: int
     reprint_of: int | None
-    created_at: datetime
+    created_at: UTCDateTime
 
 
 class PrintJobPage(BaseModel):

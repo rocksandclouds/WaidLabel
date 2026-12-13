@@ -1,10 +1,12 @@
 <script lang="ts">
-  /** WaidLabel-Logo: Rehgehörn (Seitenansicht) im Etikett + Stencil-Schriftzug */
+  /** WaidLabel-Logo: Rehgehörn (Seitenansicht) im Etikett + Schriftzug (Josefin Sans) */
   interface Props {
     size?: number;
     wordmark?: boolean;
   }
   let { size = 36, wordmark = true }: Props = $props();
+  // Josefin Sans als Pfade, erzeugt von tools/logos.py
+  import wordmarkSvg from "./wordmark.svg?raw";
 </script>
 
 <span class="wl-logo">
@@ -17,28 +19,7 @@
     </g>
   </svg>
   {#if wordmark}
-    <svg class="word" height={Math.round(size * 0.46)} viewBox="-2 -2 328 44" aria-label="WaidLabel">
-      <g fill="none" stroke-width="8" stroke-linejoin="miter" stroke-linecap="butt">
-        <g stroke="var(--wl-brown)">
-          <path d="M2 0 9.5 40 17 14 24.5 40 32 0" />
-          <path d="M42 40 54 0 66 40" />
-          <path d="M80 0V40" />
-          <path d="M96 0V40" />
-          <path d="M104 4h3a16 16 0 0 1 0 32h-3" />
-        </g>
-        <g stroke="var(--wl-green)">
-          <path d="M144 0V40" />
-          <path d="M152 36h18" />
-          <path d="M178 40 190 0 202 40" />
-          <path d="M216 0V40" />
-          <path d="M224 4h6a8 8 0 0 1 0 16h-6M224 20h8a8 8 0 0 1 0 16h-8" />
-          <path d="M256 0V40" />
-          <path d="M264 4h18M264 20h14M264 36h18" />
-          <path d="M296 0V40" />
-          <path d="M304 36h18" />
-        </g>
-      </g>
-    </svg>
+    <span class="word" style:height="{Math.round(size * 0.42)}px">{@html wordmarkSvg}</span>
   {/if}
 </span>
 
@@ -50,7 +31,10 @@
     line-height: 1;
   }
   .word {
+    display: inline-flex;
+  }
+  .word :global(svg) {
+    height: 100%;
     width: auto;
-    aspect-ratio: 328 / 44;
   }
 </style>

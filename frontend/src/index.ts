@@ -1,5 +1,6 @@
 import "$/styles/style.scss";
 import "$/app/app.scss";
+import "@fontsource-variable/josefin-sans";
 import "@popperjs/core";
 import "toastify-js/src/toastify.css";
 import "bootstrap/js/dist/dropdown";
@@ -18,6 +19,15 @@ applyTheme();
 dark.addEventListener("change", applyTheme);
 
 syncAssets();
+
+// Canvas zeichnet nur mit bereits geladenen Schriften – Josefin Sans (Labels/Logos) vorab laden
+try {
+  await Promise.all(
+    ["300", "400", "700"].map((w) => document.fonts.load(`${w} 20px "Josefin Sans Variable"`)),
+  );
+} catch (e) {
+  console.warn("Josefin Sans nicht geladen", e);
+}
 
 const app = mount(App, {
   target: document.getElementById("app")!,

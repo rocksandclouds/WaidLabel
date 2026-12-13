@@ -4,6 +4,7 @@ Wird nur in eine leere Datenbank geschrieben (je Bereich), überschreibt nie Än
 """
 
 import base64
+import re
 from pathlib import Path
 
 from sqlalchemy import func, select
@@ -78,6 +79,17 @@ PICTOGRAMS = [
     ("gams.svg", "Gams", ["Gams", "Ziege"]),
 ]
 PICTOGRAM_DIR = Path(__file__).parent / "pictograms"
+# Produktlogos (erzeugt von tools/logos.py), als eigene Icons im Designer verfügbar
+LOGO_DIR = Path(__file__).parent / "logos"
+LOGOS = [
+    ("waidfleisch.svg", "WAIDFLEISCH"),
+    ("waidwurscht.svg", "WAIDWURSCHT"),
+]
+
+
+def logo_icons() -> list[dict]:
+    """niimblue-Format für eigene Icons: {name, data: SVG-Quelltext}."""
+    return [{"name": name, "data": (LOGO_DIR / file).read_text()} for file, name in LOGOS]
 
 
 def pictogram_assets() -> list[dict]:
@@ -90,7 +102,7 @@ def pictogram_assets() -> list[dict]:
 
 PRINT_DEFAULTS = {"density": 3, "labelType": 1, "printTaskName": None}
 
-FONT = "Noto Sans Variable"
+FONT = "Josefin Sans Variable"
 FABRIC_VERSION = "7.0.0"
 DPMM = 8  # 203 dpi (B1/B21/B3S)
 
@@ -117,6 +129,27 @@ def _text(text: str, top: int, size: int, width: int, *, bold: bool = False, lef
     }
 
 
+def _logo(file: str, top: int, height: float, left: int = 8) -> dict:
+    """Logo als Bild-Objekt (SVG als Data-URL), auf die gewünschte Höhe skaliert."""
+    svg = (LOGO_DIR / file).read_text()
+    w, h = (float(v) for v in re.search(r'width="([\d.]+)" height="([\d.]+)"', svg).groups())
+    scale = height / h
+    return {
+        "type": "Image",
+        "version": FABRIC_VERSION,
+        "originX": "left",
+        "originY": "top",
+        "left": left,
+        "top": top,
+        "width": w,
+        "height": h,
+        "scaleX": scale,
+        "scaleY": scale,
+        "src": "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode(),
+        "crossOrigin": None,
+    }
+
+
 def _label(width_px: int, height_px: int, objects: list[dict]) -> dict:
     return {
         "canvas": {"version": FABRIC_VERSION, "objects": objects},
@@ -127,15 +160,15 @@ def _label(width_px: int, height_px: int, objects: list[dict]) -> dict:
 def meat_template(width_px: int, height_px: int) -> dict:
     w = width_px - 16
     s = width_px / 384
-    pic = round(72 * s)  # Piktogramm oben rechts
+    pic = round(64 * s)  # Piktogramm oben rechts
     return _label(width_px, height_px, [
-        _text(f"{{piktogramme|{pic}}}", 6, 12, 110, left=width_px - 8 - 110, align="right", autosize=False),
-        _text("{betrieb}", 6, round(18 * s), w - pic - 8),
-        _text("{tier}", 30, round(42 * s), w - pic - 8, bold=True),
-        _text("{teilstueck}", 80, round(32 * s), w),
-        _text("{gewicht}", 124, round(48 * s), w, bold=True),
-        _text("Produktionsdatum: {datum}", 186, round(20 * s), w),
-        _text("{lagerung}", 212, round(18 * s), w),
+        _logo("waidfleisch.svg", 8, round(24 * s)),
+        _text(f"{{piktogramme|{pic}}}", 8, 12, 110, left=width_px - 8 - 110, align="right", autosize=False),
+        _text("{tier}", 42, round(40 * s), w - pic - 8, bold=True),
+        _text("{teilstueck}", 88, round(28 * s), w),
+        _text("{gewicht}", 124, round(44 * s), w, bold=True),
+        _text("Produktionsdatum: {datum}", 182, round(20 * s), w),
+        _text("{lagerung}", 210, round(17 * s), w),
     ])
 
 
@@ -143,12 +176,13 @@ def sausage_template(width_px: int, height_px: int) -> dict:
     w = width_px - 16
     s = width_px / 384
     return _label(width_px, height_px, [
-        _text("{bezeichnung}", 6, round(32 * s), w, bold=True),
-        _text("{zubereitung}", 44, round(24 * s), w),
-        _text("Zutaten: {zutaten}", 76, round(17 * s), w, autosize=False),
-        _text("{piktogramme|34}", 150, 12, w, autosize=False),
-        _text("Prod.: {datum}   {gewicht}", 188, round(20 * s), w),
-        _text("{lagerung}", 214, round(17 * s), w),
+        _logo("waidwurscht.svg", 8, round(22 * s)),
+        _text("{bezeichnung}", 38, round(28 * s), w, bold=True),
+        _text("{zubereitung}", 70, round(22 * s), w),
+        _text("Zutaten: {zutaten}", 98, round(15 * s), w, autosize=False),
+        _text("{piktogramme|30}", 152, 12, w, autosize=False),
+        _text("Prod.: {datum}   {gewicht}", 190, round(18 * s), w),
+        _text("{lagerung}", 214, round(15 * s), w),
     ])
 
 
@@ -193,10 +227,11 @@ def seed(db: Session) -> dict[str, int]:
     for key, value in (
         ("business_fields", BUSINESS_FIELDS),
         ("print_defaults", PRINT_DEFAULTS),
-        ("assets_pictograms", None),
+        ("assets_pictograms", pictogram_assets),
+        ("assets_icons", logo_icons),
     ):
         if db.get(Setting, key) is None:
-            db.add(Setting(key=key, value=value if value is not None else pictogram_assets()))
+            db.add(Setting(key=key, value=value() if callable(value) else value))
             added[f"setting:{key}"] = 1
 
     db.commit()

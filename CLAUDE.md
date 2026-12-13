@@ -22,6 +22,9 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Templates | niimblue-Format `ExportedLabelTemplate` (`canvas` = Fabric-JSON, `label` = Größe/Druckrichtung) | Import/Export mit niim.blue |
 | Build | Frontend wird **im Container** gebaut (`deploy/build-frontend.sh`, portables Node in `.node/`, node_modules danach gelöscht); Ausgabe `waidlabel/web/dist` (nicht im Git) | keine Release-Pipeline nötig |
 | Assets | Schriften/Icons (niimblue-Stores `userFonts`/`userIcons`) + Piktogramme in `settings` (`assets_*`), Sync in `core/assetSync.ts` (Server gewinnt) | auf allen Geräten gleich |
+| Schrift | **Josefin Sans** (`@fontsource-variable/josefin-sans`, Familie `Josefin Sans Variable`) für Labels/Logos, Standard für neue Textfelder (`defaults.ts` `BUNDLED_FONTS`); wird in `index.ts` vor dem Mount geladen (Canvas braucht geladene Schriften) | Wunsch Nutzer |
+| Logos | `tools/logos.py` erzeugt SVGs mit Josefin Sans als Pfaden (fonttools, nur Werkzeug): Produktlogos `waidlabel/logos/` (Rehbock-Kopf `tools/roe-head.txt` + „WAID“ dünn/Produkt fett, clean, ohne Rahmen/Unterzeile), App-Schriftzug `frontend/src/app/components/wordmark.svg`, `docs/logo*.svg` | einfarbig für Thermodruck |
+| Zeiten | DB speichert UTC; SQLite liefert sie ohne Zeitzone → `schemas.UTCDateTime` hängt UTC an | sonst falsche Ortszeit im Browser |
 | Deployment | `deploy/pve/waidlabel-lxc.sh` (Host, Community-Scripts-Stil, aus exaMaru übernommen), `deploy/install.sh` (idempotent = Update), `update.sh`, `backup.sh`, systemd-Units | |
 
 ## Änderungen am vendored niimblue-Code (bei niimblue-Updates nachziehen!)
@@ -44,7 +47,7 @@ Markiert mit `WaidLabel` im Code:
 * `print_jobs` – kind, title, template_id (SET NULL), template_name, production_date (YYYY-MM-DD), data (JSON), label_count, reprint_of
   * meat: `{species, items: [{cut, weight_g, quantity}]}`
   * sausage: `{sausage_type, sausage_style, title, ingredients, weight, quantity}`
-* `settings` – key/JSON: `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons`, `assets_pictograms` (`[{name, keywords, data}]`)
+* `settings` – key/JSON: `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data}]`)
 
 Seeds (`waidlabel/seed.py`) nur in leere Bereiche; `waidlabel init` = migrate + seed.
 
@@ -66,7 +69,8 @@ Variable `__piktogramme`. SVGs ohne width/height werden beim Upload normalisiert
 waidlabel/            config, db, models, schemas, seed, backup, cli, migrations/, pictograms/
   web/                app.py (SPA + /api), routes_{master,templates,history,settings,assets}.py
 frontend/src/         niimblue (vendored) + app/ (WaidLabel: core/, pages/, components/, app.scss)
-deploy/               install.sh, build-frontend.sh, update.sh, backup.sh, waidlabel-cli.sh, systemd/, pve/
+deploy/               install.sh, build-frontend.sh, update.sh (git oder GitHub-Archiv), backup.sh, waidlabel-cli.sh, systemd/, pve/
+tools/                logos.py, textpath.py, fonts/ (Josefin Sans TTF), Pfad-Bausteine (Gehörn, Rehkopf)
 tests/                pytest (API); frontend: vitest (*.test.ts), svelte-check
 docs/                 INSTALL.md, Logos
 ```

@@ -79,11 +79,14 @@ export const OBJECT_DEFAULTS_VECTOR = {
   strokeUniform: true,
 } as fabric.FabricObjectProps;
 
+/** WaidLabel: fonts shipped with the app (first = default for new text) */
+export const BUNDLED_FONTS = ["Josefin Sans Variable", "Noto Sans Variable"];
+
 /** Newly created Fabric text object properties */
 export const OBJECT_DEFAULTS_TEXT = {
   ...OBJECT_DEFAULTS,
   fill: "black",
-  fontFamily: "Noto Sans Variable",
+  fontFamily: BUNDLED_FONTS[0],
   textAlign: "center" as fabric.TextboxProps["textAlign"],
   originX: "center" as fabric.TOriginX,
   originY: "center" as fabric.TOriginY,
