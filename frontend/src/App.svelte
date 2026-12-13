@@ -9,6 +9,7 @@
   import Home from "$/app/pages/Home.svelte";
   import MasterData from "$/app/pages/MasterData.svelte";
   import MeatWizard from "$/app/pages/MeatWizard.svelte";
+  import Recipes from "$/app/pages/Recipes.svelte";
   import SausageWizard from "$/app/pages/SausageWizard.svelte";
   import Settings from "$/app/pages/Settings.svelte";
   import TemplateEditor from "$/app/pages/TemplateEditor.svelte";
@@ -23,6 +24,7 @@
   const NAV: [string, string, MaterialIcon | "meat" | "sausage"][] = [
     ["/fleisch", "Wildfleisch", "meat"],
     ["/bratwurst", "Bratwurst", "sausage"],
+    ["/rezepte", "Rezepte", "menu_book"],
     ["/historie", "Historie", "history"],
     ["/templates", "Templates", "label"],
     ["/stammdaten", "Stammdaten", "category"],
@@ -81,6 +83,8 @@
       <MeatWizard />
     {:else if path === "/bratwurst"}
       <SausageWizard />
+    {:else if path === "/rezepte"}
+      <Recipes />
     {:else if path === "/historie"}
       <History />
     {:else if path === "/templates"}

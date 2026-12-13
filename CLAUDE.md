@@ -51,12 +51,14 @@ Markiert mit `WaidLabel` im Code:
 ## Datenmodell (`waidlabel/models.py`)
 
 * `master_items` – kind (`species`/`cut`/`sausage_type`/`sausage_style`), name, sort, active, group (Zuschnitt-Gruppe),
-  recipe (nur Zubereitungen: JSON `[{name, grams|null}]` in g **je 1 kg** Wurstmasse, `{sorte}` = Wurstsorte)
+  recipe (nur Zubereitungen: JSON `[{name, grams|null, show_percent, label_group|null, fat_percent|null}]` in g
+  **je 1 kg** Wurstmasse, `{sorte}` = Wurstsorte; gepflegt auf der Seite **Rezepte** (`pages/Recipes.svelte`, inkl. Rechner),
+  nicht unter Stammdaten)
 * `templates` – name, kind (`meat`/`sausage`/`any`), width_mm/height_mm (aus px / 8), label (JSON), thumbnail, is_default
 * `print_jobs` – kind, title, template_id (SET NULL), template_name, production_date (YYYY-MM-DD), data (JSON), label_count, reprint_of
   * meat: `{species, items: [{cut, weight_g, quantity}]}`
   * sausage: `{sausage_type, sausage_style, title, ingredients, weight, quantity, amounts?}`
-    (`amounts` = Mengen der Charge `[{name, grams|null}]` aus dem Mengen-Schritt)
+    (`amounts` = Mengen der Charge, Zeilen wie im Rezept, aus dem Mengen-Schritt)
 * `settings` – key/JSON: `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data}]`)
 
 Seeds (`waidlabel/seed.py`, `MASTER_DEFAULTS`, `DEFAULT_TEMPLATES`: 50×30 und 50×70 quer mit Druckrichtung `left`) nur in leere Bereiche; Ausnahme: nie bearbeitete Standard-Templates (`is_default`, PATCH setzt es auf false) werden aktualisiert; `POST /api/templates/restore-defaults` (Knopf unter Templates) setzt sie gezielt zurück. Stammdaten: `POST /api/master/{kind}/restore-defaults`, Mehrfach-Löschen `POST /api/master/{kind}/delete`, Piktogramme: `POST /api/assets/pictograms/restore-defaults` (je Reiter „Standard wiederherstellen“, ersetzt alles).
@@ -80,6 +82,9 @@ Gesamtmenge hochgerechnet (`expandRecipe`, `{sorte}` bei Mischsorten hälftig in
 rechnet auf 1 kg zurück (`recipeFromRows`, Sorten-Zeilen → eine `{sorte}`-Zeile). Anteile = Menge/Gesamt,
 absteigend nach Gewicht (LMIV), Zutaten ohne Menge danach ohne Prozent; ganze Prozent, unter 1 % und
 zwischen 99 und 100 % eine Nachkommastelle (nie „100%“ bei weiteren Zutaten).
+`show_percent: false` → nur Name; gleiche `label_group` → ein Eintrag mit Gruppennamen (Gramm summiert, danach
+einsortiert). `fatContent` = Σ Gramm·Fett%/100 (nur Zeilen mit `fat_percent`, z. B. Speck). Rechner:
+`totalForIngredient` („Ich habe 2 kg Reh“ → Gesamtmenge). Neue Felder liegen im Rezept-JSON → keine Migration.
 
 ## Projektstruktur
 

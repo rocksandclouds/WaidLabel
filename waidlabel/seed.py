@@ -46,29 +46,43 @@ CUTS = [
 
 SAUSAGE_TYPES = ["Reh", "Rotwild", "Damwild", "Wildschwein", "Biber", "Reh/Wildschwein"]
 
-# Zubereitungen mit Rezept: Mengen in g je 1 kg Wurstmasse, None = ohne Mengenangabe (z. B. Gewürze).
-# {sorte} wird im Wizard durch die Wurstsorte ersetzt. Die Mengen sind Beispiele und müssen an das
-# eigene Rezept angepasst werden.
+# Zubereitungen mit Rezept: Mengen in g je 1 kg Wurstmasse, None = ohne Mengenangabe.
+# {sorte} wird im Wizard durch die Wurstsorte ersetzt. Alle Mengen sind Beispiele und müssen an das eigene
+# Rezept angepasst werden. Einzelgewürze werden auf dem Label unter "Gewürze" zusammengefasst.
 S, SPECK, SALZ = "{sorte}", "Schweinerückenspeck", "Speisesalz"
-SAUSAGE_STYLES: list[tuple[str, list[tuple[str, float | None]]]] = [
-    ("Klassisch (grob)", [(S, 600), (SPECK, 300), ("Trinkwasser", 80), (SALZ, 18), ("Gewürze", None), ("Dextrose", None)]),
-    ("Fein", [(S, 550), (SPECK, 300), ("Trinkwasser", 130), (SALZ, 18), ("Gewürze", None), ("Phosphat", None)]),
-    ("Nürnberger Art", [(S, 620), (SPECK, 360), (SALZ, 18), ("Gewürze (u. a. Majoran)", None)]),
-    ("Nürnberger mit Gouda",
-     [(S, 500), (SPECK, 250), ("Gouda (Milch)", 100), ("Milch", 50), (SALZ, 18), ("Gewürze", None), ("Phosphat", None)]),
-    ("Chili-Cheese",
-     [(S, 500), (SPECK, 250), ("Cheddar (Milch)", 100), ("Trinkwasser", 80), (SALZ, 18), ("Chili", None), ("Gewürze", None)]),
-    ("Käse", [(S, 500), (SPECK, 300), ("Emmentaler (Milch)", 150), (SALZ, 18), ("Gewürze", None)]),
-    ("Kräuter", [(S, 620), (SPECK, 340), ("Kräuter", 20), (SALZ, 18), ("Gewürze", None)]),
-    ("Bärlauch", [(S, 600), (SPECK, 340), ("Bärlauch", 30), (SALZ, 18), ("Gewürze", None)]),
-    ("Knoblauch", [(S, 620), (SPECK, 340), ("Knoblauch", 10), (SALZ, 18), ("Gewürze", None)]),
-    ("Thüringer Art", [(S, 620), (SPECK, 360), (SALZ, 18), ("Gewürze (u. a. Kümmel, Majoran)", None)]),
-    ("Pfeffer", [(S, 620), (SPECK, 340), ("Pfeffer", 20), (SALZ, 18), ("Gewürze", None)]),
+SPECK_FETT = 85  # Richtwert Fettanteil Rückenspeck in %
+
+
+def _r(name: str, grams: float | None, *, pct: bool = True, group: str | None = None,
+       fat: float | None = None) -> dict:
+    return {"name": name, "grams": grams, "show_percent": pct, "label_group": group, "fat_percent": fat}
+
+
+def _spices(*items: tuple[str, float | None]) -> list[dict]:
+    return [_r(n, g, pct=False, group="Gewürze") for n, g in items]
+
+
+def _base(meat: float, speck: float, salz: float = 18) -> list[dict]:
+    return [_r(S, meat), _r(SPECK, speck, fat=SPECK_FETT), _r(SALZ, salz, pct=False)]
+
+
+SAUSAGE_STYLES: list[tuple[str, list[dict]]] = [
+    ("Klassisch (grob)", [*_base(600, 300), _r("Trinkwasser", 70, pct=False),
+                          *_spices(("Pfeffer", 2.5), ("Muskat", 0.5), ("Knoblauch", 1)), _r("Dextrose", None, pct=False)]),
+    ("Fein", [*_base(550, 300), _r("Trinkwasser", 120, pct=False),
+              *_spices(("Pfeffer, weiß", 2), ("Macis", 0.5), ("Ingwer", 0.5)), _r("Phosphat", None, pct=False)]),
+    ("Nürnberger Art", [*_base(620, 350), *_spices(("Majoran", 3), ("Pfeffer", 2), ("Muskat", 0.5))]),
+    ("Nürnberger mit Gouda", [*_base(500, 250), _r("Gouda (Milch)", 100), _r("Milch", 50),
+                              *_spices(("Majoran", 2.5), ("Pfeffer", 2)), _r("Phosphat", None, pct=False)]),
+    ("Chili-Cheese", [*_base(500, 250), _r("Cheddar (Milch)", 100), _r("Trinkwasser", 70, pct=False),
+                      *_spices(("Chili", 3), ("Paprika, edelsüß", 3), ("Pfeffer", 1.5))]),
+    ("Käse", [*_base(500, 300), _r("Emmentaler (Milch)", 150), *_spices(("Pfeffer", 2), ("Muskat", 0.5))]),
+    ("Kräuter", [*_base(620, 330), _r("Kräuter", 20), *_spices(("Pfeffer", 2))]),
+    ("Bärlauch", [*_base(600, 340), _r("Bärlauch", 30), *_spices(("Pfeffer", 2))]),
+    ("Knoblauch", [*_base(620, 340), _r("Knoblauch", 10), *_spices(("Pfeffer", 2), ("Majoran", 1))]),
+    ("Thüringer Art", [*_base(620, 350), *_spices(("Kümmel", 2), ("Majoran", 2), ("Pfeffer", 2))]),
+    ("Pfeffer", [*_base(620, 340), _r("Pfeffer, grob", 8, group="Gewürze", pct=False)]),
 ]
-
-
-def _recipe(rows: list[tuple[str, float | None]]) -> list[dict]:
-    return [{"name": n, "grams": g} for n, g in rows]
 
 
 # Startwerte je Bereich: (Gruppe, Name, Rezept)
@@ -76,7 +90,7 @@ MASTER_DEFAULTS: dict[str, list[tuple[str | None, str, list[dict] | None]]] = {
     "species": [(None, n, None) for n in SPECIES],
     "cut": [(g, n, None) for g, n in CUTS],
     "sausage_type": [(None, n, None) for n in SAUSAGE_TYPES],
-    "sausage_style": [(None, n, _recipe(r)) for n, r in SAUSAGE_STYLES],
+    "sausage_style": [(None, n, r) for n, r in SAUSAGE_STYLES],
 }
 
 # Freie Felder für alle Labels (Platzhalter = key)

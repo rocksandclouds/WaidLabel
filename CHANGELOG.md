@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.1.0 – 2026-12-13
+
+### Rezepte
+- Neue Seite **Rezepte** (statt Reiter „Zubereitungen“ unter Stammdaten): Rezept je 1 kg als Tabelle mit
+  Zutat, g je kg, **% drucken**, **Label-Gruppe** und **Fett %**; Vorschau der Zutatenliste
+- **Label-Gruppen:** Einzelgewürze werden für das Etikett zu „Gewürze“ zusammengefasst (nach Gesamtgewicht
+  einsortiert), im Rezept bleiben sie einzeln
+- Prozentangabe je Zutat abwählbar (z. B. Salz, Wasser, Gewürze)
+- **Fettgehalt** aus Zutaten mit Fettanteil (z. B. Rückenspeck 85 %) im Rezept, Rechner und Mengen-Schritt
+- **Rechner:** „Ich habe 2 kg Reh“ oder Gesamtmenge → alle Mengen der Charge, optional mit Sorte
+  (Mischsorten hälftig)
+- Bratwurst-Wizard (Mengen): Haken „%“ je Zeile, Gruppen-Hinweis, Fettgehalt
+- Beispielrezepte mit aufgeschlüsselten Gewürzen. Bestehende Installationen behalten ihre Rezepte; die neuen
+  Beispiele über Rezepte → „Standard wiederherstellen“ (ersetzt alle Zubereitungen)
+
 ## v1.0.0 – 2026-12-13
 
 Erste stabile Version.

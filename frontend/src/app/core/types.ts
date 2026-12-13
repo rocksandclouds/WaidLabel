@@ -19,6 +19,12 @@ export interface RecipeRow {
   name: string;
   /** g je 1 kg; null = ohne Menge (z. B. Gewürze) */
   grams: number | null;
+  /** Anteil (%) auf dem Label angeben (fehlt = ja) */
+  show_percent?: boolean;
+  /** auf dem Label unter diesem Namen zusammengefasst (z. B. "Gewürze") */
+  label_group?: string | null;
+  /** Fettanteil in % für die Fettberechnung (z. B. Speck) */
+  fat_percent?: number | null;
 }
 
 export interface MasterItemInput {
@@ -76,7 +82,7 @@ export interface SausageJobData {
   weight: string;
   quantity: number;
   /** Mengen der Charge (Mengen-Schritt), daraus berechnete Anteile in `ingredients` */
-  amounts?: { name: string; grams: number | null }[];
+  amounts?: RecipeRow[];
 }
 
 export interface PrintJob<D = MeatJobData | SausageJobData> {

@@ -5,7 +5,24 @@ import type { RecipeRow } from "./types";
 export interface AmountRow {
   name: string;
   grams: number | null;
+  /** Anteil auf dem Label angeben (fehlt = ja) */
+  show_percent?: boolean;
+  /** auf dem Label unter diesem Namen zusammengefasst */
+  label_group?: string | null;
+  /** Fettanteil in % (nur Fettberechnung) */
+  fat_percent?: number | null;
 }
+
+type RowFlags = Pick<AmountRow, "show_percent" | "label_group" | "fat_percent">;
+
+/** Zusatzangaben einer Zeile (normalisiert, ohne leere Werte) */
+const flagsOf = (r: RowFlags): RowFlags => {
+  const f: RowFlags = {};
+  if (r.show_percent === false) f.show_percent = false;
+  if (r.label_group?.trim()) f.label_group = r.label_group.trim();
+  if (r.fat_percent !== null && r.fat_percent !== undefined && r.fat_percent > 0) f.fat_percent = r.fat_percent;
+  return f;
+};
 
 /** Rezeptmengen beziehen sich auf diese Referenzmasse (g) */
 export const REFERENCE_GRAMS = 1000;
@@ -31,9 +48,10 @@ export const expandRecipe = (
   const rows: AmountRow[] = [];
   for (const r of recipe ?? []) {
     if (r.name.includes("{sorte}") && sorts.length > 1) {
-      for (const s of sorts) rows.push({ name: r.name.replaceAll("{sorte}", s), grams: scale(r.grams, sorts.length) });
+      for (const s of sorts)
+        rows.push({ name: r.name.replaceAll("{sorte}", s), grams: scale(r.grams, sorts.length), ...flagsOf(r) });
     } else {
-      rows.push({ name: r.name.replaceAll("{sorte}", sausageType.trim()), grams: scale(r.grams) });
+      rows.push({ name: r.name.replaceAll("{sorte}", sausageType.trim()), grams: scale(r.grams), ...flagsOf(r) });
     }
   }
   return rows;
@@ -50,20 +68,20 @@ export const recipeFromRows = (rows: AmountRow[], sausageType: string): RecipeRo
   const sorts = sortsOf(sausageType);
   const perKg = (g: number) => Math.round((g / total) * REFERENCE_GRAMS * 10) / 10;
   const result: RecipeRow[] = [];
-  let sortRow: { name: string; grams: number | null } | null = null;
+  let sortRow: RecipeRow | null = null;
   for (const r of named) {
     const grams = r.grams && r.grams > 0 && total > 0 ? r.grams : null;
     if (sorts.includes(r.name.trim())) {
       if (!sortRow) {
-        sortRow = { name: "{sorte}", grams: null };
+        sortRow = { name: "{sorte}", grams: null, ...flagsOf(r) };
         result.push(sortRow);
       }
       if (grams !== null) sortRow.grams = (sortRow.grams ?? 0) + grams;
     } else {
-      result.push({ name: r.name.trim(), grams });
+      result.push({ name: r.name.trim(), grams, ...flagsOf(r) });
     }
   }
-  return result.map((r) => ({ name: r.name, grams: r.grams === null ? null : perKg(r.grams) }));
+  return result.map((r) => ({ ...r, grams: r.grams === null ? null : perKg(r.grams) }));
 };
 
 /** Zutatenliste direkt aus dem Rezept (ohne Charge) */
@@ -83,18 +101,56 @@ export const totalGrams = (rows: AmountRow[]): number =>
   rows.reduce((sum, r) => sum + (r.grams && r.grams > 0 ? r.grams : 0), 0);
 
 /**
- * Zutatenliste für das Etikett: Zutaten mit Menge absteigend nach Gewicht mit Anteil (LMIV),
- * danach Zutaten ohne Menge in der eingegebenen Reihenfolge ohne Prozentangabe.
+ * Zutatenliste für das Etikett: Zutaten mit Menge absteigend nach Gewicht (LMIV), mit Anteil außer bei
+ * `show_percent: false`; danach Zutaten ohne Menge in der eingegebenen Reihenfolge ohne Prozentangabe.
+ * Zeilen mit gleicher `label_group` erscheinen als ein Eintrag mit dem Gruppennamen (Mengen summiert,
+ * Anteil nur, wenn alle Zeilen der Gruppe ihn zeigen).
  */
 export const ingredientsFromAmounts = (rows: AmountRow[]): string => {
   const named = rows.filter((r) => r.name.trim());
   const total = totalGrams(named);
-  const withAmount = named
-    .filter((r) => r.grams && r.grams > 0)
-    .sort((a, b) => (b.grams ?? 0) - (a.grams ?? 0))
-    .map((r) => `${formatPercent((r.grams ?? 0) / total)} ${r.name.trim()}`);
-  const without = named.filter((r) => !(r.grams && r.grams > 0)).map((r) => r.name.trim());
+  const entries: { name: string; grams: number; showPercent: boolean }[] = [];
+  const groups = new Map<string, (typeof entries)[number]>();
+  for (const r of named) {
+    const grams = r.grams && r.grams > 0 ? r.grams : 0;
+    const group = r.label_group?.trim();
+    const existing = group ? groups.get(group) : undefined;
+    if (existing) {
+      existing.grams += grams;
+      existing.showPercent &&= r.show_percent !== false;
+      continue;
+    }
+    const entry = { name: group || r.name.trim(), grams, showPercent: r.show_percent !== false };
+    entries.push(entry);
+    if (group) groups.set(group, entry);
+  }
+  const withAmount = entries
+    .filter((e) => e.grams > 0)
+    .sort((a, b) => b.grams - a.grams)
+    .map((e) => (e.showPercent ? `${formatPercent(e.grams / total)} ${e.name}` : e.name));
+  const without = entries.filter((e) => e.grams <= 0).map((e) => e.name);
   return [...withAmount, ...without].join(", ");
+};
+
+/** Fettgehalt aus Zeilen mit `fat_percent` (z. B. Speck); null, wenn keine Zeile einen Fettanteil hat */
+export const fatContent = (rows: AmountRow[]): { grams: number; share: number } | null => {
+  const named = rows.filter((r) => r.name.trim());
+  if (!named.some((r) => r.fat_percent && r.fat_percent > 0)) return null;
+  const total = totalGrams(named);
+  const grams = named.reduce(
+    (sum, r) => sum + (r.grams && r.grams > 0 && r.fat_percent ? (r.grams * r.fat_percent) / 100 : 0),
+    0,
+  );
+  return { grams, share: total > 0 ? grams / total : 0 };
+};
+
+/**
+ * Gesamtmasse, bei der Zeile `index` der Rezeptzeilen (je 1 kg, siehe expandRecipe) `grams` wiegt
+ * ("Ich habe 2 kg Reh" → Gesamtmenge); null, wenn die Zeile keine Menge hat.
+ */
+export const totalForIngredient = (rowsPerKg: AmountRow[], index: number, grams: number): number | null => {
+  const g = rowsPerKg[index]?.grams;
+  return g && g > 0 && grams > 0 ? (grams / g) * REFERENCE_GRAMS : null;
 };
 
 /** Mengen-Eingabe ("2 kg", "400 g", "60") → Gramm; leer → null */
