@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.1 – 2026-12-13
+
+### Haushalt
+- **Abgefüllt** und **MHD** je Label (Monat/Jahr, MHD-Schnellwahl +3 M/+6 M/+1 J/+2 J, Knopf „Abgefüllt: alle diesen
+  Monat“); nur befüllte Angaben werden gedruckt. Platzhalter `{abfuellung}`, `{mhd}` und `{datumszeile}`
+- Haushalt-Templates mit Datumszeile unten (unbearbeitete Standard-Templates werden beim Update angepasst)
+
 ## v1.2.0 – 2026-12-13
 
 ### Haushalt

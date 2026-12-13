@@ -8,7 +8,9 @@
   import Stepper from "../components/Stepper.svelte";
   import TemplatePicker from "../components/TemplatePicker.svelte";
   import { store } from "../core/datastore";
-  import { householdPages, householdPictograms, householdTitle } from "../core/placeholders";
+  import {
+    addMonths, currentMonth, householdPages, householdPictograms, householdTitle,
+  } from "../core/placeholders";
   import { lastTemplate, router } from "../core/router.svelte";
   import { pictogramsFor, type Pictogram } from "../core/pictograms";
   import type { BusinessField, HouseholdJobData, MasterItem, PrintJob, TemplateFull, TemplateSummary } from "../core/types";
@@ -17,7 +19,13 @@
     name: string;
     extra: string;
     quantity: number;
+    /** YYYY-MM oder leer */
+    filled: string;
+    bestBefore: string;
   }
+
+  /** Schnellwahl MHD: Monate ab Abfüllung (sonst ab heute) */
+  const MHD_QUICK: [number, string][] = [[3, "+3 M"], [6, "+6 M"], [12, "+1 J"], [24, "+2 J"]];
 
   const STEPS = ["Template", "Labels", "Drucken"];
 
@@ -48,7 +56,13 @@
   const jobData = (): HouseholdJobData => ({
     items: rows
       .filter((r) => r.name.trim())
-      .map((r) => ({ name: r.name.trim(), extra: r.extra.trim(), quantity: Math.max(1, Math.round(r.quantity || 1)) })),
+      .map((r) => ({
+        name: r.name.trim(),
+        extra: r.extra.trim(),
+        quantity: Math.max(1, Math.round(r.quantity || 1)),
+        ...(r.filled ? { filled: r.filled } : {}),
+        ...(r.bestBefore ? { best_before: r.bestBefore } : {}),
+      })),
   });
 
   const pages = $derived(householdPages(jobData(), fields, pictograms));
@@ -76,7 +90,8 @@
   };
 
   const addRow = async (name: string) => {
-    rows.push({ name, extra: "", quantity: 1 });
+    // Abfüllung von der vorigen Zeile übernehmen (meist dieselbe Abfüll-Aktion)
+    rows.push({ name, extra: "", quantity: 1, filled: rows.at(-1)?.filled ?? "", bestBefore: "" });
     selectedRow = rows.length - 1;
     await tick();
     document.getElementById(`x-${selectedRow}`)?.focus();
@@ -88,6 +103,15 @@
       addRow(freeName.trim());
       freeName = "";
     }
+  };
+
+  const setBestBefore = (row: Row, months: number) => {
+    row.bestBefore = addMonths(row.filled || currentMonth(), months);
+  };
+
+  const fillAll = () => {
+    const month = currentMonth();
+    for (const r of rows) r.filled = month;
   };
 
   const removeRow = (idx: number) => {
@@ -131,7 +155,14 @@
   const loadFromHistory = async (id: number) => {
     const job = (await store.getHistory(id)) as PrintJob<HouseholdJobData>;
     if (job.kind !== "household") throw new Error("Eintrag ist kein Haushalt-Auftrag");
-    rows = job.data.items.map((i) => ({ name: i.name, extra: i.extra, quantity: i.quantity }));
+    // Daten werden übernommen; bei neuer Abfüllung im Labels-Schritt anpassen
+    rows = job.data.items.map((i) => ({
+      name: i.name,
+      extra: i.extra,
+      quantity: i.quantity,
+      filled: i.filled ?? "",
+      bestBefore: i.best_before ?? "",
+    }));
     reprintOf = job.id;
     if (job.template_id && templates.some((t) => t.id === job.template_id)) {
       template = await store.getTemplate(job.template_id);
@@ -203,7 +234,14 @@
         <button class="btn btn-success" disabled={!freeName.trim()}><MdIcon icon="add" /> Hinzufügen</button>
       </form>
 
-      <h3 class="h6">Labels ({rows.length})</h3>
+      <div class="d-flex align-items-center gap-2 mb-2">
+        <h3 class="h6 mb-0 me-auto">Labels ({rows.length})</h3>
+        {#if rows.length}
+          <button class="btn btn-sm btn-outline-secondary" onclick={fillAll} title="Abfüllung aller Labels auf den aktuellen Monat setzen">
+            <MdIcon icon="event" /> Abgefüllt: alle diesen Monat
+          </button>
+        {/if}
+      </div>
       {#if rows.length === 0}
         <div class="text-secondary fst-italic mb-3">Noch keine Labels – Inhalt aus der Schnellauswahl antippen.</div>
       {/if}
@@ -228,6 +266,19 @@
                 <button class="btn btn-sm btn-outline-secondary" title="nach oben" onclick={() => moveRow(idx, -1)}><MdIcon icon="arrow_upward" /></button>
                 <button class="btn btn-sm btn-outline-secondary" title="nach unten" onclick={() => moveRow(idx, 1)}><MdIcon icon="arrow_downward" /></button>
                 <button class="btn btn-sm btn-outline-danger" title="entfernen" onclick={() => removeRow(idx)}><MdIcon icon="delete" /></button>
+              </div>
+              <div class="d-flex flex-wrap gap-2 align-items-center w-100">
+                <div class="input-group input-group-sm" style="width: 13.5rem" title="Abfüllung (leer = nicht drucken)">
+                  <span class="input-group-text">Abgefüllt</span>
+                  <input class="form-control" type="month" bind:value={row.filled} aria-label="Abgefüllt" />
+                </div>
+                <div class="input-group input-group-sm" style="width: auto" title="Mindesthaltbarkeit (leer = nicht drucken)">
+                  <span class="input-group-text">MHD</span>
+                  <input class="form-control" style="width: 9.5rem" type="month" bind:value={row.bestBefore} aria-label="MHD" />
+                  {#each MHD_QUICK as [months, label] (months)}
+                    <button class="btn btn-outline-secondary" title="MHD {label} ab Abfüllung" onclick={() => setBestBefore(row, months)}>{label}</button>
+                  {/each}
+                </div>
               </div>
             </div>
           </li>

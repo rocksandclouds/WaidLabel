@@ -4,7 +4,7 @@
   import { appConfirm } from "$/stores/confirm";
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
-  import { formatDate, formatWeight } from "../core/placeholders";
+  import { formatDate, formatWeight, householdDateLine } from "../core/placeholders";
   import { KINDS, LABEL_KINDS } from "../core/kinds";
   import type { HouseholdJobData, LabelKind, MeatJobData, PrintJob, SausageJobData } from "../core/types";
 
@@ -114,7 +114,10 @@
             {@const d = job.data as HouseholdJobData}
             <ul class="mb-0">
               {#each d.items as it, i (i)}
-                <li>{it.name}{it.extra ? ` – ${it.extra}` : ""}{it.quantity > 1 ? ` (× ${it.quantity})` : ""}</li>
+                <li>
+                  {it.name}{it.extra ? ` – ${it.extra}` : ""}{it.quantity > 1 ? ` (× ${it.quantity})` : ""}
+                  {#if it.filled || it.best_before}<span class="text-secondary">· {householdDateLine(it.filled, it.best_before)}</span>{/if}
+                </li>
               {/each}
             </ul>
           {:else}

@@ -25,6 +25,14 @@ export const PLACEHOLDERS: PlaceholderInfo[] = [
   { key: "anzahl", label: "Anzahl Labels", kinds: ["sausage"], example: "10" },
   { key: "inhalt", label: "Inhalt (Haushalt)", kinds: ["household"], example: "Mehl" },
   { key: "zusatz", label: "Zusatz (Haushalt)", kinds: ["household"], example: "Type 405" },
+  { key: "abfuellung", label: "Abgefüllt (Monat/Jahr)", kinds: ["household"], example: "12/2026" },
+  { key: "mhd", label: "MHD (Monat/Jahr)", kinds: ["household"], example: "06/2027" },
+  {
+    key: "datumszeile",
+    label: "„Abgefüllt: … · MHD: …“ (nur befüllte Angaben)",
+    kinds: ["household"],
+    example: "Abgefüllt: 12/2026 · MHD: 06/2027",
+  },
   {
     key: "piktogramme|9mm",
     label: "Piktogramme (Größe in mm oder px)",
@@ -155,6 +163,29 @@ export const sausagePages = (
   },
 ];
 
+/** 2026-12 → 12/2026 */
+export const formatMonth = (ym: string | null | undefined): string => {
+  const m = /^(\d{4})-(\d{2})$/.exec(ym ?? "");
+  return m ? `${m[2]}/${m[1]}` : "";
+};
+
+/** Aktueller Monat als YYYY-MM */
+export const currentMonth = (): string => todayIso().slice(0, 7);
+
+/** 2026-12 + 6 → 2027-06 */
+export const addMonths = (ym: string, months: number): string => {
+  const m = /^(\d{4})-(\d{2})$/.exec(ym);
+  if (!m) return "";
+  const idx = Number(m[1]) * 12 + Number(m[2]) - 1 + months;
+  return `${Math.floor(idx / 12)}-${String((idx % 12) + 1).padStart(2, "0")}`;
+};
+
+/** "Abgefüllt: 12/2026 · MHD: 06/2027" – nur die befüllten Angaben */
+export const householdDateLine = (filled?: string, bestBefore?: string): string =>
+  [filled && `Abgefüllt: ${formatMonth(filled)}`, bestBefore && `MHD: ${formatMonth(bestBefore)}`]
+    .filter(Boolean)
+    .join(" · ");
+
 /** Piktogramme eines Haushalt-Labels: aus dem Inhalt, sonst aus dem Zusatz */
 export const householdPictograms = (name: string, extra: string, allPictograms: Pictogram[]): Pictogram[] => {
   const pictograms = pictogramsFor(allPictograms, "household");
@@ -179,6 +210,9 @@ export const householdPages = (
         inhalt: item.name,
         zusatz: item.extra,
         bezeichnung: [item.name, item.extra].filter(Boolean).join(" "),
+        abfuellung: formatMonth(item.filled),
+        mhd: formatMonth(item.best_before),
+        datumszeile: householdDateLine(item.filled, item.best_before),
         ...pictogramVariable(householdPictograms(item.name, item.extra, pictograms)),
       },
     }));
@@ -191,7 +225,7 @@ export const sampleVariables = (
 ): Record<string, string> => {
   if (kind === "household") {
     return {
-      ...householdPages({ items: [{ name: "Mehl", extra: "Type 405", quantity: 1 }] }, [], pictograms)[0].variables,
+      ...householdPages({ items: [{ name: "Mehl", extra: "Type 405", quantity: 1, filled: "2026-12", best_before: "2027-06" }] }, [], pictograms)[0].variables,
       ...Object.fromEntries(fields.map((f) => [f.key, f.value || f.label || f.key])),
     };
   }
