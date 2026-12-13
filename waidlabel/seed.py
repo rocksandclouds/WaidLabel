@@ -50,7 +50,7 @@ SAUSAGE_TYPES = ["Reh", "Rotwild", "Damwild", "Wildschwein", "Biber", "Reh/Wilds
 # {sorte} wird im Wizard durch die Wurstsorte ersetzt. Alle Mengen sind Beispiele und müssen an das eigene
 # Rezept angepasst werden. Einzelgewürze werden auf dem Label unter "Gewürze" zusammengefasst.
 S, SPECK, SALZ = "{sorte}", "Schweinerückenspeck", "Speisesalz"
-SPECK_FETT = 85  # Richtwert Fettanteil Rückenspeck in %
+SPECK_FETT = 100  # Rückenfett/-speck: praktisch reines Fett
 
 
 def _r(name: str, grams: float | None, *, pct: bool = True, group: str | None = None,
@@ -81,11 +81,11 @@ HOUSE_STYLES: list[tuple[str, list[dict]]] = [
     ("Nürnberger", [_r(S, 726.5), _fat(174.4), _r(SALZ, 15.3, pct=False),
                     *_spices(("Nürnberger Gewürzmischung", 6.5)), _r(KUTTER, 4.6, pct=False), _r("Milch", 72.7)]),
     ("Gyros", [_r(S, 563.4), _fat(185.9), *_spices(("Gyros-Gewürzmischung", 11.3)), _r(SALZ, 4.2, pct=False),
-               _r(KUTTER, 4.2, pct=False), _r("Milch", 90.1), _r("Cheddar (Milch)", 140.8)]),
+               _r(KUTTER, 4.2, pct=False), _r("Milch", 90.1), _r("Cheddar", 140.8)]),
     ("Feuerwurst", [_r(S, 527), _fat(218.7), _r(SALZ, 10.5, pct=False),
                     *_spices(("Merguez-Gewürzmischung", 9.2), ("Chili", 6.6), ("Paprika Extra Rot", 4)),
                     _r(KUTTER, 4, pct=False), _r("Brauner Zucker", 4, pct=False), _r("Milch", 84.3),
-                    _r("Käse (Milch)", 131.8)]),
+                    _r("Käse", 131.8)]),
 ]
 
 SAUSAGE_STYLES: list[tuple[str, list[dict]]] = [
@@ -94,12 +94,9 @@ SAUSAGE_STYLES: list[tuple[str, list[dict]]] = [
                           *_spices(("Pfeffer", 2.5), ("Muskat", 0.5), ("Knoblauch", 1)), _r("Dextrose", None, pct=False)]),
     ("Fein", [*_base(550, 300), _r("Trinkwasser", 120, pct=False),
               *_spices(("Pfeffer, weiß", 2), ("Macis", 0.5), ("Ingwer", 0.5)), _r("Phosphat", None, pct=False)]),
-    ("Nürnberger Art", [*_base(620, 350), *_spices(("Majoran", 3), ("Pfeffer", 2), ("Muskat", 0.5))]),
-    ("Nürnberger mit Gouda", [*_base(500, 250), _r("Gouda (Milch)", 100), _r("Milch", 50),
-                              *_spices(("Majoran", 2.5), ("Pfeffer", 2)), _r("Phosphat", None, pct=False)]),
-    ("Chili-Cheese", [*_base(500, 250), _r("Cheddar (Milch)", 100), _r("Trinkwasser", 70, pct=False),
+    ("Chili-Cheese", [*_base(500, 250), _r("Cheddar", 100), _r("Trinkwasser", 70, pct=False),
                       *_spices(("Chili", 3), ("Paprika, edelsüß", 3), ("Pfeffer", 1.5))]),
-    ("Käse", [*_base(500, 300), _r("Emmentaler (Milch)", 150), *_spices(("Pfeffer", 2), ("Muskat", 0.5))]),
+    ("Käse", [*_base(500, 300), _r("Emmentaler", 150), *_spices(("Pfeffer", 2), ("Muskat", 0.5))]),
     ("Kräuter", [*_base(620, 330), _r("Kräuter", 20), *_spices(("Pfeffer", 2))]),
     ("Bärlauch", [*_base(600, 340), _r("Bärlauch", 30), *_spices(("Pfeffer", 2))]),
     ("Knoblauch", [*_base(620, 340), _r("Knoblauch", 10), *_spices(("Pfeffer", 2), ("Majoran", 1))]),

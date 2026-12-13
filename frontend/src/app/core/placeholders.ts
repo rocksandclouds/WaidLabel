@@ -20,7 +20,7 @@ export const PLACEHOLDERS: PlaceholderInfo[] = [
   { key: "gewicht_kg", label: "Gewicht in kg", kinds: ["meat"], example: "1,240 kg" },
   { key: "nr", label: "Laufende Nummer im Auftrag", kinds: ["meat"], example: "2" },
   { key: "sorte", label: "Wurstsorte", kinds: ["sausage"], example: "Reh" },
-  { key: "zubereitung", label: "Zubereitung", kinds: ["sausage"], example: "Nürnberger mit Gouda" },
+  { key: "zubereitung", label: "Zubereitung", kinds: ["sausage"], example: "Feuerwurst" },
   { key: "zutaten", label: "Zutaten", kinds: ["sausage"], example: "50% Reh, 25% Schweinerückenspeck, …" },
   { key: "anzahl", label: "Anzahl Labels", kinds: ["sausage"], example: "10" },
   {

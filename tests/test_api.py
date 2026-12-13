@@ -10,12 +10,14 @@ def test_seed_master_data(client):
     cuts = client.get("/api/master/cut").json()
     assert any(c["name"] == "Keule (mit Knochen)" and c["group"] == "Keule" for c in cuts)
     styles = client.get("/api/master/sausage_style").json()
-    gouda = next(s for s in styles if s["name"] == "Nürnberger mit Gouda")
-    assert gouda["recipe"][0]["name"] == "{sorte}" and gouda["recipe"][0]["grams"] == 500
-    speck = next(r for r in gouda["recipe"] if r["name"] == "Schweinerückenspeck")
-    assert speck["fat_percent"] == 85
-    majoran = next(r for r in gouda["recipe"] if r["name"] == "Majoran")
-    assert majoran["label_group"] == "Gewürze" and majoran["show_percent"] is False
+    assert not any(s["name"].startswith("Nürnberger ") for s in styles)
+    feuer = next(s for s in styles if s["name"] == "Feuerwurst")
+    assert feuer["recipe"][0]["name"] == "{sorte}" and feuer["recipe"][0]["grams"] == 527
+    fett = next(r for r in feuer["recipe"] if r["name"] == "Schweinerückenfett")
+    assert fett["fat_percent"] == 100
+    chili = next(r for r in feuer["recipe"] if r["name"] == "Chili")
+    assert chili["label_group"] == "Gewürze" and chili["show_percent"] is False
+    assert any(r["name"] == "Käse" for r in feuer["recipe"])
 
 
 def test_master_crud(client):
@@ -288,3 +290,32 @@ def test_migration_house_recipes(tmp_path):
     empty = tmp_path / "e.db"
     command.upgrade(cfg_for(empty), "head")
     assert sqlite3.connect(empty).execute("SELECT count(*) FROM master_items").fetchone()[0] == 0
+
+
+def test_migration_fat_cheese(tmp_path):
+    """0003 → 0004: Rückenfett 85 → 100 % Fett (eigene Werte bleiben), Käse der Hausrezepte ohne „(Milch)“."""
+    import sqlite3
+
+    from alembic import command
+    from alembic.config import Config
+
+    db = tmp_path / "m.db"
+    cfg = Config()
+    cfg.set_main_option("script_location", "waidlabel/migrations")
+    cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db}")
+    command.upgrade(cfg, "0002")
+    con = sqlite3.connect(db)
+    own = json.dumps([{"name": "Schweinerückenspeck", "grams": 300, "fat_percent": 90},
+                      {"name": "Gouda (Milch)", "grams": 100}])
+    con.execute("INSERT INTO master_items (kind, name, sort, active, recipe) VALUES "
+                "('sausage_style', 'Eigene', 0, 1, :r)", {"r": own})
+    con.commit()
+    con.close()
+    command.upgrade(cfg, "0003")
+    command.upgrade(cfg, "head")
+    con = sqlite3.connect(db)
+    recipes = {n: json.loads(r) for n, r in con.execute("SELECT name, recipe FROM master_items")}
+    assert recipes["Eigene"] == json.loads(own)
+    gyros = {r["name"]: r for r in recipes["Gyros"]}
+    assert gyros["Schweinerückenfett"]["fat_percent"] == 100
+    assert "Cheddar" in gyros and "Cheddar (Milch)" not in gyros
