@@ -82,6 +82,10 @@ wird in `core/pictograms.ts#applyPictograms` durch Bilder ersetzt (Breite/Ausric
 Zuordnung `matchPictograms`: Text an `, ; / + & ( ) und mit` trennen, je Teil längster passender
 Suchbegriff, nur unter den Piktogrammen der Verwendung (`pictogramsFor`, sonst landet „Salz“ auf Bratwurst-Labels). Fleisch: Tierart; Wurst: Zutaten, sonst Sorte; Haushalt: Inhalt, sonst Zusatz. Bilder kommen als JSON in der
 Variable `__piktogramme`. SVGs ohne width/height werden beim Upload normalisiert.
+Online-Suche (`core/pictogramSearch.ts`, `components/PictogramSearch.svelte`) direkt im Browser (CORS): Iconify-API
+(game-icons bzw. alle Sets mit `palette: false`; Icon-Daten **gebündelt** je Set über `/{prefix}.json?icons=…` und SVG
+lokal gebaut – Einzelabrufe je Vorschaubild führen zu HTTP 429) und Wikimedia Commons (`filetype:drawing`, nur SVG ≤ 1 MB).
+Herkunft im optionalen Feld `source: {site, author, license, url}` des Piktogramms.
 
 **Mengen → Zutatenliste** (`core/recipe.ts`): Bratwurst-Wizard-Schritt „Mengen“; Rezept (je 1 kg) wird auf die
 Gesamtmenge hochgerechnet (`expandRecipe`, `{sorte}` bei Mischsorten hälftig in Einzelzeilen); „Als Rezept speichern“

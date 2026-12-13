@@ -4,7 +4,8 @@
   import { appConfirm } from "$/stores/confirm";
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
-  import { matchPictograms, normalizeSvgDataUrl, pictogramKinds, pictogramsFor, type Pictogram } from "../core/pictograms";
+  import { matchPictograms, normalizeSvgDataUrl, pictogramKinds, pictogramsFor, type Pictogram, type PictogramSource } from "../core/pictograms";
+  import PictogramSearch from "./PictogramSearch.svelte";
   import type { LabelKind } from "../core/types";
 
   /** Verwendung eines Piktogramms: Wild (Fleisch + Wurst) oder Haushalt */
@@ -19,6 +20,13 @@
   let filter = $state<Use | "">("");
   let fileInput: HTMLInputElement;
   let replaceIdx: number | null = null;
+  let searchOpen = $state(false);
+  let searchAnchor: HTMLDivElement;
+
+  const openSearch = () => {
+    searchOpen = true;
+    searchAnchor.scrollIntoView({ behavior: "smooth" });
+  };
 
   const matched = $derived(matchPictograms(testText, pictogramsFor(pictograms, testUse === "wild" ? "sausage" : "household")));
 
@@ -67,6 +75,13 @@
     fileInput.value = "";
     await save();
   };
+
+  const adopt = async (name: string, data: string, source: PictogramSource) => {
+    pictograms.push({ name, keywords: [name], data, source, ...(filter === "household" ? { kinds: ["household"] } : {}) });
+    await save();
+  };
+
+  const sourceText = (s: PictogramSource) => [s.site, s.author, s.license].filter(Boolean).join(" · ");
 
   const restoreDefaults = async () => {
     const res = await appConfirm({
@@ -131,17 +146,27 @@
   </div>
 </div>
 
-<div class="btn-group btn-group-sm mb-2">
+<div bind:this={searchAnchor}></div>
+{#if searchOpen}
+  <PictogramSearch onAdopt={adopt} onClose={() => (searchOpen = false)} />
+{/if}
+
+<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+<div class="btn-group btn-group-sm">
   <button class="btn {filter === '' ? 'btn-secondary' : 'btn-outline-secondary'}" onclick={() => (filter = "")}>Alle</button>
   <button class="btn {filter === 'wild' ? 'btn-secondary' : 'btn-outline-secondary'}" onclick={() => (filter = "wild")}>Wild</button>
   <button class="btn {filter === 'household' ? 'btn-secondary' : 'btn-outline-secondary'}" onclick={() => (filter = "household")}>Haushalt</button>
+</div>
+{#if !searchOpen}
+  <button class="btn btn-sm btn-outline-success ms-auto" onclick={openSearch}><MdIcon icon="travel_explore" /> Online suchen</button>
+{/if}
 </div>
 
 <ul class="list-group mb-3">
   {#each pictograms as p, idx (idx)}
     {#if !filter || useOf(p) === filter}
     <li class="list-group-item d-flex flex-wrap gap-2 align-items-center">
-      <button class="btn btn-outline-secondary p-1" title="Bild ersetzen" onclick={() => pick(idx)}>
+      <button class="btn btn-outline-secondary p-1" title={p.source ? `Bild ersetzen\nQuelle: ${sourceText(p.source)}` : "Bild ersetzen"} onclick={() => pick(idx)}>
         <img class="wl-pic" src={p.data} alt={p.name} style="height: 2.75rem; width: 2.75rem; object-fit: contain" />
       </button>
       <input class="form-control form-control-sm" style="max-width: 12rem" bind:value={p.name} onchange={save} aria-label="Name" />
@@ -164,11 +189,13 @@
 
 <div class="d-flex flex-wrap gap-2">
   <button class="btn btn-success" onclick={() => pick(null)}><MdIcon icon="add" /> Piktogramm hochladen</button>
+  <button class="btn btn-outline-success" onclick={openSearch}><MdIcon icon="travel_explore" /> Online suchen</button>
   <button class="btn btn-outline-secondary" onclick={restoreDefaults}><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>
 </div>
 <input type="file" accept="image/svg+xml,image/png,image/webp" multiple class="d-none" bind:this={fileInput} onchange={onFiles} />
 
 <p class="small text-secondary mt-3">
   Start-Piktogramme: <a href="https://game-icons.net" target="_blank" rel="noreferrer">game-icons.net</a>
-  (Caro Asercion, Lorc, Delapouite, Skoll, Rihlsul), Lizenz CC BY 3.0.
+  (Caro Asercion, Lorc, Delapouite, Skoll, Rihlsul), Lizenz CC BY 3.0. Online übernommene Piktogramme: Quelle und
+  Lizenz im Tooltip des Bildes.
 </p>

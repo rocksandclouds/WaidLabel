@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.2 – 2026-12-13
+
+### Piktogramme
+- **Online suchen** unter Stammdaten → Piktogramme: game-icons.net, freie einfarbige Icon-Sets (über Iconify) und
+  Wikimedia Commons durchsuchen und ein Bild mit einem Klick übernehmen, ohne es vorher herunterzuladen;
+  Quelle und Lizenz werden mitgespeichert (Tooltip am Bild)
+
 ## v1.2.1 – 2026-12-13
 
 ### Haushalt
