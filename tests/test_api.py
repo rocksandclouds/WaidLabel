@@ -118,3 +118,23 @@ def test_logos_seeded(client):
     logo = next(o for o in objects if o["type"] == "Image")
     assert logo["src"].startswith("data:image/svg+xml;base64,")
     assert all(o["fontFamily"] == "Josefin Sans Variable" for o in objects if o["type"] == "Textbox")
+
+
+def test_default_templates_refreshed(client):
+    from waidlabel.db import session_scope
+    from waidlabel.models import Template
+    from waidlabel.seed import seed
+
+    tpls = client.get("/api/templates").json()
+    untouched, edited = tpls[0], tpls[1]
+    old = {"canvas": {"version": "7.0.0", "objects": []}, "label": {"printDirection": "top", "size": {"width": 1, "height": 1}}}
+    with session_scope() as db:
+        for t in db.query(Template).filter(Template.id.in_([untouched["id"], edited["id"]])):
+            t.label = old
+        db.commit()
+    # vom Nutzer bearbeitet → kein Standard mehr
+    client.patch(f"/api/templates/{edited['id']}", json={"name": edited["name"]})
+    with session_scope() as db:
+        assert seed(db).get("templates_updated") == 1
+    assert client.get(f"/api/templates/{untouched['id']}").json()["label"]["canvas"]["objects"]
+    assert client.get(f"/api/templates/{edited['id']}").json()["label"]["canvas"]["objects"] == []

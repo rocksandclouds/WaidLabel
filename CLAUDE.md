@@ -49,7 +49,7 @@ Markiert mit `WaidLabel` im Code:
   * sausage: `{sausage_type, sausage_style, title, ingredients, weight, quantity}`
 * `settings` – key/JSON: `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data}]`)
 
-Seeds (`waidlabel/seed.py`) nur in leere Bereiche; `waidlabel init` = migrate + seed.
+Seeds (`waidlabel/seed.py`) nur in leere Bereiche; Ausnahme: nie bearbeitete Standard-Templates (`is_default`, PATCH setzt es auf false) werden aktualisiert. `waidlabel init` = migrate + seed.
 
 ## Platzhalter (`frontend/src/app/core/placeholders.ts`)
 
