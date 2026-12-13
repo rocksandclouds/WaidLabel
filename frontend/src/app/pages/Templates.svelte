@@ -10,9 +10,9 @@
   import { sampleVariables } from "../core/placeholders";
   import type { Pictogram } from "../core/pictograms";
   import { router } from "../core/router.svelte";
+  import FoodIcon from "../components/FoodIcon.svelte";
+  import { TEMPLATE_KINDS, templateKindLabel } from "../core/kinds";
   import type { TemplateKind, TemplateSummary } from "../core/types";
-
-  const KIND_LABEL: Record<TemplateKind, string> = { meat: "Wildfleisch", sausage: "Bratwurst", any: "Universell" };
   const SIZES: [number, number][] = [[50, 30], [40, 30], [50, 40], [50, 50], [40, 20], [30, 15]];
 
   let templates = $state<TemplateSummary[]>([]);
@@ -25,6 +25,11 @@
   let fileInput: HTMLInputElement;
 
   let generating = $state<Set<number>>(new Set());
+
+  /** Templates nach Verwendungszweck gruppiert (leere Gruppen ausgeblendet) */
+  const groups = $derived(
+    TEMPLATE_KINDS.map((kind) => [kind, templates.filter((t) => t.kind === kind)] as const).filter(([, list]) => list.length),
+  );
 
   /** fehlende Vorschaubilder erzeugen und speichern (einmalig, danach für alle Geräte vorhanden) */
   const generateMissingThumbnails = async () => {
@@ -154,8 +159,14 @@
   <input type="file" accept=".json,application/json" multiple class="d-none" bind:this={fileInput} onchange={importFiles} />
 </div>
 
+{#each groups as [kind, list] (kind)}
+<section class="mb-4">
+<h3 class="h5 d-flex align-items-center gap-2 mb-2">
+  {#if kind === "any"}<MdIcon icon="label" />{:else}<FoodIcon {kind} />{/if}
+  {templateKindLabel(kind)} <span class="badge rounded-pill text-bg-light border fw-normal">{list.length}</span>
+</h3>
 <div class="row g-3">
-  {#each templates as t (t.id)}
+  {#each list as t (t.id)}
     <div class="col-sm-6 col-lg-4 col-xl-3">
       <div class="card h-100">
         <a class="thumb" href="#/templates/{t.id}">
@@ -170,7 +181,7 @@
         <div class="card-body py-2">
           <div class="fw-semibold">{t.name}</div>
           <div class="small text-secondary">
-            {KIND_LABEL[t.kind]} {#if t.width_mm}· {t.width_mm} × {t.height_mm} mm{/if}
+            {#if t.width_mm}{t.width_mm} × {t.height_mm} mm{/if}
             {#if t.dpi && t.dpi !== 203}· {t.dpi} dpi{/if}
           </div>
         </div>
@@ -184,6 +195,8 @@
     </div>
   {/each}
 </div>
+</section>
+{/each}
 
 <div class="alert alert-light mt-4 small">
   <b>Tipp:</b> Templates arbeiten mit Platzhaltern in geschweiften Klammern, z. B. <code>{"{tier}"}</code>,
@@ -201,9 +214,9 @@
     <div class="mb-3">
       <label class="form-label" for="tkind">Verwendung</label>
       <select id="tkind" class="form-select" bind:value={newKind}>
-        <option value="meat">Wildfleisch</option>
-        <option value="sausage">Bratwurst</option>
-        <option value="any">Universell (beide)</option>
+        {#each TEMPLATE_KINDS as k (k)}
+          <option value={k}>{k === "any" ? "Universell (alle)" : templateKindLabel(k)}</option>
+        {/each}
       </select>
     </div>
     <div class="mb-2">Größe (mm)</div>

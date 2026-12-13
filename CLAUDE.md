@@ -27,7 +27,9 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Auflösung | Label speichert `label.dpmm` (8 = 203 dpi, 11.81 = 300 dpi; fehlt = 8). Editor zeigt mm in dieser Auflösung; DPI-Wechsel im Designer skaliert Objekte (Text über fontSize/Breite, px-Werte in `{piktogramme|N}`). **Druck rechnet auf die Druckerauflösung um** (`printerMeta.dpi` / `resolutionClass`, `toCanvasElement(dpiScale)` in PrintPreview) → ein 203-dpi-Template druckt auf dem B1 Pro (300 dpi) in richtiger Größe | niimblue kennt die Auflösung eines Labels nicht |
 | Theme | Hell/Dunkel folgt dem System, Umschalter in der Navigation (`core/theme.svelte.ts`, localStorage). Dunkel-Farben in `app.scss` unter `[data-bs-theme="dark"]` – dort auch `--bs-body-color` setzen! | |
 | Vorschaubilder | Werden im Browser gerendert (`core/render.ts#renderThumbnail`, Beispielwerte je Art aus `sampleVariables`): fehlende beim Öffnen der Template-Liste, sonst beim Speichern im Designer; `PUT /api/templates/{id}/thumbnail` lässt `is_default` unverändert | Server rendert nicht |
-| Icons | Menü-Icons Fleisch/Bratwurst: `components/FoodIcon.svelte` (game-icons.net, CC BY 3.0); sonst Material Icons (`MdIcon`) | |
+| Icons | Menü-Icons Fleisch/Bratwurst/Haushalt: `components/FoodIcon.svelte` (game-icons.net, CC BY 3.0); sonst Material Icons (`MdIcon`) | |
+| Verwendungen | `meat`/`sausage`/`household` (+ `any` für Templates); Anzeige/Routen zentral in `core/kinds.ts`, Templates-Seite gruppiert danach | |
+| Haushalt | Wizard `pages/HouseholdWizard.svelte` (`#/haushalt`): Liste `{name, extra, quantity}`, Schnellauswahl aus Stammdaten `household_item` (mit Gruppen), kein Datum | Behälter/Dosen beschriften |
 | Druckerstatus | `components/PrinterStatus.svelte`: RFID-Verbrauch (`usedPaper/allPaper`) und Papierformat aus `rfidInfo` (Navigation ab xl + Karte auf der Startseite), nach Druck neu gelesen | |
 | Zeiten | DB speichert UTC; SQLite liefert sie ohne Zeitzone → `schemas.UTCDateTime` hängt UTC an | sonst falsche Ortszeit im Browser |
 | Deployment | `deploy/pve/waidlabel-lxc.sh` (Host, Community-Scripts-Stil, aus exaMaru übernommen), `deploy/install.sh` (idempotent = Update), `update.sh`, `backup.sh`, systemd-Units | |
@@ -50,18 +52,21 @@ Markiert mit `WaidLabel` im Code:
 
 ## Datenmodell (`waidlabel/models.py`)
 
-* `master_items` – kind (`species`/`cut`/`sausage_type`/`sausage_style`), name, sort, active, group (Zuschnitt-Gruppe),
+* `master_items` – kind (`species`/`cut`/`sausage_type`/`sausage_style`/`household_item`), name, sort, active, group (Gruppe bei Zuschnitt/Haushalt),
   recipe (nur Zubereitungen: JSON `[{name, grams|null, show_percent, label_group|null, fat_percent|null}]` in g
   **je 1 kg** Wurstmasse, `{sorte}` = Wurstsorte; gepflegt auf der Seite **Rezepte** (`pages/Recipes.svelte`, inkl. Rechner),
   nicht unter Stammdaten)
-* `templates` – name, kind (`meat`/`sausage`/`any`), width_mm/height_mm (aus px / 8), label (JSON), thumbnail, is_default
+* `templates` – name, kind (`meat`/`sausage`/`household`/`any`), width_mm/height_mm (aus px / 8), label (JSON), thumbnail, is_default
 * `print_jobs` – kind, title, template_id (SET NULL), template_name, production_date (YYYY-MM-DD), data (JSON), label_count, reprint_of
   * meat: `{species, items: [{cut, weight_g, quantity}]}`
   * sausage: `{sausage_type, sausage_style, title, ingredients, weight, quantity, amounts?}`
     (`amounts` = Mengen der Charge, Zeilen wie im Rezept, aus dem Mengen-Schritt)
-* `settings` – key/JSON: `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data}]`)
+  * household: `{items: [{name, extra, quantity}]}` (production_date leer)
+* `settings` – key/JSON: `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data, kinds?}]`,
+  `kinds` fehlt = Wild, `["household"]` = Haushalt), `seeded` (nachgetragene Funktionen, s. u.)
 
-Seeds (`waidlabel/seed.py`, `MASTER_DEFAULTS`, `DEFAULT_TEMPLATES`: 50×30 und 50×70 quer mit Druckrichtung `left`) nur in leere Bereiche; Ausnahme: nie bearbeitete Standard-Templates (`is_default`, PATCH setzt es auf false) werden aktualisiert; `POST /api/templates/restore-defaults` (Knopf unter Templates) setzt sie gezielt zurück. Stammdaten: `POST /api/master/{kind}/restore-defaults`, Mehrfach-Löschen `POST /api/master/{kind}/delete`, Piktogramme: `POST /api/assets/pictograms/restore-defaults` (je Reiter „Standard wiederherstellen“, ersetzt alles).
+Seeds (`waidlabel/seed.py`, `MASTER_DEFAULTS`, `DEFAULT_TEMPLATES`: 50×30 und 50×70 quer mit Druckrichtung `left`, Haushalt nur 50×30) nur in leere Bereiche;
+neue Funktionen (`FEATURE_TEMPLATES`/`FEATURE_PICTOGRAMS`, z. B. `household`) werden in bestehende Installationen einmalig nachgetragen (Setting `seeded`, Gelöschtes kommt nicht wieder); Ausnahme: nie bearbeitete Standard-Templates (`is_default`, PATCH setzt es auf false) werden aktualisiert; `POST /api/templates/restore-defaults` (Knopf unter Templates) setzt sie gezielt zurück. Stammdaten: `POST /api/master/{kind}/restore-defaults`, Mehrfach-Löschen `POST /api/master/{kind}/delete`, Piktogramme: `POST /api/assets/pictograms/restore-defaults` (je Reiter „Standard wiederherstellen“, ersetzt alles).
 
 **Migrationen:** Seit v1.0.0 nur noch neue Revisionen (`0002_style_recipe`: Zutatentext → Rezept), nie bestehende ändern; jede Migration mit Test (alembic upgrade auf Zwischenstand, Daten einfügen, upgrade head). `waidlabel init` = migrate + seed.
 
@@ -74,12 +79,13 @@ Gewicht: Eingabe `885`, `885 g`, `1,24 kg`, `1,24` (= kg); Ausgabe < 1 kg in g, 
 **Piktogramme:** Textfeld mit `{piktogramme}` / `{piktogramme|9mm}` / `{piktogramme|60}` (Höhe)
 wird in `core/pictograms.ts#applyPictograms` durch Bilder ersetzt (Breite/Ausrichtung vom Textfeld).
 Zuordnung `matchPictograms`: Text an `, ; / + & ( ) und mit` trennen, je Teil längster passender
-Suchbegriff. Fleisch: Tierart; Wurst: Zutaten, sonst Sorte. Bilder kommen als JSON in der
+Suchbegriff, nur unter den Piktogrammen der Verwendung (`pictogramsFor`, sonst landet „Salz“ auf Bratwurst-Labels). Fleisch: Tierart; Wurst: Zutaten, sonst Sorte; Haushalt: Inhalt, sonst Zusatz. Bilder kommen als JSON in der
 Variable `__piktogramme`. SVGs ohne width/height werden beim Upload normalisiert.
 
 **Mengen → Zutatenliste** (`core/recipe.ts`): Bratwurst-Wizard-Schritt „Mengen“; Rezept (je 1 kg) wird auf die
 Gesamtmenge hochgerechnet (`expandRecipe`, `{sorte}` bei Mischsorten hälftig in Einzelzeilen); „Als Rezept speichern“
-rechnet auf 1 kg zurück (`recipeFromRows`, Sorten-Zeilen → eine `{sorte}`-Zeile). Anteile = Menge/Gesamt,
+rechnet auf 1 kg zurück (`recipeFromRows`, Sorten-Zeilen → eine `{sorte}`-Zeile). Rezeptseite: „Auf 1 kg normieren“
+(`normalizeRecipe`); Gramm immer ganzzahlig (`roundGrams`, > 0 → mind. 1 g, Rest auf größte Zeile). Anteile = Menge/Gesamt,
 absteigend nach Gewicht (LMIV), Zutaten ohne Menge danach ohne Prozent; ganze Prozent, unter 1 % und
 zwischen 99 und 100 % eine Nachkommastelle (nie „100%“ bei weiteren Zutaten).
 `show_percent: false` → nur Name; gleiche `label_group` → ein Eintrag mit Gruppennamen (Gramm summiert, danach

@@ -14,7 +14,7 @@
     expandRecipe, fatContent, formatPercent, ingredientsFromAmounts, ingredientsFromRecipe, parseAmount, recipeFromRows,
     REFERENCE_GRAMS, totalGrams, type AmountRow,
   } from "../core/recipe";
-  import { matchPictograms, type Pictogram } from "../core/pictograms";
+  import { matchPictograms, pictogramsFor, type Pictogram } from "../core/pictograms";
   import { lastTemplate, router } from "../core/router.svelte";
   import type { BusinessField, MasterItem, PrintJob, SausageJobData, TemplateFull, TemplateSummary } from "../core/types";
 
@@ -213,7 +213,7 @@
         store.listMaster("sausage_style"),
       ]);
       fields = (await store.getSettings()).business_fields;
-      pictograms = await store.getAssets<Pictogram>("pictograms");
+      pictograms = pictogramsFor(await store.getAssets<Pictogram>("pictograms"), "sausage");
       const from = Number(router.query.get("from"));
       if (from) {
         await loadFromHistory(from);

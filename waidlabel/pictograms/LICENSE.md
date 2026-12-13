@@ -19,3 +19,27 @@ Für WaidLabel wurden der Hintergrund entfernt und die Farbe auf Schwarz gesetzt
 | rind.svg | cow | Delapouite |
 | schaf.svg | sheep | Delapouite |
 | gams.svg | goat | Skoll |
+| haushalt-mehl.svg | flour | Delapouite |
+| haushalt-getreide.svg | wheat | Lorc |
+| haushalt-zucker.svg | sugar-cane | Delapouite |
+| haushalt-backpulver.svg | powder-bag | Delapouite |
+| haushalt-salz.svg | salt-shaker | Lorc |
+| haushalt-gewuerze.svg | cool-spices | Lorc |
+| haushalt-kraeuter.svg | herbs-bundle | Delapouite |
+| haushalt-chili.svg | chili-pepper | Delapouite |
+| haushalt-knoblauch.svg | garlic | Delapouite |
+| haushalt-kaffee.svg | coffee-beans | Delapouite |
+| haushalt-tee.svg | teapot-leaves | Delapouite |
+| haushalt-reis.svg | bowl-of-rice | Caro Asercion |
+| haushalt-nudeln.svg | noodles | Delapouite |
+| haushalt-honig.svg | honey-jar | Delapouite |
+| haushalt-nuesse.svg | almond | Delapouite |
+| haushalt-kekse.svg | cookie | Delapouite |
+| haushalt-schokolade.svg | chocolate-bar | Rihlsul |
+| haushalt-oel.svg | olive | Delapouite |
+| haushalt-pilze.svg | mushrooms | Delapouite |
+| haushalt-mais.svg | corn | Delapouite |
+| haushalt-beeren.svg | strawberry | Delapouite |
+| haushalt-milch.svg | milk-carton | Rihlsul |
+| haushalt-brot.svg | bread | Delapouite |
+| haushalt-tomate.svg | tomato | Delapouite |

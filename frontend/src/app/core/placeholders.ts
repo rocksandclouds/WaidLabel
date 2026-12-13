@@ -1,6 +1,6 @@
 import type { PrintPage } from "$/types";
-import { matchPictograms, pictogramVariable, type Pictogram } from "./pictograms";
-import type { BusinessField, LabelKind, MeatJobData, SausageJobData } from "./types";
+import { matchPictograms, pictogramsFor, pictogramVariable, type Pictogram } from "./pictograms";
+import type { BusinessField, HouseholdJobData, LabelKind, MeatJobData, SausageJobData } from "./types";
 
 export interface PlaceholderInfo {
   key: string;
@@ -11,7 +11,7 @@ export interface PlaceholderInfo {
 
 /** Platzhalter, die der Wizard belegt. Im Template als {key} verwenden. */
 export const PLACEHOLDERS: PlaceholderInfo[] = [
-  { key: "bezeichnung", label: "Bezeichnung", kinds: ["meat", "sausage"], example: "Reh – Keule (mit Knochen)" },
+  { key: "bezeichnung", label: "Bezeichnung", kinds: ["meat", "sausage", "household"], example: "Reh – Keule (mit Knochen)" },
   { key: "tier", label: "Tierart / Sorte", kinds: ["meat", "sausage"], example: "Reh" },
   { key: "datum", label: "Produktionsdatum", kinds: ["meat", "sausage"], example: "12.12.2026" },
   { key: "gewicht", label: "Gewicht (automatisch g/kg)", kinds: ["meat", "sausage"], example: "1,24 kg" },
@@ -23,11 +23,13 @@ export const PLACEHOLDERS: PlaceholderInfo[] = [
   { key: "zubereitung", label: "Zubereitung", kinds: ["sausage"], example: "Feuerwurst" },
   { key: "zutaten", label: "Zutaten", kinds: ["sausage"], example: "50% Reh, 25% Schweinerückenspeck, …" },
   { key: "anzahl", label: "Anzahl Labels", kinds: ["sausage"], example: "10" },
+  { key: "inhalt", label: "Inhalt (Haushalt)", kinds: ["household"], example: "Mehl" },
+  { key: "zusatz", label: "Zusatz (Haushalt)", kinds: ["household"], example: "Type 405" },
   {
     key: "piktogramme|9mm",
     label: "Piktogramme (Größe in mm oder px)",
-    kinds: ["meat", "sausage"],
-    example: "Bilder passend zu Tierart bzw. Zutaten",
+    kinds: ["meat", "sausage", "household"],
+    example: "Bilder passend zu Tierart, Zutaten bzw. Inhalt",
   },
 ];
 
@@ -96,7 +98,7 @@ export const meatPages = (
   fields: BusinessField[],
   pictograms: Pictogram[] = [],
 ): PrintPage[] => {
-  const pics = pictogramVariable(matchPictograms(data.species, pictograms));
+  const pics = pictogramVariable(matchPictograms(data.species, pictogramsFor(pictograms, "meat")));
   return data.items
     .filter((i) => i.cut.trim() !== "" && i.quantity > 0)
     .map((item, idx) => ({
@@ -124,7 +126,8 @@ export const sausageTitle = (sausageType: string): string => {
 };
 
 /** Piktogramme der Bratwurst: aus den Zutaten, sonst aus der Sorte */
-export const sausagePictograms = (data: SausageJobData, pictograms: Pictogram[]): Pictogram[] => {
+export const sausagePictograms = (data: SausageJobData, allPictograms: Pictogram[]): Pictogram[] => {
+  const pictograms = pictogramsFor(allPictograms, "sausage");
   const fromIngredients = matchPictograms(data.ingredients, pictograms);
   return fromIngredients.length ? fromIngredients : matchPictograms(data.sausage_type, pictograms);
 };
@@ -152,12 +155,46 @@ export const sausagePages = (
   },
 ];
 
+/** Piktogramme eines Haushalt-Labels: aus dem Inhalt, sonst aus dem Zusatz */
+export const householdPictograms = (name: string, extra: string, allPictograms: Pictogram[]): Pictogram[] => {
+  const pictograms = pictogramsFor(allPictograms, "household");
+  const fromName = matchPictograms(name, pictograms);
+  return fromName.length ? fromName : matchPictograms(extra, pictograms);
+};
+
+export const householdTitle = (data: HouseholdJobData): string => data.items.map((i) => i.name).join(", ");
+
+/** Ein Druck-Label je Zeile; Anzahl = quantity der Zeile */
+export const householdPages = (
+  data: HouseholdJobData,
+  fields: BusinessField[],
+  pictograms: Pictogram[] = [],
+): PrintPage[] =>
+  data.items
+    .filter((i) => i.name.trim() !== "" && i.quantity > 0)
+    .map((item) => ({
+      quantity: item.quantity,
+      variables: {
+        ...businessVariables(fields),
+        inhalt: item.name,
+        zusatz: item.extra,
+        bezeichnung: [item.name, item.extra].filter(Boolean).join(" "),
+        ...pictogramVariable(householdPictograms(item.name, item.extra, pictograms)),
+      },
+    }));
+
 /** Beispielwerte für Vorschau im Designer und Vorschaubilder */
 export const sampleVariables = (
   fields: BusinessField[],
   pictograms: Pictogram[] = [],
   kind: LabelKind | "any" = "any",
 ): Record<string, string> => {
+  if (kind === "household") {
+    return {
+      ...householdPages({ items: [{ name: "Mehl", extra: "Type 405", quantity: 1 }] }, [], pictograms)[0].variables,
+      ...Object.fromEntries(fields.map((f) => [f.key, f.value || f.label || f.key])),
+    };
+  }
   const pic = (names: string[]) => pictograms.filter((p) => names.includes(p.name));
   const vars: Record<string, string> = {
     ...Object.fromEntries(PLACEHOLDERS.filter((p) => !p.key.includes("|")).map((p) => [p.key, p.example])),

@@ -28,7 +28,7 @@
 </div>
 
 <div class="row g-3 mb-5">
-  <div class="col-md-6">
+  <div class="col-md-6 col-xl-4">
     <a class="wl-tile card text-decoration-none h-100 meat" href="#/fleisch">
       <div class="card-body">
         <span class="ico"><FoodIcon kind="meat" /></span>
@@ -40,13 +40,25 @@
       </div>
     </a>
   </div>
-  <div class="col-md-6">
+  <div class="col-md-6 col-xl-4">
     <a class="wl-tile card text-decoration-none h-100 sausage" href="#/bratwurst">
       <div class="card-body">
         <span class="ico"><FoodIcon kind="sausage" /></span>
         <div class="flex-grow-1">
           <div class="h4 mb-1">Wildbratwurst</div>
           <div class="text-secondary">Sorte, Zubereitung, Zutaten und Anzahl</div>
+        </div>
+        <MdIcon icon="arrow_forward" class="go" />
+      </div>
+    </a>
+  </div>
+  <div class="col-md-6 col-xl-4">
+    <a class="wl-tile card text-decoration-none h-100 household" href="#/haushalt">
+      <div class="card-body">
+        <span class="ico"><FoodIcon kind="household" /></span>
+        <div class="flex-grow-1">
+          <div class="h4 mb-1">Haushalt</div>
+          <div class="text-secondary">Behälter, Dosen und Vorräte beschriften</div>
         </div>
         <MdIcon icon="arrow_forward" class="go" />
       </div>
@@ -106,6 +118,10 @@
   .sausage .ico {
     background: var(--wl-green-soft);
     color: var(--wl-green);
+  }
+  .household .ico {
+    background: var(--wl-slate-soft);
+    color: var(--wl-slate);
   }
   .wl-tile :global(.go) {
     color: var(--bs-secondary-color);

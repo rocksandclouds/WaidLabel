@@ -23,6 +23,8 @@
   --wl-green-soft: #e6eedf;
   --wl-brown: #8f5f27;
   --wl-brown-soft: #f3eadf;
+  --wl-slate: #3f5f78;
+  --wl-slate-soft: #e3ebf1;
   --wl-antler: #efe2cf;
   --wl-surface: #ffffff;
   --wl-bg: #f6f4ef;
@@ -54,6 +56,8 @@
   --wl-green-soft: #24311f;
   --wl-brown: #c99459;
   --wl-brown-soft: #33281b;
+  --wl-slate: #8fb2cc;
+  --wl-slate-soft: #1e2a33;
   --wl-antler: #1d211b;
   --wl-surface: #1d211b;
   --wl-bg: #131612;
@@ -109,7 +113,7 @@ h2.h4 > .wl-food-icon {
 }
 
 /* schmale Desktop-Breiten: nur Symbole, damit die Leiste nicht umbricht */
-@media (min-width: 992px) and (max-width: 1239.98px) {
+@media (min-width: 992px) and (max-width: 1399.98px) {
   .wl-navbar .nav-link .wl-nav-label {
     display: none;
   }
@@ -234,6 +238,11 @@ h2.h4 > .wl-food-icon {
 .wl-badge-sausage {
   background: var(--wl-green-soft);
   color: var(--wl-green);
+}
+
+.wl-badge-household {
+  background: var(--wl-slate-soft);
+  color: var(--wl-slate);
 }
 
 .progress-bar {

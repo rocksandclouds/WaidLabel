@@ -27,6 +27,28 @@ const flagsOf = (r: RowFlags): RowFlags => {
 /** Rezeptmengen beziehen sich auf diese Referenzmasse (g) */
 export const REFERENCE_GRAMS = 1000;
 
+/** Mengen in ganzen Gramm; kleine Mengen (z. B. 0,5 g Muskat) werden nicht zu 0 */
+export const roundGrams = (g: number): number => (g > 0 ? Math.max(1, Math.round(g)) : 0);
+
+/**
+ * Mengen so skalieren, dass die Summe 1 kg ergibt (ganze Gramm; Rundungsrest auf die größte Zeile).
+ * Zeilen ohne Menge bleiben unverändert; ohne Mengen wird nichts geändert.
+ */
+export const normalizeRecipe = <T extends { grams: number | null }>(rows: T[]): T[] => {
+  const total = rows.reduce((sum, r) => sum + (r.grams && r.grams > 0 ? r.grams : 0), 0);
+  if (total <= 0) return rows;
+  const result = rows.map((r) =>
+    r.grams && r.grams > 0 ? { ...r, grams: roundGrams((r.grams / total) * REFERENCE_GRAMS) } : r,
+  );
+  let largest = -1;
+  result.forEach((r, i) => {
+    if (r.grams && r.grams > 0 && (largest < 0 || r.grams > result[largest].grams!)) largest = i;
+  });
+  const diff = REFERENCE_GRAMS - result.reduce((sum, r) => sum + (r.grams && r.grams > 0 ? r.grams : 0), 0);
+  result[largest] = { ...result[largest], grams: result[largest].grams! + diff };
+  return result;
+};
+
 const sortsOf = (sausageType: string): string[] =>
   sausageType
     .split("/")
@@ -44,7 +66,7 @@ export const expandRecipe = (
 ): AmountRow[] => {
   const factor = totalGrams / REFERENCE_GRAMS;
   const sorts = sortsOf(sausageType);
-  const scale = (g: number | null, parts = 1) => (g === null ? null : Math.round(((g * factor) / parts) * 10) / 10);
+  const scale = (g: number | null, parts = 1) => (g === null ? null : roundGrams((g * factor) / parts));
   const rows: AmountRow[] = [];
   for (const r of recipe ?? []) {
     if (r.name.includes("{sorte}") && sorts.length > 1) {
@@ -58,7 +80,7 @@ export const expandRecipe = (
 };
 
 /**
- * Tatsächliche Mengen einer Charge → Rezept je 1 kg (Summe der Zeilen mit Menge = Referenzmasse).
+ * Tatsächliche Mengen einer Charge → Rezept je 1 kg in ganzen Gramm (Summe der Zeilen mit Menge = Referenzmasse).
  * Zeilen der Wurstsorte(n) werden wieder zu einer {sorte}-Zeile zusammengefasst (bei Mischsorten summiert),
  * damit das Rezept für jede Sorte passt.
  */
@@ -66,7 +88,6 @@ export const recipeFromRows = (rows: AmountRow[], sausageType: string): RecipeRo
   const named = rows.filter((r) => r.name.trim());
   const total = totalGrams(named);
   const sorts = sortsOf(sausageType);
-  const perKg = (g: number) => Math.round((g / total) * REFERENCE_GRAMS * 10) / 10;
   const result: RecipeRow[] = [];
   let sortRow: RecipeRow | null = null;
   for (const r of named) {
@@ -81,7 +102,7 @@ export const recipeFromRows = (rows: AmountRow[], sausageType: string): RecipeRo
       result.push({ name: r.name.trim(), grams, ...flagsOf(r) });
     }
   }
-  return result.map((r) => ({ ...r, grams: r.grams === null ? null : perKg(r.grams) }));
+  return normalizeRecipe(result);
 };
 
 /** Zutatenliste direkt aus dem Rezept (ohne Charge) */

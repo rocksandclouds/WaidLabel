@@ -11,6 +11,7 @@
     ["species", "Tierarten"],
     ["cut", "Zuschnitte"],
     ["sausage_type", "Wurstsorten"],
+    ["household_item", "Haushalt"],
     ["pictograms", "Piktogramme"],
   ];
 
@@ -20,6 +21,8 @@
   let newName = $state("");
   let newGroup = $state("");
 
+  /** Bereiche mit Gruppen (gliedern die Schnellauswahl im Wizard) */
+  const grouped = $derived(tab === "cut" || tab === "household_item");
   const groups = $derived([...new Set(items.map((i) => i.group).filter(Boolean))] as string[]);
 
   const load = async () => {
@@ -43,7 +46,7 @@
     try {
       await store.createMaster(tab, {
         name: newName.trim(),
-        group: tab === "cut" ? newGroup.trim() || null : null,
+        group: grouped ? newGroup.trim() || null : null,
       });
       newName = "";
       await load();
@@ -158,9 +161,9 @@
 {:else}
   <form class="input-group mb-3" onsubmit={add}>
     <input class="form-control" placeholder="Neuer Eintrag" bind:value={newName} />
-    {#if tab === "cut"}
-      <input class="form-control" placeholder="Gruppe (z. B. Keule)" list="cut-groups" bind:value={newGroup} />
-      <datalist id="cut-groups">{#each groups as g (g)}<option value={g}></option>{/each}</datalist>
+    {#if grouped}
+      <input class="form-control" placeholder={tab === "cut" ? "Gruppe (z. B. Keule)" : "Gruppe (z. B. Backen)"} list="item-groups" bind:value={newGroup} />
+      <datalist id="item-groups">{#each groups as g (g)}<option value={g}></option>{/each}</datalist>
     {/if}
     <button class="btn btn-success" disabled={!newName.trim()}><MdIcon icon="add" /> Hinzufügen</button>
   </form>
@@ -180,8 +183,8 @@
       <li class="list-group-item d-flex flex-wrap gap-2 align-items-center {item.active ? '' : 'opacity-50'}">
         <input class="form-check-input mt-0" type="checkbox" checked={selected.has(item.id)} onchange={() => toggle(item.id)} aria-label="auswählen" />
         <input class="form-control form-control-sm" style="flex: 1 1 12rem" bind:value={item.name} onchange={() => update(item)} aria-label="Name" />
-        {#if tab === "cut"}
-          <input class="form-control form-control-sm" style="max-width: 10rem" placeholder="Gruppe" list="cut-groups" bind:value={item.group} onchange={() => update(item)} aria-label="Gruppe" />
+        {#if grouped}
+          <input class="form-control form-control-sm" style="max-width: 10rem" placeholder="Gruppe" list="item-groups" bind:value={item.group} onchange={() => update(item)} aria-label="Gruppe" />
         {/if}
         <div class="form-check form-switch mb-0" title="aktiv">
           <input class="form-check-input" type="checkbox" bind:checked={item.active} onchange={() => update(item)} aria-label="aktiv" />

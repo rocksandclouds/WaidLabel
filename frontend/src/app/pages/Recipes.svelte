@@ -6,8 +6,8 @@
   import { store } from "../core/datastore";
   import { formatWeight, parseWeight } from "../core/placeholders";
   import {
-    expandRecipe, fatContent, formatPercent, ingredientsFromAmounts, REFERENCE_GRAMS, totalForIngredient, totalGrams,
-    type AmountRow,
+    expandRecipe, fatContent, formatPercent, ingredientsFromAmounts, normalizeRecipe, REFERENCE_GRAMS, roundGrams,
+    totalForIngredient, totalGrams, type AmountRow,
   } from "../core/recipe";
   import type { MasterItem, RecipeRow } from "../core/types";
 
@@ -39,10 +39,12 @@
 
   const nf = (digits: number) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: digits });
 
-  /** Gramm je kg: Komma = Dezimaltrennzeichen ("2,5" = 2,5 g), optional mit "g" */
+  /** Menge in g (Komma = Dezimaltrennzeichen, optional "g") oder mit "kg" ("2,5 kg") → ganze Gramm */
   const parseGrams = (input: string): number | null => {
-    const m = /^(\d+(?:[.,]\d+)?)\s*g?$/i.exec(input.trim());
-    return m ? parseFloat(m[1].replace(",", ".")) : null;
+    const m = /^(\d+(?:[.,]\d+)?)\s*(g|kg)?$/i.exec(input.trim());
+    if (!m) return null;
+    const v = parseFloat(m[1].replace(",", ".")) * (m[2]?.toLowerCase() === "kg" ? 1000 : 1);
+    return roundGrams(v) || null;
   };
   const parsePercent = (input: string): number | null => {
     const m = /^(\d+(?:[.,]\d+)?)\s*%?$/.exec(input.trim());
@@ -53,7 +55,7 @@
 
   const toEditRow = (r: RecipeRow): EditRow => ({
     name: r.name,
-    grams: r.grams !== null ? nf(2).format(r.grams) : "",
+    grams: r.grams !== null ? String(roundGrams(r.grams)) : "",
     show_percent: r.show_percent !== false,
     label_group: r.label_group ?? "",
     fat_percent: r.fat_percent ? nf(1).format(r.fat_percent) : "",
@@ -94,6 +96,16 @@
   const calcSum = $derived(totalGrams(calcRows));
   const calcFat = $derived(fatContent(calcRows));
 
+  /** Eingegebene Mengen (z. B. wie tatsächlich gemacht) auf 1 kg Gesamtmasse umrechnen */
+  const normalize = () => {
+    if (hasErrors) {
+      Toasts.error("Eingabe nicht erkannt – Menge in g oder kg (z. B. 250, 2,5 kg)");
+      return;
+    }
+    const scaled = normalizeRecipe(editRows.map((r) => ({ ...r, grams: r.name.trim() ? parseGrams(r.grams) : null })));
+    editRows = scaled.map((r, i) => ({ ...r, grams: r.grams !== null ? String(r.grams) : editRows[i].grams }));
+  };
+
   const resetCalcIndex = () => {
     calcIndex = amountRowsOptions[0]?.i ?? 0;
   };
@@ -126,7 +138,7 @@
   const save = async () => {
     if (!selected || !editName.trim()) return;
     if (hasErrors) {
-      Toasts.error("Eingabe nicht erkannt – Menge in g je kg (z. B. 2,5), Fett in % (0–100)");
+      Toasts.error("Eingabe nicht erkannt – Menge in g oder kg (z. B. 250, 2,5 kg), Fett in % (0–100)");
       return;
     }
     try {
@@ -275,7 +287,7 @@
                 <thead>
                   <tr class="small text-secondary">
                     <th>Zutat</th>
-                    <th style="width: 7.5rem">g je kg</th>
+                    <th style="width: 7.5rem" title="Gramm je kg – oder Mengen wie gemacht eingeben und auf 1 kg normieren">g je kg</th>
                     <th class="text-center" style="width: 3rem" title="Anteil (%) auf dem Label angeben">%</th>
                     <th style="width: 9rem" title="auf dem Label unter diesem Namen zusammenfassen">Label-Gruppe</th>
                     <th style="width: 6.5rem" title="Fettanteil für die Fettberechnung (z. B. Speck)">Fett %</th>
@@ -320,12 +332,17 @@
                 <MdIcon icon="add" /> Zutat
               </button>
               <span class="ms-auto small {Math.abs(sumPerKg - REFERENCE_GRAMS) > 50 && sumPerKg > 0 ? 'text-warning-emphasis' : 'text-secondary'}">
-                Summe: {nf(1).format(sumPerKg)} g von 1 kg
+                Summe: {nf(0).format(sumPerKg)} g von 1 kg
                 {#if fatPerKg}· Fett ca. {formatPercent(fatPerKg.share)}{/if}
               </span>
+              <button class="btn btn-sm btn-outline-primary" disabled={sumPerKg <= 0 || sumPerKg === REFERENCE_GRAMS} onclick={normalize}
+                title="Mengen so umrechnen, dass die Summe 1 kg ergibt">
+                <MdIcon icon="balance" /> Auf 1 kg normieren
+              </button>
             </div>
             <div class="small text-secondary">
               <code>{"{sorte}"}</code> = Wurstsorte (bei „Reh/Wildschwein“ hälftig). Leere Menge = ohne Mengenangabe.
+              Rezept wie gemacht eingeben (z. B. „3 kg“ Reh, „45“ g Salz) und dann auf 1 kg normieren.
               Ohne Haken bei % erscheint nur der Name; Zutaten derselben Label-Gruppe werden auf dem Label zusammengefasst.
             </div>
             <div class="mt-2 p-2 rounded bg-body-tertiary">
@@ -373,7 +390,7 @@
                   {#each calcRows as r, i (i)}
                     <tr class={calcMode === "ingredient" && i === calcIndex ? "fw-semibold" : ""}>
                       <td>{r.name}{#if r.label_group}<span class="badge text-bg-secondary ms-1">{r.label_group}</span>{/if}</td>
-                      <td class="text-end text-nowrap">{r.grams !== null ? (r.grams < 100 ? `${nf(1).format(r.grams)} g` : formatWeight(r.grams)) : "–"}</td>
+                      <td class="text-end text-nowrap">{r.grams !== null ? formatWeight(r.grams) : "–"}</td>
                       <td class="text-end text-secondary small" style="width: 5rem">{r.grams && calcSum ? formatPercent(r.grams / calcSum) : ""}</td>
                     </tr>
                   {/each}

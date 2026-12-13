@@ -4,9 +4,9 @@ from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Tex
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Stammdaten-Arten (master_items.kind)
-MASTER_KINDS = ("species", "cut", "sausage_type", "sausage_style")
+MASTER_KINDS = ("species", "cut", "sausage_type", "sausage_style", "household_item")
 # Einsatzzweck eines Templates / Art eines Druckauftrags
-LABEL_KINDS = ("meat", "sausage")
+LABEL_KINDS = ("meat", "sausage", "household")
 TEMPLATE_KINDS = (*LABEL_KINDS, "any")
 
 
