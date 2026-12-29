@@ -312,9 +312,9 @@ def meat_template() -> dict:
         _text("{piktogramme|8mm}", 8, 12, 110, left=384 - 8 - 110, align="right", autosize=False),
         _text("{tier}", 56, 38, w - 80, bold=True),
         _text("{teilstueck}", 102, 26, w),
-        _text("{gewicht}", 140, 32, w - 130, bold=True),
-        _text("{code}", 146, 24, 120, bold=True, left=384 - 8 - 120, align="right"),
-        _text("Produktionsdatum: {datum}", 196, 20, w),
+        _text("{gewicht}", 138, 40, w, bold=True),
+        _text("Produktion: {datum}", 204, 22, w - 116),
+        _text("{code}", 203, 24, 108, bold=True, left=384 - 8 - 108, align="right"),
     ])
 
 
@@ -322,13 +322,13 @@ def sausage_template() -> dict:
     w = 384 - 16
     return _label(384, 240, [
         _logo("waidwurscht.svg", 8, 32),
-        _text("{charge}", 84, 20, 110, bold=True, left=384 - 8 - 110, align="right"),
+        _text("{gewicht}", 84, 20, 160, bold=True, left=384 - 8 - 160, align="right"),
         _text("{bezeichnung}", 52, 26, w, bold=True),
-        _text("{zubereitung}", 84, 20, w - 120),
+        _text("{zubereitung}", 84, 20, w - 170),
         _text("Zutaten: {zutaten}", 110, 15, w, autosize=False),
-        _text("{piktogramme|4mm}", 168, 12, w - 110, autosize=False),
-        _text("{code}", 176, 22, 100, bold=True, left=384 - 8 - 100, align="right"),
-        _text("Prod.: {datum}   {gewicht}", 208, 18, w),
+        _text("{piktogramme|4mm}", 166, 12, w, autosize=False),
+        _text("Produktion: {datum}", 208, 20, w - 116),
+        _text("{code}", 205, 24, 108, bold=True, left=384 - 8 - 108, align="right"),
     ])
 
 
@@ -346,8 +346,8 @@ def meat_template_quer() -> dict:
         _text("{piktogramme|14mm}", 14, 12, 120, left=wd - 14 - 120, align="right", autosize=False),
         _text("{tier}", 96, 60, w - 140, bold=True, left=14),
         _text("{teilstueck}", 166, 40, w, left=14),
-        _text("{gewicht}", 222, 50, w - QR - 16, bold=True, left=14),
-        _text("Produktionsdatum: {datum}", 318, 28, w - QR - 16, left=14),
+        _text("{gewicht}", 230, 60, w - QR - 16, bold=True, left=14),
+        _text("Produktion: {datum}", 341, 28, w - QR - 16, left=14),
         _qr(wd - 14 - QR, 214, QR),
         _text("{code}", 342, 26, QR, bold=True, left=wd - 14 - QR, align="center"),
     ], direction="left")
@@ -358,12 +358,12 @@ def sausage_template_quer() -> dict:
     w = wd - 28
     return _label(wd, ht, [
         _logo("waidwurscht.svg", 14, 50, left=14),
-        _text("{charge}", 132, 30, 160, bold=True, left=wd - 14 - 160, align="right"),
+        _text("{gewicht}", 132, 30, 230, bold=True, left=wd - 14 - 230, align="right"),
         _text("{bezeichnung}", 82, 42, w, bold=True, left=14),
-        _text("{zubereitung}", 132, 30, w - 170, left=14),
+        _text("{zubereitung}", 132, 30, w - 240, left=14),
         _text("Zutaten: {zutaten}", 174, 20, w - QR - 16, autosize=False, left=14),
         _text("{piktogramme|6mm}", 274, 14, w - QR - 16, autosize=False, left=14),
-        _text("Prod.: {datum}   {gewicht}", 336, 26, w - QR - 16, left=14),
+        _text("Produktion: {datum}", 341, 28, w - QR - 16, left=14),
         _qr(wd - 14 - QR, 214, QR),
         _text("{code}", 342, 26, QR, bold=True, left=wd - 14 - QR, align="center"),
     ], direction="left")
