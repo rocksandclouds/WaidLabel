@@ -277,6 +277,13 @@ def _logo(file: str, top: int, height: float, left: int = 8) -> dict:
     }
 
 
+def _code_vertical(right: int, bottom: int, size: int, length: int, align: str = "left") -> dict:
+    """Lager-Code hochkant (von unten nach oben) am rechten Rand; `length` = Platz in der Höhe."""
+    # um 270° um die linke obere Ecke gedreht: left/top ist dann die linke untere Ecke
+    text = _text("{code}", bottom, size, length, bold=True, left=right - round(size * 1.13), align=align)
+    return {**text, "angle": 270}
+
+
 def _qr(left: int, top: int, size: int) -> dict:
     """QR-Code mit Link zur Packung; {qr} setzt die Oberfläche aus Adresse und Code zusammen."""
     return {
@@ -312,9 +319,9 @@ def meat_template() -> dict:
         _text("{piktogramme|8mm}", 8, 12, 110, left=384 - 8 - 110, align="right", autosize=False),
         _text("{tier}", 56, 38, w - 80, bold=True),
         _text("{teilstueck}", 102, 26, w),
-        _text("{gewicht}", 138, 40, w, bold=True),
-        _text("Produktion: {datum}", 204, 22, w - 116),
-        _text("{code}", 203, 24, 108, bold=True, left=384 - 8 - 108, align="right"),
+        _text("{gewicht}", 138, 40, w - 40, bold=True),
+        _text("Produktion: {datum}", 204, 22, w - 40),
+        _code_vertical(384 - 6, 230, 24, 100),
     ])
 
 
@@ -325,10 +332,10 @@ def sausage_template() -> dict:
         _text("{gewicht}", 84, 20, 160, bold=True, left=384 - 8 - 160, align="right"),
         _text("{bezeichnung}", 52, 26, w, bold=True),
         _text("{zubereitung}", 84, 20, w - 170),
-        _text("Zutaten: {zutaten}", 110, 15, w, autosize=False),
-        _text("{piktogramme|4mm}", 166, 12, w, autosize=False),
-        _text("Produktion: {datum}", 208, 20, w - 116),
-        _text("{code}", 205, 24, 108, bold=True, left=384 - 8 - 108, align="right"),
+        _text("Zutaten: {zutaten}", 108, 14, w - 34, autosize=False),
+        _text("{piktogramme|4mm}", 172, 12, w - 34, autosize=False),
+        _text("Produktion: {datum}", 210, 20, w - 34),
+        _code_vertical(384 - 6, 230, 24, 100),
     ])
 
 
@@ -336,6 +343,8 @@ def sausage_template() -> dict:
 QUER = (560, 384)
 # Kantenlänge QR-Code: 15 mm, bei üblicher Adresslänge 0,5 mm je Modul
 QR = 120
+# rechts davon steht der Code hochkant; dazwischen bleibt der nötige weiße Rand
+QR_LEFT = QUER[0] - 10 - 32 - 12 - QR
 
 
 def meat_template_quer() -> dict:
@@ -346,10 +355,10 @@ def meat_template_quer() -> dict:
         _text("{piktogramme|14mm}", 14, 12, 120, left=wd - 14 - 120, align="right", autosize=False),
         _text("{tier}", 96, 60, w - 140, bold=True, left=14),
         _text("{teilstueck}", 166, 40, w, left=14),
-        _text("{gewicht}", 230, 60, w - QR - 16, bold=True, left=14),
-        _text("Produktion: {datum}", 341, 28, w - QR - 16, left=14),
-        _qr(wd - 14 - QR, 214, QR),
-        _text("{code}", 342, 26, QR, bold=True, left=wd - 14 - QR, align="center"),
+        _text("{gewicht}", 230, 60, QR_LEFT - 30, bold=True, left=14),
+        _text("Produktion: {datum}", 341, 28, QR_LEFT - 30, left=14),
+        _qr(QR_LEFT, ht - 14 - QR, QR),
+        _code_vertical(wd - 10, ht - 14, 28, QR, align="center"),
     ], direction="left")
 
 
@@ -361,11 +370,11 @@ def sausage_template_quer() -> dict:
         _text("{gewicht}", 132, 30, 230, bold=True, left=wd - 14 - 230, align="right"),
         _text("{bezeichnung}", 82, 42, w, bold=True, left=14),
         _text("{zubereitung}", 132, 30, w - 240, left=14),
-        _text("Zutaten: {zutaten}", 174, 20, w - QR - 16, autosize=False, left=14),
-        _text("{piktogramme|6mm}", 274, 14, w - QR - 16, autosize=False, left=14),
-        _text("Produktion: {datum}", 341, 28, w - QR - 16, left=14),
-        _qr(wd - 14 - QR, 214, QR),
-        _text("{code}", 342, 26, QR, bold=True, left=wd - 14 - QR, align="center"),
+        _text("Zutaten: {zutaten}", 174, 20, w, autosize=False, left=14),
+        _text("{piktogramme|6mm}", 274, 14, QR_LEFT - 30, autosize=False, left=14),
+        _text("Produktion: {datum}", 341, 28, QR_LEFT - 30, left=14),
+        _qr(QR_LEFT, ht - 14 - QR, QR),
+        _code_vertical(wd - 10, ht - 14, 28, QR, align="center"),
     ], direction="left")
 
 
