@@ -121,6 +121,10 @@ export interface MeatItem {
 export interface MeatJobData {
   species: string;
   items: MeatItem[];
+  /** erlegtes Stück, aus dem die Packungen stammen */
+  animal_id?: number | null;
+  /** Lager-Codes in Druckreihenfolge */
+  codes?: string[];
 }
 
 export interface SausageJobData {
@@ -132,6 +136,70 @@ export interface SausageJobData {
   quantity: number;
   /** Mengen der Charge (Mengen-Schritt), daraus berechnete Anteile in `ingredients` */
   amounts?: RecipeRow[];
+  batch_id?: number | null;
+  /** Lager-Code des Produkts in seiner Charge */
+  code?: string;
+}
+
+export type StockKind = "meat" | "sausage";
+
+/** Angaben einer Fleisch-Packung im Lager */
+export interface MeatPackData {
+  species: string;
+  cut: string;
+  weight_g: number | null;
+}
+
+/** Angaben eines Wurst-Produkts im Lager */
+export type SausagePackData = Pick<
+  SausageJobData, "sausage_type" | "sausage_style" | "title" | "ingredients" | "weight"
+>;
+
+/** Menge an einem Ort; location_id null = noch nicht eingelagert */
+export interface PlacementInput {
+  location_id: number | null;
+  quantity: number;
+}
+
+export interface Placement extends PlacementInput {
+  /** liegt dort seit (YYYY-MM-DD) */
+  since: string;
+}
+
+export interface StockItemInput {
+  code: string;
+  kind: StockKind;
+  title: string;
+  data: MeatPackData | SausagePackData;
+  produced_on: string;
+  animal_id?: number | null;
+  batch_id?: number | null;
+  placements: PlacementInput[];
+}
+
+export interface StockItem {
+  id: number;
+  code: string;
+  kind: StockKind;
+  title: string;
+  data: MeatPackData | SausagePackData;
+  produced_on: string;
+  animal: Animal | null;
+  batch: Batch | null;
+  placements: Placement[];
+}
+
+export interface StockMove {
+  id: number;
+  action: "add" | "take" | "move";
+  quantity: number;
+  from_name: string;
+  to_name: string;
+  created_at: string;
+}
+
+export interface StockItemDetail extends StockItem {
+  moves: StockMove[];
 }
 
 /** Ein Label im Haushalt-Wizard (Behälter, Dose …) */

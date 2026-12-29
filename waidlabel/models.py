@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 # Stammdaten-Arten (master_items.kind)
 MASTER_KINDS = ("species", "cut", "sausage_type", "sausage_style", "household_item", "animal_type")
@@ -124,6 +124,63 @@ class Location(Base):
     max_age_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
     sort: Mapped[int] = mapped_column(Integer, default=0)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class StockItem(Base):
+    """Eingebuchte Ware mit Code: eine Fleisch-Packung bzw. ein Wurst-Produkt einer Charge."""
+
+    __tablename__ = "stock_items"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(12), unique=True)
+    kind: Mapped[str] = mapped_column(String(16), index=True)
+    title: Mapped[str] = mapped_column(String(300))
+    # meat: {species, cut, weight_g}; sausage: wie SausageJobData (ohne quantity/amounts) – reicht zum Nachdrucken
+    data: Mapped[dict] = mapped_column(JSON)
+    produced_on: Mapped[str] = mapped_column(String(10))
+    animal_id: Mapped[int | None] = mapped_column(ForeignKey("animals.id"), nullable=True, index=True)
+    batch_id: Mapped[int | None] = mapped_column(ForeignKey("batches.id"), nullable=True, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    animal: Mapped[Animal | None] = relationship(lazy="joined")
+    batch: Mapped[Batch | None] = relationship(lazy="joined")
+    placements: Mapped[list["StockPlacement"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", order_by="StockPlacement.id"
+    )
+    moves: Mapped[list["StockMove"]] = relationship(cascade="all, delete-orphan", order_by="StockMove.id.desc()")
+
+
+class StockPlacement(Base):
+    """Menge eines Artikels an einem Ort (location_id NULL = noch nicht eingelagert)."""
+
+    __tablename__ = "stock_placements"
+    __table_args__ = (UniqueConstraint("item_id", "location_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("stock_items.id", ondelete="CASCADE"), index=True)
+    location_id: Mapped[int | None] = mapped_column(ForeignKey("locations.id"), nullable=True)
+    quantity: Mapped[int] = mapped_column(Integer)
+    # liegt dort seit (YYYY-MM-DD), Grundlage der Alterswarnung
+    since: Mapped[str] = mapped_column(String(10))
+
+
+class StockMove(Base):
+    """Buchung: Zugang (add), Entnahme (take), Umlagerung (move)."""
+
+    __tablename__ = "stock_moves"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    item_id: Mapped[int] = mapped_column(ForeignKey("stock_items.id", ondelete="CASCADE"), index=True)
+    action: Mapped[str] = mapped_column(String(8))
+    quantity: Mapped[int] = mapped_column(Integer)
+    # Orte als Text (bleibt lesbar, wenn ein Ort gelöscht wird); IDs nur zum Rückgängigmachen
+    from_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    to_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    from_name: Mapped[str] = mapped_column(String(100), default="")
+    to_name: Mapped[str] = mapped_column(String(100), default="")
+    # "since" am Ausgangsort vor der Buchung
+    since: Mapped[str] = mapped_column(String(10), default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Setting(Base):

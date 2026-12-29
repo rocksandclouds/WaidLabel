@@ -1,6 +1,8 @@
 import type { ExportedLabelTemplate } from "$/types";
+import { setPublicUrl } from "./stock";
 import type {
-  Animal, AnimalInput, AppSettings, Batch, BatchInput, LabelKind, MasterItem, MasterItemInput, MasterKind, PrintJob, PrintJobInput, StorageLocation,
+  Animal, AnimalInput, AppSettings, Batch, BatchInput, LabelKind, MasterItem, MasterItemInput, MasterKind, PrintJob, PlacementInput, PrintJobInput, StockItem,
+  StockItemDetail, StockItemInput, StorageLocation,
   StorageLocationInput, TemplateFull, TemplateKind, TemplateSummary,
 } from "./types";
 
@@ -65,6 +67,18 @@ export interface DataStore {
   updateLocation(id: number, location: StorageLocationInput): Promise<StorageLocation>;
   deleteLocation(id: number): Promise<void>;
   reorderLocations(ids: number[]): Promise<void>;
+
+  /** freie Lager-Codes für den nächsten Druck */
+  newCodes(count: number): Promise<string[]>;
+  /** einbuchen und (mit job) im selben Schritt in der Historie speichern */
+  bookStock(items: StockItemInput[], job?: PrintJobInput): Promise<{ items: StockItem[]; job: PrintJob | null }>;
+  /** Ältestes zuerst; ohne includeEmpty nur, was noch da (nicht extern) ist */
+  listStock(opts?: { batchId?: number; includeEmpty?: boolean }): Promise<StockItem[]>;
+  getStockItem(code: string): Promise<StockItemDetail>;
+  takeStock(code: string, from: PlacementInput): Promise<StockItemDetail>;
+  moveStock(code: string, from: number | null, to: number | null, quantity: number): Promise<StockItemDetail>;
+  undoStockMove(moveId: number): Promise<StockItemDetail>;
+  deleteStockItem(code: string): Promise<void>;
 }
 
 export type AssetKind = "fonts" | "icons" | "pictograms";
@@ -133,8 +147,14 @@ export class HttpDataStore implements DataStore {
   addHistory = (job: PrintJobInput) => this.req<PrintJob>("POST", "/history", job);
   deleteHistory = (id: number) => this.req<void>("DELETE", `/history/${id}`);
 
-  getSettings = () => this.req<AppSettings>("GET", "/settings");
-  saveSettings = (s: Partial<AppSettings>) => this.req<AppSettings>("PUT", "/settings", s);
+  // Adresse für QR-Codes gleich übernehmen: wer druckt, lädt vorher die Einstellungen
+  private applySettings = (s: AppSettings) => {
+    setPublicUrl(s.public_url);
+    return s;
+  };
+  getSettings = async () => this.applySettings(await this.req<AppSettings>("GET", "/settings"));
+  saveSettings = async (s: Partial<AppSettings>) =>
+    this.applySettings(await this.req<AppSettings>("PUT", "/settings", s));
 
   getAssets = <T>(kind: AssetKind) => this.req<T[]>("GET", `/assets/${kind}`);
   saveAssets = <T>(kind: AssetKind, items: T[]) => this.req<T[]>("PUT", `/assets/${kind}`, items);
@@ -157,6 +177,24 @@ export class HttpDataStore implements DataStore {
     this.req<StorageLocation>("PUT", `/locations/${id}`, location);
   deleteLocation = (id: number) => this.req<void>("DELETE", `/locations/${id}`);
   reorderLocations = (ids: number[]) => this.req<void>("POST", "/locations/reorder", { ids });
+
+  newCodes = async (count: number) =>
+    (await this.req<{ codes: string[] }>("POST", "/stock/codes", { count })).codes;
+  bookStock = (items: StockItemInput[], job?: PrintJobInput) =>
+    this.req<{ items: StockItem[]; job: PrintJob | null }>("POST", "/stock/book", { items, job: job ?? null });
+  listStock = (opts: { batchId?: number; includeEmpty?: boolean } = {}) => {
+    const p = new URLSearchParams();
+    if (opts.batchId !== undefined) p.set("batch_id", String(opts.batchId));
+    if (opts.includeEmpty) p.set("include_empty", "true");
+    return this.req<StockItem[]>("GET", `/stock?${p}`);
+  };
+  getStockItem = (code: string) => this.req<StockItemDetail>("GET", `/stock/${encodeURIComponent(code)}`);
+  takeStock = (code: string, from: PlacementInput) =>
+    this.req<StockItemDetail>("POST", `/stock/${encodeURIComponent(code)}/take`, from);
+  moveStock = (code: string, from: number | null, to: number | null, quantity: number) =>
+    this.req<StockItemDetail>("POST", `/stock/${encodeURIComponent(code)}/move`, { from_id: from, to_id: to, quantity });
+  undoStockMove = (moveId: number) => this.req<StockItemDetail>("POST", `/stock/moves/${moveId}/undo`);
+  deleteStockItem = (code: string) => this.req<void>("DELETE", `/stock/${encodeURIComponent(code)}`);
 }
 
 export const store: DataStore = new HttpDataStore();

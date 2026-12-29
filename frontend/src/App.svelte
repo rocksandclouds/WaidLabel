@@ -12,6 +12,7 @@
   import MeatWizard from "$/app/pages/MeatWizard.svelte";
   import Recipes from "$/app/pages/Recipes.svelte";
   import SausageWizard from "$/app/pages/SausageWizard.svelte";
+  import StockItemPage from "$/app/pages/StockItemPage.svelte";
   import Stock from "$/app/pages/Stock.svelte";
   import Settings from "$/app/pages/Settings.svelte";
   import TemplateEditor from "$/app/pages/TemplateEditor.svelte";
@@ -41,6 +42,8 @@
   let navOpen = $state(false);
   const path = $derived(router.path);
   const editId = $derived(/^\/templates\/(\d+)$/.exec(path)?.[1]);
+  // Ziel der QR-Codes auf den Etiketten
+  const packCode = $derived(/^\/s\/([A-Za-z0-9]+)$/.exec(path)?.[1]);
   // Wizard bei erneutem Aufruf (z. B. Nachdruck aus der Historie) neu aufbauen
   const pageKey = $derived(`${router.path}?${router.query}`);
 
@@ -94,6 +97,8 @@
       <HouseholdWizard />
     {:else if path === "/lager" || path.startsWith("/lager/")}
       <Stock />
+    {:else if packCode}
+      <StockItemPage code={packCode} />
     {:else if path === "/rezepte"}
       <Recipes />
     {:else if path === "/historie"}

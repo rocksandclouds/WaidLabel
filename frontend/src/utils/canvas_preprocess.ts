@@ -89,9 +89,9 @@ export const canvasPreprocess = (canvas: fabric.Canvas, variables?: Variables): 
     }
 
     if (obj instanceof QRCode || obj instanceof Barcode) {
-      obj.set({
-        text: preprocessString(obj.text ?? "", processedVars),
-      });
+      const text = preprocessString(obj.text ?? "", processedVars);
+      // WaidLabel: ohne Inhalt (z. B. {qr} ohne Lager-Code) nicht drucken statt Fehler-Kreuz
+      obj.set({ text, visible: text !== "" });
     }
   });
 };

@@ -85,6 +85,109 @@ def test_public_url(client):
     assert client.put("/api/settings", json={"public_url": ""}).json()["public_url"] == ""
 
 
+def _setup(client):
+    loc = {x["name"]: x["id"] for x in client.get("/api/locations").json()}
+    loc["Freund"] = client.post("/api/locations", json={"name": "Freund", "external": True}).json()["id"]
+    animal = client.post("/api/animals", json=ANIMAL).json()["id"]
+    batch = client.post("/api/batches", json={"number": 5, "produced_on": "2026-12-29"}).json()["id"]
+    return loc, animal, batch
+
+
+def _meat(code, animal=None, location=None):
+    return {"code": code, "kind": "meat", "title": "Reh – Keule", "produced_on": "2026-12-01", "animal_id": animal,
+            "data": {"species": "Reh", "cut": "Keule", "weight_g": 885},
+            "placements": [{"location_id": location, "quantity": 1}]}
+
+
+def _sausage(code, batch, *placements):
+    return {"code": code, "kind": "sausage", "title": "Reh-Bratwurst – Käse", "produced_on": "2026-12-29",
+            "batch_id": batch, "data": {"title": "Reh-Bratwurst"},
+            "placements": [{"location_id": loc, "quantity": n} for loc, n in placements]}
+
+
+def _qty(item):
+    return {p["location_id"]: p["quantity"] for p in item["placements"]}
+
+
+def test_codes(client):
+    codes = client.post("/api/stock/codes", json={"count": 200}).json()["codes"]
+    assert len(set(codes)) == 200
+    assert all(len(c) == 6 and not set(c) & set("01OIL") for c in codes)
+    assert client.post("/api/stock/codes", json={"count": 0}).status_code == 422
+
+
+def test_book_meat_with_job(client):
+    loc, animal, _ = _setup(client)
+    job = {"kind": "meat", "title": "Reh", "data": {}, "label_count": 2}
+    r = client.post("/api/stock/book", json={"job": job, "items": [_meat("AAAAAA", animal, loc["Gefriertruhe"]), _meat("BBBBBB")]})
+    assert r.status_code == 201 and r.json()["job"]["title"] == "Reh"
+    item = client.get("/api/stock/aaaaaa").json()
+    assert item["animal"]["animal_type"] == "Schmalreh" and _qty(item) == {loc["Gefriertruhe"]: 1}
+    assert item["moves"][0]["to_name"] == "Gefriertruhe"
+    # doppelter Code: nichts wird gespeichert, auch kein Historien-Eintrag
+    r = client.post("/api/stock/book", json={"job": job, "items": [_meat("CCCCCC"), _meat("AAAAAA")]})
+    assert r.status_code == 409
+    assert client.get("/api/stock/CCCCCC").status_code == 404
+    assert client.get("/api/history").json()["total"] == 1
+    # verwendete Stammdaten sind geschützt
+    assert client.delete(f"/api/animals/{animal}").status_code == 409
+    assert client.delete(f"/api/locations/{loc['Gefriertruhe']}").status_code == 409
+
+
+def test_book_validation(client):
+    loc, animal, batch = _setup(client)
+    two = _meat("AAAAAA")
+    two["placements"][0]["quantity"] = 2
+    for bad, status in (
+        (two, 422), (_meat("AAAAAO"), 422), (_meat("AAAAAA", 99), 404), (_meat("AAAAAA", None, 99), 422),
+        ({**_sausage("AAAAAA", batch, (None, 1)), "animal_id": animal}, 422), (_sausage("AAAAAA", batch), 422),
+    ):
+        assert client.post("/api/stock/book", json={"items": [bad]}).status_code == status, bad
+    assert client.get("/api/stock", params={"include_empty": True}).json() == []
+
+
+def test_sausage_split_and_moves(client):
+    loc, _, batch = _setup(client)
+    truhe, kuehl, freund = loc["Gefriertruhe"], loc["Kühlschrank"], loc["Freund"]
+    client.post("/api/stock/book", json={"items": [_sausage("DDDDDD", batch, (truhe, 9), (freund, 11))]})
+    # Nachproduktion desselben Produkts der Charge: Menge kommt dazu
+    r = client.post("/api/stock/book", json={"items": [_sausage("DDDDDD", batch, (truhe, 1))]})
+    assert _qty(r.json()["items"][0]) == {truhe: 10, freund: 11}
+    # gleicher Code in anderer Charge → abgelehnt
+    assert client.post("/api/stock/book", json={"items": [_sausage("DDDDDD", None, (truhe, 1))]}).status_code == 409
+
+    item = client.post("/api/stock/DDDDDD/take", json={"location_id": truhe, "quantity": 2}).json()
+    assert _qty(item) == {truhe: 8, freund: 11} and item["moves"][0]["action"] == "take"
+    assert client.post("/api/stock/DDDDDD/take", json={"location_id": truhe, "quantity": 9}).status_code == 409
+    assert client.post("/api/stock/DDDDDD/take", json={"location_id": freund, "quantity": 1}).status_code == 422
+    item = client.post(f"/api/stock/moves/{item['moves'][0]['id']}/undo").json()
+    assert _qty(item) == {truhe: 10, freund: 11}
+
+    item = client.post("/api/stock/DDDDDD/move", json={"from_id": truhe, "to_id": kuehl, "quantity": 10}).json()
+    assert _qty(item) == {kuehl: 10, freund: 11}
+    since = {p["location_id"]: p["since"] for p in item["placements"]}
+    assert since[freund] == "2026-12-29" and since[kuehl] >= "2026-12-29"
+    item = client.post(f"/api/stock/moves/{item['moves'][0]['id']}/undo").json()
+    assert {p["location_id"]: p["since"] for p in item["placements"]} == {truhe: "2026-12-29", freund: "2026-12-29"}
+    assert client.post(f"/api/stock/moves/{item['moves'][-1]['id']}/undo").status_code == 422
+
+    # alles entnommen: nur noch extern → nicht mehr im Bestand, aber weiter abrufbar
+    assert len(client.get("/api/stock").json()) == 1
+    client.post("/api/stock/DDDDDD/take", json={"location_id": truhe, "quantity": 10})
+    assert client.get("/api/stock").json() == []
+    assert len(client.get("/api/stock", params={"batch_id": batch, "include_empty": True}).json()) == 1
+    assert client.delete(f"/api/batches/{batch}").status_code == 409
+    assert client.delete("/api/stock/DDDDDD").status_code == 204
+    assert client.delete(f"/api/batches/{batch}").status_code == 204
+
+
+def test_first_storage_keeps_production_date(client):
+    loc, _, _ = _setup(client)
+    client.post("/api/stock/book", json={"items": [_meat("EEEEEE")]})
+    item = client.post("/api/stock/EEEEEE/move", json={"to_id": loc["Gefriertruhe"], "quantity": 1}).json()
+    assert item["placements"] == [{"location_id": loc["Gefriertruhe"], "quantity": 1, "since": "2026-12-01"}]
+
+
 def test_migration_stock_base(tmp_path):
     """0004 → 0005: neue Tabellen, vorhandene Daten bleiben unverändert."""
     from alembic import command
@@ -106,6 +209,6 @@ def test_migration_stock_base(tmp_path):
     con = sqlite3.connect(db)
     assert con.execute("SELECT title, label_count FROM print_jobs").fetchall() == [("Reh", 3)]
     tables = {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    assert {"animals", "batches", "locations"} <= tables
+    assert {"animals", "batches", "locations", "stock_items", "stock_placements", "stock_moves"} <= tables
     con.close()
     command.downgrade(cfg, "0004")

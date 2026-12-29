@@ -1,6 +1,7 @@
 import type { PrintPage } from "$/types";
 import { matchPictograms, pictogramsFor, pictogramVariable, type Pictogram } from "./pictograms";
-import type { BusinessField, HouseholdJobData, LabelKind, MeatJobData, SausageJobData } from "./types";
+import { packVariables, SAMPLE_CODE } from "./stock";
+import type { Animal, Batch, BusinessField, HouseholdJobData, LabelKind, MeatJobData, SausageJobData } from "./types";
 
 export interface PlaceholderInfo {
   key: string;
@@ -19,6 +20,14 @@ export const PLACEHOLDERS: PlaceholderInfo[] = [
   { key: "gewicht_g", label: "Gewicht in g", kinds: ["meat"], example: "1240 g" },
   { key: "gewicht_kg", label: "Gewicht in kg", kinds: ["meat"], example: "1,240 kg" },
   { key: "nr", label: "Laufende Nummer im Auftrag", kinds: ["meat"], example: "2" },
+  { key: "code", label: "Lager-Code", kinds: ["meat", "sausage"], example: "MUSTER" },
+  { key: "qr", label: "Link zur Packung (für QR-Code)", kinds: ["meat", "sausage"], example: "https://…/#/s/MUSTER" },
+  { key: "wildtyp", label: "Typ des erlegten Stücks", kinds: ["meat"], example: "Schmalreh" },
+  { key: "erlegedatum", label: "Erlegedatum", kinds: ["meat"], example: "10.12.2026" },
+  { key: "erleger", label: "Erleger", kinds: ["meat"], example: "Max Muster" },
+  { key: "erlegeort", label: "Erlegeort", kinds: ["meat"], example: "Eichberg" },
+  { key: "charge", label: "Charge", kinds: ["sausage"], example: "Charge #5" },
+  { key: "chargennr", label: "Chargennummer", kinds: ["sausage"], example: "5" },
   { key: "sorte", label: "Wurstsorte", kinds: ["sausage"], example: "Reh" },
   { key: "zubereitung", label: "Zubereitung", kinds: ["sausage"], example: "Feuerwurst" },
   { key: "zutaten", label: "Zutaten", kinds: ["sausage"], example: "50% Reh, 25% Schweinerückenspeck, …" },
@@ -99,12 +108,21 @@ export const businessVariables = (fields: BusinessField[]): Record<string, strin
 export const meatTitle = (data: MeatJobData): string =>
   `${data.species}: ${data.items.map((i) => i.cut).join(", ")}`;
 
-/** Ein Druck-Label je Zeile; Anzahl = quantity der Zeile */
+/** Angaben zum erlegten Stück (ohne Zuordnung leer) */
+const animalVariables = (a?: Animal | null): Record<string, string> => ({
+  wildtyp: a?.animal_type ?? "",
+  erlegedatum: formatDate(a?.harvested_on),
+  erleger: a?.hunter ?? "",
+  erlegeort: a?.place ?? "",
+});
+
+/** Ein Druck-Label je Zeile; Anzahl = quantity der Zeile. Codes kommen erst mit `withCodes` dazu. */
 export const meatPages = (
   data: MeatJobData,
   productionDate: string,
   fields: BusinessField[],
   pictograms: Pictogram[] = [],
+  animal: Animal | null = null,
 ): PrintPage[] => {
   const pics = pictogramVariable(matchPictograms(data.species, pictogramsFor(pictograms, "meat")));
   return data.items
@@ -121,6 +139,8 @@ export const meatPages = (
         gewicht_kg: formatWeightKg(item.weight_g),
         datum: formatDate(productionDate),
         nr: String(idx + 1),
+        ...animalVariables(animal),
+        ...packVariables(SAMPLE_CODE),
         ...pics,
       },
     }));
@@ -145,6 +165,7 @@ export const sausagePages = (
   productionDate: string,
   fields: BusinessField[],
   pictograms: Pictogram[] = [],
+  batch: Batch | null = null,
 ): PrintPage[] => [
   {
     quantity: Math.max(1, data.quantity),
@@ -158,6 +179,9 @@ export const sausagePages = (
       gewicht: data.weight,
       datum: formatDate(productionDate),
       anzahl: String(data.quantity),
+      charge: batch ? `Charge #${batch.number}` : "",
+      chargennr: batch ? String(batch.number) : "",
+      ...packVariables(SAMPLE_CODE),
       ...pictogramVariable(sausagePictograms(data, pictograms)),
     },
   },
@@ -233,6 +257,7 @@ export const sampleVariables = (
   const vars: Record<string, string> = {
     ...Object.fromEntries(PLACEHOLDERS.filter((p) => !p.key.includes("|")).map((p) => [p.key, p.example])),
     ...Object.fromEntries(fields.map((f) => [f.key, f.value || f.label || f.key])),
+    ...packVariables(SAMPLE_CODE),
   };
   if (kind === "sausage") {
     return {

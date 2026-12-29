@@ -6,6 +6,12 @@
 - Neuer Bereich **Lager** mit **Strecke** (erlegte Stücke: Wildart, Typ, Geschlecht, Erlegedatum, Erleger, Erlegeort,
   Gewicht aufgebrochen; nach Jagdjahr gruppiert), **Chargen** (fortlaufende Nummer je Wursttag) und **Lagerorten**
   mit Alterswarnung sowie externen Empfängern ohne Bestandsführung
+- **Codes auf den Etiketten**: jede Wildfleisch-Packung bekommt einen eigenen Code, Wurst einen je Charge und Produkt;
+  50×70 mit QR-Code, 50×30 nur mit Code (Platzhalter `{code}`, `{qr}`, `{charge}`, `{erlegedatum}`, `{erleger}` …)
+- **Einbuchen beim Drucken**: Lagerort wählen (Fleisch je Packung, Wurst nach Mengen aufteilen, auch an Externe);
+  ein erneuter Druck bucht nichts doppelt
+- **Bestand** mit Suche, Alterswarnung, Entnehmen/Umlagern samt Rückgängig, Seite je Packung (Ziel des QR-Codes)
+- Altbestand von Hand erfassen und Etiketten mit gleichem Code nachdrucken
 - Stammdaten-Reiter **Wildtypen** (Kitz, Schmalreh, Überläufer … je Tierart)
 - Einstellungen: Adresse für QR-Codes und erste Chargennummer
 

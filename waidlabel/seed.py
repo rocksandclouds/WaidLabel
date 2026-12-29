@@ -277,6 +277,26 @@ def _logo(file: str, top: int, height: float, left: int = 8) -> dict:
     }
 
 
+def _qr(left: int, top: int, size: int) -> dict:
+    """QR-Code mit Link zur Packung; {qr} setzt die Oberfläche aus Adresse und Code zusammen."""
+    return {
+        "type": "QRCode",
+        "version": FABRIC_VERSION,
+        "originX": "left",
+        "originY": "top",
+        "left": left,
+        "top": top,
+        "width": size,
+        "height": size,
+        "fill": "#ffffff",
+        "stroke": "#000000",
+        "text": "{qr}",
+        "ecl": "M",
+        "mode": "Byte",
+        "qrVersion": 0,
+    }
+
+
 def _label(width_px: int, height_px: int, objects: list[dict], direction: str = "top") -> dict:
     return {
         "canvas": {"version": FABRIC_VERSION, "objects": objects},
@@ -292,7 +312,8 @@ def meat_template() -> dict:
         _text("{piktogramme|8mm}", 8, 12, 110, left=384 - 8 - 110, align="right", autosize=False),
         _text("{tier}", 56, 38, w - 80, bold=True),
         _text("{teilstueck}", 102, 26, w),
-        _text("{gewicht}", 140, 32, w, bold=True),
+        _text("{gewicht}", 140, 32, w - 130, bold=True),
+        _text("{code}", 146, 24, 120, bold=True, left=384 - 8 - 120, align="right"),
         _text("Produktionsdatum: {datum}", 196, 20, w),
     ])
 
@@ -301,16 +322,20 @@ def sausage_template() -> dict:
     w = 384 - 16
     return _label(384, 240, [
         _logo("waidwurscht.svg", 8, 32),
+        _text("{charge}", 84, 20, 110, bold=True, left=384 - 8 - 110, align="right"),
         _text("{bezeichnung}", 52, 26, w, bold=True),
-        _text("{zubereitung}", 84, 20, w),
+        _text("{zubereitung}", 84, 20, w - 120),
         _text("Zutaten: {zutaten}", 110, 15, w, autosize=False),
-        _text("{piktogramme|4mm}", 168, 12, w, autosize=False),
+        _text("{piktogramme|4mm}", 168, 12, w - 110, autosize=False),
+        _text("{code}", 176, 22, 100, bold=True, left=384 - 8 - 100, align="right"),
         _text("Prod.: {datum}   {gewicht}", 208, 18, w),
     ])
 
 
 # 50×70 mm quer: 70 mm lang, 48 mm bedruckbar; Druckrichtung "left" (Drucker läuft die 70 mm entlang)
 QUER = (560, 384)
+# Kantenlänge QR-Code: 15 mm, bei üblicher Adresslänge 0,5 mm je Modul
+QR = 120
 
 
 def meat_template_quer() -> dict:
@@ -321,8 +346,10 @@ def meat_template_quer() -> dict:
         _text("{piktogramme|14mm}", 14, 12, 120, left=wd - 14 - 120, align="right", autosize=False),
         _text("{tier}", 96, 60, w - 140, bold=True, left=14),
         _text("{teilstueck}", 166, 40, w, left=14),
-        _text("{gewicht}", 222, 50, w, bold=True, left=14),
-        _text("Produktionsdatum: {datum}", 318, 28, w, left=14),
+        _text("{gewicht}", 222, 50, w - QR - 16, bold=True, left=14),
+        _text("Produktionsdatum: {datum}", 318, 28, w - QR - 16, left=14),
+        _qr(wd - 14 - QR, 214, QR),
+        _text("{code}", 342, 26, QR, bold=True, left=wd - 14 - QR, align="center"),
     ], direction="left")
 
 
@@ -331,11 +358,14 @@ def sausage_template_quer() -> dict:
     w = wd - 28
     return _label(wd, ht, [
         _logo("waidwurscht.svg", 14, 50, left=14),
+        _text("{charge}", 132, 30, 160, bold=True, left=wd - 14 - 160, align="right"),
         _text("{bezeichnung}", 82, 42, w, bold=True, left=14),
-        _text("{zubereitung}", 132, 30, w, left=14),
-        _text("Zutaten: {zutaten}", 174, 22, w, autosize=False, left=14),
-        _text("{piktogramme|6mm}", 270, 14, w, autosize=False, left=14),
-        _text("Prod.: {datum}   {gewicht}", 330, 26, w, left=14),
+        _text("{zubereitung}", 132, 30, w - 170, left=14),
+        _text("Zutaten: {zutaten}", 174, 20, w - QR - 16, autosize=False, left=14),
+        _text("{piktogramme|6mm}", 274, 14, w - QR - 16, autosize=False, left=14),
+        _text("Prod.: {datum}   {gewicht}", 336, 26, w - QR - 16, left=14),
+        _qr(wd - 14 - QR, 214, QR),
+        _text("{code}", 342, 26, QR, bold=True, left=wd - 14 - QR, align="center"),
     ], direction="left")
 
 

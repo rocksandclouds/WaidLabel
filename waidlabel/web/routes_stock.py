@@ -1,4 +1,7 @@
-"""Lagerverwaltung: erlegte Stücke (Strecke), Wurst-Chargen, Lagerorte."""
+"""Lagerverwaltung: erlegte Stücke (Strecke), Wurst-Chargen, Lagerorte, Bestand."""
+
+import secrets
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
@@ -6,10 +9,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import get_db
-from ..models import Animal, Batch, Location, Setting
+from ..models import Animal, Batch, Location, Setting, StockItem, StockMove, StockPlacement
 from ..schemas import (
-    AnimalIn, AnimalOut, BatchIn, BatchOut, IdsIn, LocationIn, LocationOut, NextNumber,
+    AnimalIn, AnimalOut, BatchIn, BatchOut, CodesIn, CodesOut, IdsIn, LocationIn, LocationOut, MoveIn, NextNumber,
+    StockBookIn, StockBookOut, StockItemDetail, StockItemIn, StockItemOut, TakeIn,
 )
+from .routes_history import add_job
 
 router = APIRouter(prefix="/api", tags=["Lager"])
 
@@ -19,6 +24,12 @@ def _get(db: Session, model, item_id: int):
     if item is None:
         raise HTTPException(404, "Eintrag nicht gefunden")
     return item
+
+
+def _block_if_used(db: Session, column, item_id: int, what: str) -> None:
+    count = db.scalar(select(func.count()).where(column == item_id)) or 0
+    if count:
+        raise HTTPException(409, f"{what} wird noch von {count} Lager-Eintrag/Einträgen verwendet")
 
 
 # ------------------------------------------------------------------ Strecke
@@ -48,7 +59,9 @@ def update_animal(animal_id: int, body: AnimalIn, db: Session = Depends(get_db))
 
 @router.delete("/animals/{animal_id}", status_code=204)
 def delete_animal(animal_id: int, db: Session = Depends(get_db)):
-    db.delete(_get(db, Animal, animal_id))
+    animal = _get(db, Animal, animal_id)
+    _block_if_used(db, StockItem.animal_id, animal_id, "Das erlegte Stück")
+    db.delete(animal)
     db.commit()
 
 
@@ -100,7 +113,9 @@ def update_batch(batch_id: int, body: BatchIn, db: Session = Depends(get_db)):
 
 @router.delete("/batches/{batch_id}", status_code=204)
 def delete_batch(batch_id: int, db: Session = Depends(get_db)):
-    db.delete(_get(db, Batch, batch_id))
+    batch = _get(db, Batch, batch_id)
+    _block_if_used(db, StockItem.batch_id, batch_id, f"Charge #{batch.number}")
+    db.delete(batch)
     db.commit()
 
 
@@ -149,5 +164,179 @@ def update_location(location_id: int, body: LocationIn, db: Session = Depends(ge
 
 @router.delete("/locations/{location_id}", status_code=204)
 def delete_location(location_id: int, db: Session = Depends(get_db)):
-    db.delete(_get(db, Location, location_id))
+    loc = _get(db, Location, location_id)
+    _block_if_used(db, StockPlacement.location_id, location_id, f"„{loc.name}“")
+    db.delete(loc)
+    db.commit()
+
+
+# ------------------------------------------------------------------ Bestand
+
+# ohne verwechselbare Zeichen (0/O, 1/I/L)
+CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+# steht in Vorschauen auf dem Label, wird nie vergeben
+SAMPLE_CODE = "MUSTER"
+
+
+def _item(db: Session, code: str) -> StockItem:
+    item = db.scalar(select(StockItem).where(StockItem.code == code.strip().upper()))
+    if item is None:
+        raise HTTPException(404, f"Code {code.strip().upper()} ist nicht im Lager bekannt")
+    return item
+
+
+def _location(db: Session, location_id: int | None) -> Location | None:
+    if location_id is None:
+        return None
+    loc = db.get(Location, location_id)
+    if loc is None:
+        raise HTTPException(422, "Lagerort gibt es nicht mehr")
+    return loc
+
+
+def _put(item: StockItem, location_id: int | None, quantity: int, since: str) -> None:
+    """Menge an einem Ort dazulegen; das ältere Datum zählt"""
+    for p in item.placements:
+        if p.location_id == location_id:
+            p.quantity += quantity
+            p.since = min(p.since, since)
+            return
+    item.placements.append(StockPlacement(location_id=location_id, quantity=quantity, since=since))
+
+
+def _take(item: StockItem, location_id: int | None, quantity: int) -> str:
+    """Menge an einem Ort wegnehmen, gibt dessen „liegt seit“ zurück"""
+    p = next((p for p in item.placements if p.location_id == location_id), None)
+    if p is None or p.quantity < quantity:
+        raise HTTPException(409, f"Dort sind nur noch {p.quantity if p else 0} Packungen")
+    p.quantity -= quantity
+    if p.quantity == 0:
+        item.placements.remove(p)
+    return p.since
+
+
+def _log(item: StockItem, action: str, quantity: int, src: Location | None, dst: Location | None, since: str) -> None:
+    item.moves.append(StockMove(
+        action=action, quantity=quantity, since=since,
+        from_id=src.id if src else None, to_id=dst.id if dst else None,
+        from_name=src.name if src else "", to_name=dst.name if dst else "",
+    ))
+
+
+@router.post("/stock/codes", response_model=CodesOut)
+def new_codes(body: CodesIn, db: Session = Depends(get_db)):
+    """Freie Codes vorschlagen (vor dem Druck; vergeben sind sie erst mit dem Einbuchen)."""
+    codes: set[str] = set()
+    while len(codes) < body.count:
+        code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(6))
+        if code != SAMPLE_CODE and db.scalar(select(StockItem.id).where(StockItem.code == code)) is None:
+            codes.add(code)
+    return CodesOut(codes=list(codes))
+
+
+@router.get("/stock", response_model=list[StockItemOut])
+def list_stock(batch_id: int | None = None, include_empty: bool = False, db: Session = Depends(get_db)):
+    """Bestand, Ältestes zuerst; ohne `include_empty` nur, was noch da (nicht extern) ist."""
+    stmt = select(StockItem).order_by(StockItem.produced_on, StockItem.id)
+    if batch_id is not None:
+        stmt = stmt.where(StockItem.batch_id == batch_id)
+    if not include_empty:
+        external = select(Location.id).where(Location.external.is_(True))
+        stmt = stmt.where(StockItem.placements.any(
+            StockPlacement.location_id.is_(None) | StockPlacement.location_id.not_in(external)
+        ))
+    return db.scalars(stmt).all()
+
+
+def _book(db: Session, body: StockItemIn) -> StockItem:
+    if body.kind == "meat":
+        if body.batch_id is not None or sum(p.quantity for p in body.placements) != 1:
+            raise HTTPException(422, "Wildfleisch: je Code genau eine Packung, ohne Charge")
+        if body.animal_id is not None:
+            _get(db, Animal, body.animal_id)
+    else:
+        if body.animal_id is not None:
+            raise HTTPException(422, "Wurst wird keinem erlegten Stück zugeordnet")
+        if body.batch_id is not None:
+            _get(db, Batch, body.batch_id)
+
+    item = db.scalar(select(StockItem).where(StockItem.code == body.code))
+    if item is None:
+        item = StockItem(**body.model_dump(exclude={"placements"}))
+        db.add(item)
+    elif body.kind != "sausage" or item.kind != "sausage" or item.batch_id != body.batch_id:
+        raise HTTPException(409, f"Code {body.code} ist schon vergeben")
+    # vorhandenes Wurst-Produkt derselben Charge: Menge kommt dazu
+    for p in body.placements:
+        loc = _location(db, p.location_id)
+        _put(item, p.location_id, p.quantity, body.produced_on)
+        _log(item, "add", p.quantity, None, loc, body.produced_on)
+    db.flush()
+    return item
+
+
+@router.post("/stock/book", response_model=StockBookOut, status_code=201)
+def book(body: StockBookIn, db: Session = Depends(get_db)):
+    items = [_book(db, i) for i in body.items]
+    job = add_job(db, body.job) if body.job else None
+    db.commit()
+    return StockBookOut(items=items, job=job)
+
+
+@router.post("/stock/moves/{move_id}/undo", response_model=StockItemDetail)
+def undo(move_id: int, db: Session = Depends(get_db)):
+    """Entnahme oder Umlagerung zurücknehmen."""
+    move = _get(db, StockMove, move_id)
+    if move.action not in ("take", "move"):
+        raise HTTPException(422, "Diese Buchung lässt sich nicht zurücknehmen")
+    item = _get(db, StockItem, move.item_id)
+    _location(db, move.from_id)
+    if move.action == "move":
+        _take(item, move.to_id, move.quantity)
+    db.flush()
+    _put(item, move.from_id, move.quantity, move.since)
+    db.delete(move)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.get("/stock/{code}", response_model=StockItemDetail)
+def get_stock_item(code: str, db: Session = Depends(get_db)):
+    return _item(db, code)
+
+
+@router.post("/stock/{code}/take", response_model=StockItemDetail)
+def take(code: str, body: TakeIn, db: Session = Depends(get_db)):
+    item = _item(db, code)
+    loc = _location(db, body.location_id)
+    if loc is not None and loc.external:
+        raise HTTPException(422, "Bei externen Empfängern wird kein Bestand geführt")
+    since = _take(item, body.location_id, body.quantity)
+    _log(item, "take", body.quantity, loc, None, since)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.post("/stock/{code}/move", response_model=StockItemDetail)
+def move(code: str, body: MoveIn, db: Session = Depends(get_db)):
+    item = _item(db, code)
+    if body.from_id == body.to_id:
+        raise HTTPException(422, "Packung liegt schon dort")
+    src, dst = _location(db, body.from_id), _location(db, body.to_id)
+    since = _take(item, body.from_id, body.quantity)
+    db.flush()
+    # erstmaliges Einlagern zählt ab Produktion, Umlagern ab heute
+    _put(item, body.to_id, body.quantity, since if src is None else date.today().isoformat())
+    _log(item, "move", body.quantity, src, dst, since)
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.delete("/stock/{code}", status_code=204)
+def delete_stock_item(code: str, db: Session = Depends(get_db)):
+    """Falsch eingebuchten Eintrag samt Buchungen löschen."""
+    db.delete(_item(db, code))
     db.commit()

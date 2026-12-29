@@ -38,14 +38,20 @@ def get_job(job_id: int, db: Session = Depends(get_db)):
     return job
 
 
-@router.post("", response_model=PrintJobOut, status_code=201)
-def create_job(body: PrintJobIn, db: Session = Depends(get_db)):
+def add_job(db: Session, body: PrintJobIn) -> PrintJob:
+    """Historien-Eintrag anlegen (ohne Commit)"""
     template_name = ""
     if body.template_id is not None:
         tpl = db.get(Template, body.template_id)
         template_name = tpl.name if tpl else ""
     job = PrintJob(**body.model_dump(), template_name=template_name)
     db.add(job)
+    return job
+
+
+@router.post("", response_model=PrintJobOut, status_code=201)
+def create_job(body: PrintJobIn, db: Session = Depends(get_db)):
+    job = add_job(db, body)
     db.commit()
     return job
 

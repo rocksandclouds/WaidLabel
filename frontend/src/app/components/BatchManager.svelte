@@ -5,9 +5,12 @@
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
   import { formatDate, todayIso } from "../core/placeholders";
-  import type { Batch, BatchInput } from "../core/types";
+  import PackList from "./PackList.svelte";
+  import type { Batch, BatchInput, StockItem, StorageLocation } from "../core/types";
 
   let batches = $state<Batch[]>([]);
+  let packs = $state<StockItem[]>([]);
+  let locations = $state<StorageLocation[]>([]);
   let loading = $state(true);
   let saving = $state(false);
   let form = $state<BatchInput | null>(null);
@@ -15,7 +18,9 @@
 
   onMount(async () => {
     try {
-      batches = await store.listBatches();
+      [batches, packs, locations] = await Promise.all([
+        store.listBatches(), store.listStock({ includeEmpty: true }), store.listLocations(),
+      ]);
     } catch (e) {
       Toasts.error(e);
     } finally {
@@ -110,6 +115,7 @@
       <div class="flex-grow-1" style="min-width: 0">
         <div class="fw-semibold">{formatDate(b.produced_on)}</div>
         {#if b.note}<div class="small text-secondary" style="white-space: pre-line; overflow-wrap: anywhere">{b.note}</div>{/if}
+        <PackList items={packs.filter((p) => p.batch?.id === b.id)} {locations} />
       </div>
       <div class="btn-group btn-group-sm flex-shrink-0">
         <button class="btn btn-outline-secondary" title="bearbeiten" aria-label="bearbeiten" onclick={() => openEdit(b)}><MdIcon icon="edit" /></button>

@@ -12,6 +12,7 @@ router = APIRouter(prefix="/api/settings", tags=["Einstellungen"])
 RESERVED_KEYS = {
     "tier", "teilstueck", "gewicht", "gewicht_g", "gewicht_kg", "datum", "bezeichnung",
     "sorte", "zubereitung", "zutaten", "anzahl", "nr", "dt", "piktogramme",
+    "code", "qr", "charge", "chargennr", "wildtyp", "erlegedatum", "erleger", "erlegeort",
 }
 
 

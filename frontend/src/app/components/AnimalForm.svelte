@@ -1,0 +1,133 @@
+<script lang="ts">
+  import { onMount, untrack } from "svelte";
+  import MdIcon from "$/components/basic/MdIcon.svelte";
+  import { Toasts } from "$/utils/toasts";
+  import { store } from "../core/datastore";
+  import { todayIso } from "../core/placeholders";
+  import { kgText, parseKg, SEX_LABEL, sexOfType, suggestions } from "../core/stock";
+  import type { Animal, AnimalInput, MasterItem, Sex } from "../core/types";
+
+  interface Props {
+    /** bisherige Einträge (Vorschläge für Erleger und Ort) */
+    animals: Animal[];
+    /** null = neu anlegen */
+    animal?: Animal | null;
+    onSaved: (animal: Animal) => void;
+    onCancel: () => void;
+  }
+  let { animals, animal = null, onSaved, onCancel }: Props = $props();
+
+  const SEXES: [Sex | null, string][] = [["m", SEX_LABEL.m], ["w", SEX_LABEL.w], [null, "unbekannt"]];
+
+  const initial = (): AnimalInput => {
+    if (animal) {
+      const { species, sex, animal_type, harvested_on, hunter, place, dressed_weight_g } = animal;
+      return { species, sex, animal_type, harvested_on, hunter, place, dressed_weight_g };
+    }
+    return {
+      species: "", sex: null, animal_type: "", harvested_on: todayIso(),
+      hunter: animals[0]?.hunter ?? "", place: "", dressed_weight_g: null,
+    };
+  };
+  let form = $state(untrack(initial));
+  let weightText = $state(untrack(() => kgText(animal?.dressed_weight_g)));
+  let speciesList = $state<string[]>([]);
+  let types = $state<MasterItem[]>([]);
+  let saving = $state(false);
+
+  const hunters = $derived(suggestions(animals.map((a) => a.hunter)));
+  const places = $derived(suggestions(animals.map((a) => a.place)));
+  const speciesOptions = $derived(
+    form.species && !speciesList.includes(form.species) ? [form.species, ...speciesList] : speciesList,
+  );
+  const typeOptions = $derived(types.filter((t) => t.group === form.species).map((t) => t.name));
+  const weightInvalid = $derived(weightText.trim() !== "" && parseKg(weightText) === null);
+
+  onMount(async () => {
+    try {
+      const [species, typeItems] = await Promise.all([store.listMaster("species"), store.listMaster("animal_type")]);
+      speciesList = species.map((s) => s.name);
+      types = typeItems;
+      form.species ||= speciesList[0] ?? "";
+    } catch (e) {
+      Toasts.error(e);
+    }
+  });
+
+  const pickType = (type: string) => {
+    form.animal_type = form.animal_type === type ? "" : type;
+    form.sex = sexOfType(form.animal_type) ?? form.sex;
+  };
+
+  const save = async (e: Event) => {
+    e.preventDefault();
+    if (weightInvalid || saving) return;
+    saving = true;
+    try {
+      const body = { ...form, dressed_weight_g: parseKg(weightText) };
+      onSaved(animal ? await store.updateAnimal(animal.id, body) : await store.createAnimal(body));
+    } catch (err) {
+      Toasts.error(err);
+    } finally {
+      saving = false;
+    }
+  };
+</script>
+
+<form class="card mb-4" onsubmit={save}>
+  <div class="card-header fw-semibold">{!animal ? "Neues erlegtes Stück" : "Erlegtes Stück bearbeiten"}</div>
+  <div class="card-body">
+    <div class="row g-3">
+      <div class="col-sm-6">
+        <label class="form-label" for="an-species">Wildart</label>
+        <select id="an-species" class="form-select" bind:value={form.species} onchange={() => { form.animal_type = ""; form.sex = null; }} required>
+          {#each speciesOptions as s (s)}<option value={s}>{s}</option>{/each}
+        </select>
+      </div>
+      <div class="col-sm-6">
+        <label class="form-label" for="an-date">Erlegedatum</label>
+        <input id="an-date" type="date" class="form-control" max={todayIso()} bind:value={form.harvested_on} required />
+      </div>
+      <div class="col-12">
+        <label class="form-label" for="an-type">Typ</label>
+        {#if typeOptions.length}
+          <div class="d-flex flex-wrap gap-2 mb-2">
+            {#each typeOptions as t (t)}
+              <button type="button" class="btn {form.animal_type === t ? 'btn-success' : 'btn-outline-secondary'}" aria-pressed={form.animal_type === t} onclick={() => pickType(t)}>{t}</button>
+            {/each}
+          </div>
+        {/if}
+        <input id="an-type" class="form-control" maxlength="100" placeholder="oder eigene Angabe" bind:value={form.animal_type} />
+      </div>
+      <div class="col-12">
+        <div class="form-label">Geschlecht</div>
+        <div class="btn-group" role="group" aria-label="Geschlecht">
+          {#each SEXES as [value, label] (label)}
+            <button type="button" class="btn {form.sex === value ? 'btn-success' : 'btn-outline-secondary'}" aria-pressed={form.sex === value} onclick={() => (form.sex = value)}>{label}</button>
+          {/each}
+        </div>
+      </div>
+      <div class="col-sm-4">
+        <label class="form-label" for="an-hunter">Erleger</label>
+        <input id="an-hunter" class="form-control" maxlength="200" list="an-hunters" autocomplete="off" bind:value={form.hunter} />
+        <datalist id="an-hunters">{#each hunters as h (h)}<option value={h}></option>{/each}</datalist>
+      </div>
+      <div class="col-sm-4">
+        <label class="form-label" for="an-place">Erlegeort</label>
+        <input id="an-place" class="form-control" maxlength="200" list="an-places" autocomplete="off" bind:value={form.place} />
+        <datalist id="an-places">{#each places as p (p)}<option value={p}></option>{/each}</datalist>
+      </div>
+      <div class="col-sm-4">
+        <label class="form-label" for="an-weight">Gewicht aufgebrochen</label>
+        <div class="input-group">
+          <input id="an-weight" class="form-control {weightInvalid ? 'is-invalid' : ''}" inputmode="decimal" placeholder="z. B. 12,5" bind:value={weightText} />
+          <span class="input-group-text">kg</span>
+        </div>
+      </div>
+    </div>
+    <div class="d-flex gap-2 mt-3">
+      <button class="btn btn-success" disabled={saving || weightInvalid}><MdIcon icon="save" /> Speichern</button>
+      <button type="button" class="btn btn-outline-secondary" onclick={() => onCancel()}>Abbrechen</button>
+    </div>
+  </div>
+</form>

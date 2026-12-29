@@ -195,6 +195,89 @@ class LocationOut(ORM):
     active: bool
 
 
+StockCode = Annotated[
+    str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[2-9A-HJKMNP-Z]{6}$")
+]
+
+
+class PlacementIn(BaseModel):
+    # null = noch nicht eingelagert
+    location_id: int | None = None
+    quantity: int = Field(ge=1, le=10_000)
+
+
+class StockItemIn(BaseModel):
+    code: StockCode
+    kind: Literal["meat", "sausage"]
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    data: dict[str, Any]
+    produced_on: IsoDate
+    animal_id: int | None = None
+    batch_id: int | None = None
+    placements: list[PlacementIn] = Field(min_length=1)
+
+
+class StockBookIn(BaseModel):
+    """Einbuchen; mit `job` wird im selben Schritt der Historien-Eintrag angelegt."""
+
+    items: list[StockItemIn] = Field(min_length=1, max_length=500)
+    job: PrintJobIn | None = None
+
+
+class PlacementOut(ORM):
+    location_id: int | None
+    quantity: int
+    since: str
+
+
+class StockItemOut(ORM):
+    id: int
+    code: str
+    kind: str
+    title: str
+    data: dict[str, Any]
+    produced_on: str
+    animal: AnimalOut | None
+    batch: BatchOut | None
+    placements: list[PlacementOut]
+
+
+class StockMoveOut(ORM):
+    id: int
+    action: str
+    quantity: int
+    from_name: str
+    to_name: str
+    created_at: UTCDateTime
+
+
+class StockItemDetail(StockItemOut):
+    moves: list[StockMoveOut]
+
+
+class StockBookOut(BaseModel):
+    items: list[StockItemOut]
+    job: PrintJobOut | None
+
+
+class CodesIn(BaseModel):
+    count: int = Field(ge=1, le=500)
+
+
+class CodesOut(BaseModel):
+    codes: list[str]
+
+
+class TakeIn(PlacementIn):
+    pass
+
+
+class MoveIn(BaseModel):
+    from_id: int | None = None
+    to_id: int | None = None
+    quantity: int = Field(ge=1, le=10_000)
+
+
 def _public_url(v: str) -> str:
     v = v.strip().rstrip("/")
     if not v:

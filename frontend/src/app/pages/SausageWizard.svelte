@@ -5,18 +5,19 @@
   import ChoiceGrid from "../components/ChoiceGrid.svelte";
   import FoodIcon from "../components/FoodIcon.svelte";
   import LabelImage from "../components/LabelImage.svelte";
-  import PrintStep from "../components/PrintStep.svelte";
+  import BookStep, { type BookSession } from "../components/BookStep.svelte";
   import Stepper from "../components/Stepper.svelte";
   import TemplatePicker from "../components/TemplatePicker.svelte";
   import { store } from "../core/datastore";
-  import { formatWeight, sausagePages, sausagePictograms, sausageTitle, todayIso } from "../core/placeholders";
+  import { formatDate, formatWeight, sausagePages, sausagePictograms, sausageTitle, todayIso } from "../core/placeholders";
   import {
     expandRecipe, fatContent, formatPercent, ingredientsFromAmounts, ingredientsFromRecipe, parseAmount, recipeFromRows,
     REFERENCE_GRAMS, totalGrams, type AmountRow,
   } from "../core/recipe";
   import { matchPictograms, pictogramsFor, type Pictogram } from "../core/pictograms";
   import { lastTemplate, router } from "../core/router.svelte";
-  import type { BusinessField, MasterItem, PrintJob, SausageJobData, TemplateFull, TemplateSummary } from "../core/types";
+  import { sameProduct } from "../core/stock";
+  import type { Batch, BusinessField, MasterItem, PrintJob, SausageJobData, SausagePackData, TemplateFull, TemplateSummary } from "../core/types";
 
   const STEPS = ["Template", "Sorte", "Zubereitung", "Mengen", "Angaben", "Drucken"];
 
@@ -45,6 +46,24 @@
   let weight = $state("");
   let productionDate = $state(todayIso());
   let quantity = $state(10);
+
+  let batches = $state<Batch[]>([]);
+  let nextNumber = $state(1);
+  /** null = beim Weitergehen zum Druck wird eine neue Charge angelegt */
+  let batchId = $state<number | null>(null);
+  let creatingBatch = false;
+  let session = $state<BookSession | null>(null);
+  const batch = $derived(batches.find((b) => b.id === batchId) ?? null);
+  /** für die Vorschau: Nummer, die eine neue Charge bekäme */
+  const shownBatch = $derived(batch ?? { id: 0, number: nextNumber, produced_on: productionDate, note: "" });
+
+  /** Charge = Wursttag: Datum und Charge folgen einander */
+  const matchBatch = () => (batchId = batches.find((b) => b.produced_on === productionDate)?.id ?? null);
+  const pickBatch = (id: number | null) => {
+    batchId = id;
+    const b = batches.find((x) => x.id === id);
+    if (b) productionDate = b.produced_on;
+  };
 
   const data = (): SausageJobData => ({
     sausage_type: sausageType,
@@ -109,7 +128,7 @@
     applyStyleIngredients();
     goto(4);
   };
-  const pages = $derived(sausagePages(data(), productionDate, fields, pictograms));
+  const pages = $derived(sausagePages(data(), productionDate, fields, pictograms, shownBatch));
   const matchedPics = $derived(sausagePictograms(data(), pictograms));
   const typeIcon = (name: string) => matchPictograms(name, pictograms)[0]?.data;
 
@@ -154,16 +173,56 @@
     goto(3);
   };
 
-  const toPrint = () => {
-    if (!sausageType.trim()) {
-      Toasts.error("Bitte eine Sorte wählen");
+  const toPrint = async () => {
+    if (!sausageType.trim() || !productionDate) {
+      Toasts.error(productionDate ? "Bitte eine Sorte wählen" : "Bitte das Produktionsdatum angeben");
       return;
+    }
+    if (!batch) {
+      if (creatingBatch) return;
+      creatingBatch = true;
+      try {
+        // Nummer muss vor dem Druck feststehen
+        const created = await store.createBatch({ number: null, produced_on: productionDate, note: "" });
+        batches = [created, ...batches];
+        batchId = created.id;
+        nextNumber = await store.nextBatchNumber();
+      } catch (e) {
+        Toasts.error(e);
+        return;
+      } finally {
+        creatingBatch = false;
+      }
     }
     goto(5);
   };
 
-  const buildJob = () => {
-    const d = data();
+  const packData = (): SausagePackData => {
+    const { sausage_type, sausage_style, title, ingredients, weight } = data();
+    return { sausage_type, sausage_style, title, ingredients, weight };
+  };
+
+  const makeItems = ([code]: string[]) => [
+    {
+      code,
+      kind: "sausage" as const,
+      title: [data().title, sausageStyle].filter(Boolean).join(" – "),
+      data: packData(),
+      produced_on: productionDate,
+      batch_id: batch?.id ?? null,
+    },
+  ];
+
+  /** gleiches Produkt in dieser Charge schon eingebucht → gleicher Code */
+  const findExisting = async () =>
+    batch
+      ? ((await store.listStock({ batchId: batch.id, includeEmpty: true })).find((i) =>
+          sameProduct(i.data as SausagePackData, packData()),
+        ) ?? null)
+      : null;
+
+  const buildJob = ([code]: string[]) => {
+    const d = { ...data(), batch_id: batch?.id ?? null, code };
     return {
       kind: "sausage" as const,
       title: [d.title, d.sausage_style].filter(Boolean).join(" – "),
@@ -191,6 +250,7 @@
     weight = d.weight;
     quantity = d.quantity;
     productionDate = todayIso();
+    matchBatch();
     reprintOf = job.id;
     if (job.template_id && templates.some((t) => t.id === job.template_id)) {
       template = await store.getTemplate(job.template_id);
@@ -207,11 +267,14 @@
 
   onMount(async () => {
     try {
-      [templates, types, styles] = await Promise.all([
+      [templates, types, styles, batches, nextNumber] = await Promise.all([
         store.listTemplates("sausage"),
         store.listMaster("sausage_type"),
         store.listMaster("sausage_style"),
+        store.listBatches(),
+        store.nextBatchNumber(),
       ]);
+      matchBatch();
       fields = (await store.getSettings()).business_fields;
       pictograms = pictogramsFor(await store.getAssets<Pictogram>("pictograms"), "sausage");
       const from = Number(router.query.get("from"));
@@ -231,7 +294,7 @@
 
 <h2 class="h4 mb-3"><FoodIcon kind="sausage" /> Wildbratwurst-Labels {#if reprintOf}<span class="badge text-bg-secondary fs-6">Nachdruck</span>{/if}</h2>
 
-<Stepper steps={STEPS} current={step} {reachable} onSelect={goto} />
+<Stepper steps={STEPS} current={step} {reachable} onSelect={(i) => (i === 5 ? toPrint() : goto(i))} />
 
 {#if loading}
   <div class="spinner-border"></div>
@@ -365,10 +428,18 @@
         </div>
       </div>
 
+      <div class="mb-3">
+        <label class="form-label" for="batch">Charge</label>
+        <select id="batch" class="form-select" bind:value={() => batchId, pickBatch}>
+          <option value={null}>Neue Charge #{nextNumber}</option>
+          {#each batches as b (b.id)}<option value={b.id}>#{b.number} · {formatDate(b.produced_on)}{b.note ? ` · ${b.note.slice(0, 40)}` : ""}</option>{/each}
+        </select>
+      </div>
+
       <div class="row g-2 mb-3">
         <div class="col-sm-4">
           <label class="form-label" for="date">Produktionsdatum</label>
-          <input id="date" type="date" class="form-control" bind:value={productionDate} />
+          <input id="date" type="date" class="form-control" bind:value={productionDate} onchange={matchBatch} />
         </div>
         <div class="col-sm-4">
           <label class="form-label" for="weight">Inhalt / Gewicht <span class="text-secondary">(optional)</span></label>
@@ -388,5 +459,5 @@
     </div>
   </div>
 {:else if step === 5 && template}
-  <PrintStep {template} {pages} {buildJob} {onSaved} />
+  <BookStep kind="sausage" {template} {pages} {buildJob} {makeItems} {findExisting} {onSaved} bind:session />
 {/if}

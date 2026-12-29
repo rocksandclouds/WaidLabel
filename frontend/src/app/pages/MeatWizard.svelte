@@ -5,14 +5,16 @@
   import ChoiceGrid from "../components/ChoiceGrid.svelte";
   import FoodIcon from "../components/FoodIcon.svelte";
   import LabelImage from "../components/LabelImage.svelte";
-  import PrintStep from "../components/PrintStep.svelte";
+  import AnimalForm from "../components/AnimalForm.svelte";
+  import BookStep, { type BookSession } from "../components/BookStep.svelte";
   import Stepper from "../components/Stepper.svelte";
   import TemplatePicker from "../components/TemplatePicker.svelte";
   import { store } from "../core/datastore";
   import { formatDate, formatWeight, meatPages, meatTitle, parseWeight, todayIso } from "../core/placeholders";
   import { lastTemplate, router } from "../core/router.svelte";
   import { matchPictograms, pictogramsFor, type Pictogram } from "../core/pictograms";
-  import type { BusinessField, MasterItem, MeatJobData, PrintJob, TemplateFull, TemplateSummary } from "../core/types";
+  import { animalTitle, kgText } from "../core/stock";
+  import type { Animal, BusinessField, MasterItem, MeatJobData, PrintJob, TemplateFull, TemplateSummary } from "../core/types";
 
   interface Row {
     cut: string;
@@ -20,7 +22,7 @@
     quantity: number;
   }
 
-  const STEPS = ["Template", "Tierart", "Datum", "Labels", "Drucken"];
+  const STEPS = ["Template", "Herkunft", "Datum", "Labels", "Drucken"];
 
   let step = $state(0);
   let reachable = $state(0);
@@ -39,6 +41,14 @@
   let reprintOf = $state<number | null>(null);
   let loading = $state(true);
 
+  let animals = $state<Animal[]>([]);
+  let animalId = $state<number | null>(null);
+  let allAnimals = $state(false);
+  let newAnimal = $state(false);
+  let session = $state<BookSession | null>(null);
+  const animal = $derived(animals.find((a) => a.id === animalId) ?? null);
+  const shownAnimals = $derived(allAnimals ? animals : animals.slice(0, 6));
+
   const cutGroups = $derived.by(() => {
     const groups = new Map<string, MasterItem[]>();
     for (const c of cuts) {
@@ -54,16 +64,17 @@
 
   const jobData = (): MeatJobData => ({
     species,
+    animal_id: animal?.id ?? null,
     items: rows
       .filter((r) => r.cut.trim())
       .map((r) => ({ cut: r.cut.trim(), weight_g: weightOf(r), quantity: Math.max(1, Math.round(r.quantity || 1)) })),
   });
 
-  const pages = $derived(meatPages(jobData(), productionDate, fields, pictograms));
+  const pages = $derived(meatPages(jobData(), productionDate, fields, pictograms, animal));
   const speciesIcon = (name: string) => matchPictograms(name, pictograms)[0]?.data;
   const previewVars = $derived(
     pages[Math.min(selectedRow, pages.length - 1)]?.variables ??
-      meatPages({ species, items: [{ cut: "Teilstück", weight_g: null, quantity: 1 }] }, productionDate, fields, pictograms)[0]
+      meatPages({ species, items: [{ cut: "Teilstück", weight_g: null, quantity: 1 }] }, productionDate, fields, pictograms, animal)[0]
         .variables,
   );
 
@@ -84,8 +95,16 @@
     }
   };
 
+  /** Tierart ohne erlegtes Stück (z. B. zugekauft) */
   const pickSpecies = (s: string) => {
+    animalId = null;
     species = s;
+    goto(2);
+  };
+
+  const pickAnimal = (a: Animal) => {
+    animalId = a.id;
+    species = a.species;
     goto(2);
   };
 
@@ -117,6 +136,10 @@
   };
 
   const toPrint = () => {
+    if (!productionDate || !species) {
+      Toasts.error(species ? "Bitte das Produktionsdatum angeben" : "Bitte die Herkunft wählen");
+      return;
+    }
     if (!rows.some((r) => r.cut.trim())) {
       Toasts.error("Mindestens ein Label hinzufügen");
       return;
@@ -128,8 +151,8 @@
     goto(4);
   };
 
-  const buildJob = () => {
-    const data = jobData();
+  const buildJob = (codes: string[]) => {
+    const data = { ...jobData(), codes };
     return {
       kind: "meat" as const,
       title: meatTitle(data),
@@ -141,6 +164,19 @@
     };
   };
 
+  /** eine Packung je Label, in derselben Reihenfolge wie die Codes */
+  const makeItems = (codes: string[]) => {
+    const packs = jobData().items.flatMap((i) => Array.from({ length: i.quantity }, () => i));
+    return packs.map(({ cut, weight_g }, idx) => ({
+      code: codes[idx],
+      kind: "meat" as const,
+      title: `${species} – ${cut}`,
+      data: { species, cut, weight_g },
+      produced_on: productionDate,
+      animal_id: animal?.id ?? null,
+    }));
+  };
+
   const onSaved = (job: PrintJob) => {
     // weiterer Druck desselben Auftrags zählt als Nachdruck
     reprintOf = job.id;
@@ -150,6 +186,7 @@
     const job = (await store.getHistory(id)) as PrintJob<MeatJobData>;
     if (job.kind !== "meat") throw new Error("Eintrag ist kein Wildfleisch-Auftrag");
     species = job.data.species;
+    animalId = job.data.animal_id ?? null;
     rows = job.data.items.map((i) => ({
       cut: i.cut,
       weightText: i.weight_g ? String(i.weight_g) : "",
@@ -170,10 +207,11 @@
 
   onMount(async () => {
     try {
-      [templates, speciesList, cuts] = await Promise.all([
+      [templates, speciesList, cuts, animals] = await Promise.all([
         store.listTemplates("meat"),
         store.listMaster("species"),
         store.listMaster("cut"),
+        store.listAnimals(),
       ]);
       fields = (await store.getSettings()).business_fields;
       pictograms = pictogramsFor(await store.getAssets<Pictogram>("pictograms"), "meat");
@@ -195,7 +233,7 @@
 
 <h2 class="h4 mb-3"><FoodIcon kind="meat" /> Wildfleisch-Labels {#if reprintOf}<span class="badge text-bg-secondary fs-6">Nachdruck</span>{/if}</h2>
 
-<Stepper steps={STEPS} current={step} {reachable} onSelect={goto} />
+<Stepper steps={STEPS} current={step} {reachable} onSelect={(i) => (i === 4 ? toPrint() : goto(i))} />
 
 {#if loading}
   <div class="spinner-border"></div>
@@ -203,8 +241,29 @@
   <p class="text-secondary">Welches Label-Template soll verwendet werden?</p>
   <TemplatePicker {templates} selected={templateId} onPick={pickTemplate} />
 {:else if step === 1}
-  <p class="text-secondary">Um welche Tierart handelt es sich?</p>
-  <ChoiceGrid options={speciesList.map((s) => s.name)} value={species} onPick={pickSpecies} freeTextLabel="Andere Tierart" iconFor={speciesIcon} />
+  {#if newAnimal}
+    <AnimalForm {animals} onCancel={() => (newAnimal = false)} onSaved={(a) => { animals = [a, ...animals]; newAnimal = false; pickAnimal(a); }} />
+  {:else}
+    <h3 class="h6">Von welchem erlegten Stück?</h3>
+    <div class="list-group mb-2">
+      {#each shownAnimals as a (a.id)}
+        <button class="list-group-item list-group-item-action {a.id === animalId ? 'list-group-item-success' : ''}" onclick={() => pickAnimal(a)}>
+          <span class="fw-semibold">{animalTitle(a)}</span>
+          <span class="d-block small text-secondary">{[formatDate(a.harvested_on), a.place, a.hunter, a.dressed_weight_g ? `${kgText(a.dressed_weight_g)} kg` : ""].filter(Boolean).join(" · ")}</span>
+        </button>
+      {:else}
+        <div class="list-group-item text-secondary fst-italic">Noch kein erlegtes Stück eingetragen.</div>
+      {/each}
+    </div>
+    <div class="d-flex flex-wrap gap-2 mb-4">
+      <button class="btn btn-success" onclick={() => (newAnimal = true)}><MdIcon icon="add" /> Erlegtes Stück</button>
+      {#if animals.length > shownAnimals.length}
+        <button class="btn btn-outline-secondary" onclick={() => (allAnimals = true)}>Alle {animals.length} anzeigen</button>
+      {/if}
+    </div>
+  {/if}
+  <h3 class="h6">Ohne Zuordnung – nur Tierart</h3>
+  <ChoiceGrid options={speciesList.map((s) => s.name)} value={animal ? "" : species} onPick={pickSpecies} freeTextLabel="Andere Tierart" iconFor={speciesIcon} />
 {:else if step === 2}
   <p class="text-secondary">Produktionsdatum</p>
   <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
@@ -286,5 +345,5 @@
     </div>
   </div>
 {:else if step === 4 && template}
-  <PrintStep {template} {pages} {buildJob} {onSaved} />
+  <BookStep kind="meat" {template} {pages} {buildJob} {makeItems} {onSaved} bind:session />
 {/if}

@@ -30,7 +30,7 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Icons | Menü-Icons Fleisch/Bratwurst/Haushalt: `components/FoodIcon.svelte` (game-icons.net, CC BY 3.0); sonst Material Icons (`MdIcon`) | |
 | Verwendungen | `meat`/`sausage`/`household` (+ `any` für Templates); Anzeige/Routen zentral in `core/kinds.ts`, Templates-Seite gruppiert danach | |
 | Haushalt | Wizard `pages/HouseholdWizard.svelte` (`#/haushalt`): Liste `{name, extra, quantity, filled?, best_before?}` (Abfüllung/MHD je Label als `YYYY-MM`, Ausgabe Monat/Jahr, leer = nicht gedruckt), Schnellauswahl aus Stammdaten `household_item` (mit Gruppen) | Behälter/Dosen beschriften |
-| Lager (im Aufbau) | `#/lager/{strecke,chargen,orte}` (`pages/Stock.svelte`, Hilfen `core/stock.ts`, API `routes_stock.py`). Wildfleisch: Packung ↔ erlegtes Stück; Wurst: Charge = ein Wursttag mit mehreren Produkten, **kein** Bezug zum Stück; Haushalt nicht im Lager. Strecke gruppiert nach Jagdjahr (1.4.–31.3.) | Wunsch Nutzer |
+| Lager (im Aufbau) | `#/lager/{bestand,strecke,chargen,orte,neu,druck}` (`pages/Stock.svelte`, Hilfen `core/stock.ts`, API `routes_stock.py`). Wildfleisch: Packung ↔ erlegtes Stück; Wurst: Charge = ein Wursttag mit mehreren Produkten, **kein** Bezug zum Stück; Haushalt nicht im Lager. Strecke gruppiert nach Jagdjahr (1.4.–31.3.). Ablauf: `BookStep` holt Codes **vor** dem Druck (`POST /api/stock/codes`), nach erfolgreichem Druck `POST /api/stock/book` (Bestand + Historie in einer Transaktion); `BookSession` im Wizard verhindert Doppelbuchung beim Zurückblättern/erneuten Druck. Fleisch: Code je Packung; Wurst: Code je Charge+Produkt (`sameProduct`: Sorte, Zubereitung, Bezeichnung, Packungsgröße), gleiche Produkte werden dazugebucht. QR = `{public_url}/#/s/CODE` (`pages/StockItemPage.svelte`). `StockPrint` = Ersatz-Etiketten mit gleichem Code, ohne Buchung/Historie | Wunsch Nutzer |
 | Druckerstatus | `components/PrinterStatus.svelte`: RFID-Verbrauch (`usedPaper/allPaper`) und Papierformat aus `rfidInfo` (Navigation ab xl + Karte auf der Startseite), nach Druck neu gelesen | |
 | Zeiten | DB speichert UTC; SQLite liefert sie ohne Zeitzone → `schemas.UTCDateTime` hängt UTC an | sonst falsche Ortszeit im Browser |
 | Deployment | `deploy/pve/waidlabel-lxc.sh` (Host, Community-Scripts-Stil, aus exaMaru übernommen), `deploy/install.sh` (idempotent = Update), `update.sh`, `backup.sh`, systemd-Units | |
@@ -41,6 +41,7 @@ Markiert mit `WaidLabel` im Code:
 * `components/dialogs/PrintPreview.svelte`: Props `pages` (Liste `{variables, quantity}`) und
   `onPrinted`; Anzahl je Seite; `applyPictograms` nach `canvasPreprocess`; DPI-Umrechnung (`dpiScale`).
 * `components/dialogs/LabelPropsEditor.svelte`: `dpmm` aus/in LabelProps, mm auf 1 Nachkommastelle, Runden statt Abschneiden.
+* `utils/canvas_preprocess.ts`: QR-/Barcode ohne Inhalt wird ausgeblendet statt als Fehler gezeichnet.
 * `fabric-object/custom_canvas.ts`: `getLabelProps()`. `defaults.ts`: `BUNDLED_FONTS`; FontFamilyPicker nutzt sie.
 * `components/LabelDesigner.svelte`: Props `initialLabel`, `onSave`, `previewVariables`,
   `extraVariables` (eingebetteter Modus: Speichern-Button statt localStorage-Menü, kein Hash-Import);
@@ -66,6 +67,9 @@ Markiert mit `WaidLabel` im Code:
 * `animals` – erlegte Stücke: species, sex (`m`/`w`/NULL), animal_type (Text), harvested_on, hunter, place, dressed_weight_g (aufgebrochen; Eingabe immer in kg)
 * `batches` – Wurst-Chargen: number (eindeutig, fortlaufend ab Setting `batch_start`), produced_on, note
 * `locations` – Lagerorte (`external` = false, `max_age_days` = Alterswarnung) und externe Empfänger (`external` = true, ohne Bestandsführung)
+* `stock_items` – code (6 Zeichen ohne 0/O/1/I/L, eindeutig), kind (`meat`/`sausage`), title, data (`{species, cut, weight_g}` bzw. SausageJobData ohne quantity/amounts), produced_on, animal_id | batch_id (verwendete Stücke/Chargen/Orte lassen sich nicht löschen → 409)
+* `stock_placements` – Menge je Ort (location_id NULL = nicht eingelagert), `since` = liegt dort seit (erstes Einlagern: Produktionsdatum, Umlagern: heute)
+* `stock_moves` – Buchungen `add`/`take`/`move`, Ortsnamen als Text; `undo` löscht die Buchung und stellt `since` wieder her
 * `settings` – key/JSON: `public_url` (Adresse für QR-Codes, leer = aktuelle), `batch_start`, `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data, kinds?}]`,
   `kinds` fehlt = Wild, `["household"]` = Haushalt), `seeded` (nachgetragene Funktionen, s. u.)
 
@@ -77,7 +81,8 @@ neue Funktionen (`FEATURE_TEMPLATES`/`FEATURE_PICTOGRAMS`, z. B. `household`) we
 ## Platzhalter (`frontend/src/app/core/placeholders.ts`)
 
 `{bezeichnung} {tier} {datum} {gewicht} {teilstueck} {gewicht_g} {gewicht_kg} {nr} {sorte}
-{zubereitung} {zutaten} {anzahl}`, Haushalt `{inhalt} {zusatz} {abfuellung} {mhd} {datumszeile}`
+{zubereitung} {zutaten} {anzahl}`, Lager `{code} {qr}` (Vorschau: Code `MUSTER`), Fleisch `{wildtyp} {erlegedatum} {erleger} {erlegeort}`,
+Wurst `{charge}` („Charge #5“) `{chargennr}`, Haushalt `{inhalt} {zusatz} {abfuellung} {mhd} {datumszeile}`
 (`{datumszeile}` = „Abgefüllt: 12/2026 · MHD: 06/2027“, nur befüllte Teile) + Betriebsfelder (`settings.business_fields`) + niimblue `{dt|FORMAT}`.
 Gewicht: Eingabe `885`, `885 g`, `1,24 kg`, `1,24` (= kg); Ausgabe < 1 kg in g, sonst kg.
 
