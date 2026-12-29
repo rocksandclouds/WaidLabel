@@ -9,6 +9,7 @@
   type Tab = Exclude<MasterKind, "sausage_style"> | "pictograms";
   const TABS: [Tab, string][] = [
     ["species", "Tierarten"],
+    ["animal_type", "Wildtypen"],
     ["cut", "Zuschnitte"],
     ["sausage_type", "Wurstsorten"],
     ["household_item", "Haushalt"],
@@ -22,7 +23,12 @@
   let newGroup = $state("");
 
   /** Bereiche mit Gruppen (gliedern die Schnellauswahl im Wizard) */
-  const grouped = $derived(tab === "cut" || tab === "household_item");
+  const grouped = $derived(tab === "cut" || tab === "household_item" || tab === "animal_type");
+  const GROUP_HINT: Partial<Record<Tab, string>> = {
+    cut: "Gruppe (z. B. Keule)",
+    household_item: "Gruppe (z. B. Backen)",
+    animal_type: "Tierart (z. B. Reh)",
+  };
   const groups = $derived([...new Set(items.map((i) => i.group).filter(Boolean))] as string[]);
 
   const load = async () => {
@@ -162,7 +168,7 @@
   <form class="input-group mb-3" onsubmit={add}>
     <input class="form-control" placeholder="Neuer Eintrag" bind:value={newName} />
     {#if grouped}
-      <input class="form-control" placeholder={tab === "cut" ? "Gruppe (z. B. Keule)" : "Gruppe (z. B. Backen)"} list="item-groups" bind:value={newGroup} />
+      <input class="form-control" placeholder={GROUP_HINT[tab]} list="item-groups" bind:value={newGroup} />
       <datalist id="item-groups">{#each groups as g (g)}<option value={g}></option>{/each}</datalist>
     {/if}
     <button class="btn btn-success" disabled={!newName.trim()}><MdIcon icon="add" /> Hinzufügen</button>

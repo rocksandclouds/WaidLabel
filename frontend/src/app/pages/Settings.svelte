@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import MdIcon from "$/components/basic/MdIcon.svelte";
+  import StockSettings from "../components/StockSettings.svelte";
   import AssetsManager from "../components/AssetsManager.svelte";
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
@@ -44,6 +45,8 @@
     <AssetsManager />
   </div>
 </div>
+
+<StockSettings />
 
 <div class="card mb-4">
   <div class="card-header fw-semibold">Individuelle Platzhalter</div>

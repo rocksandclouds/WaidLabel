@@ -6,14 +6,16 @@ from fastapi.staticfiles import StaticFiles
 
 from .. import __version__
 from ..config import get_settings
-from . import routes_assets, routes_history, routes_master, routes_settings, routes_templates
+from . import (
+    routes_assets, routes_history, routes_master, routes_settings, routes_stock, routes_templates,
+)
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title="WaidLabel", version=__version__, docs_url="/api/docs", openapi_url="/api/openapi.json")
 
-    for module in (routes_master, routes_templates, routes_history, routes_settings, routes_assets):
+    for module in (routes_master, routes_templates, routes_history, routes_settings, routes_assets, routes_stock):
         app.include_router(module.router)
 
     @app.get("/api/health")

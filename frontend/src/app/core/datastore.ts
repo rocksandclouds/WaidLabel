@@ -1,7 +1,7 @@
 import type { ExportedLabelTemplate } from "$/types";
 import type {
-  AppSettings, LabelKind, MasterItem, MasterItemInput, MasterKind, PrintJob, PrintJobInput, TemplateFull,
-  TemplateKind, TemplateSummary,
+  Animal, AnimalInput, AppSettings, Batch, BatchInput, LabelKind, MasterItem, MasterItemInput, MasterKind, PrintJob, PrintJobInput, StorageLocation,
+  StorageLocationInput, TemplateFull, TemplateKind, TemplateSummary,
 } from "./types";
 
 /**
@@ -45,6 +45,26 @@ export interface DataStore {
   getAssets<T>(kind: AssetKind): Promise<T[]>;
   saveAssets<T>(kind: AssetKind, items: T[]): Promise<T[]>;
   restorePictograms<T>(): Promise<T[]>;
+
+  /** erlegte Stücke, neueste zuerst */
+  listAnimals(): Promise<Animal[]>;
+  createAnimal(animal: AnimalInput): Promise<Animal>;
+  updateAnimal(id: number, animal: AnimalInput): Promise<Animal>;
+  deleteAnimal(id: number): Promise<void>;
+
+  /** Wurst-Chargen, höchste Nummer zuerst */
+  listBatches(): Promise<Batch[]>;
+  nextBatchNumber(): Promise<number>;
+  createBatch(batch: BatchInput): Promise<Batch>;
+  updateBatch(id: number, batch: BatchInput): Promise<Batch>;
+  deleteBatch(id: number): Promise<void>;
+
+  /** Lagerorte, danach externe Empfänger */
+  listLocations(): Promise<StorageLocation[]>;
+  createLocation(location: StorageLocationInput): Promise<StorageLocation>;
+  updateLocation(id: number, location: StorageLocationInput): Promise<StorageLocation>;
+  deleteLocation(id: number): Promise<void>;
+  reorderLocations(ids: number[]): Promise<void>;
 }
 
 export type AssetKind = "fonts" | "icons" | "pictograms";
@@ -119,6 +139,24 @@ export class HttpDataStore implements DataStore {
   getAssets = <T>(kind: AssetKind) => this.req<T[]>("GET", `/assets/${kind}`);
   saveAssets = <T>(kind: AssetKind, items: T[]) => this.req<T[]>("PUT", `/assets/${kind}`, items);
   restorePictograms = <T>() => this.req<T[]>("POST", "/assets/pictograms/restore-defaults");
+
+  listAnimals = () => this.req<Animal[]>("GET", "/animals");
+  createAnimal = (animal: AnimalInput) => this.req<Animal>("POST", "/animals", animal);
+  updateAnimal = (id: number, animal: AnimalInput) => this.req<Animal>("PUT", `/animals/${id}`, animal);
+  deleteAnimal = (id: number) => this.req<void>("DELETE", `/animals/${id}`);
+
+  listBatches = () => this.req<Batch[]>("GET", "/batches");
+  nextBatchNumber = async () => (await this.req<{ number: number }>("GET", "/batches/next-number")).number;
+  createBatch = (batch: BatchInput) => this.req<Batch>("POST", "/batches", batch);
+  updateBatch = (id: number, batch: BatchInput) => this.req<Batch>("PUT", `/batches/${id}`, batch);
+  deleteBatch = (id: number) => this.req<void>("DELETE", `/batches/${id}`);
+
+  listLocations = () => this.req<StorageLocation[]>("GET", "/locations");
+  createLocation = (location: StorageLocationInput) => this.req<StorageLocation>("POST", "/locations", location);
+  updateLocation = (id: number, location: StorageLocationInput) =>
+    this.req<StorageLocation>("PUT", `/locations/${id}`, location);
+  deleteLocation = (id: number) => this.req<void>("DELETE", `/locations/${id}`);
+  reorderLocations = (ids: number[]) => this.req<void>("POST", "/locations/reorder", { ids });
 }
 
 export const store: DataStore = new HttpDataStore();

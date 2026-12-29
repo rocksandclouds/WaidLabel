@@ -1,5 +1,14 @@
 # Changelog
 
+## Unveröffentlicht
+
+### Lagerverwaltung (Grundlage)
+- Neuer Bereich **Lager** mit **Strecke** (erlegte Stücke: Wildart, Typ, Geschlecht, Erlegedatum, Erleger, Erlegeort,
+  Gewicht aufgebrochen; nach Jagdjahr gruppiert), **Chargen** (fortlaufende Nummer je Wursttag) und **Lagerorten**
+  mit Alterswarnung sowie externen Empfängern ohne Bestandsführung
+- Stammdaten-Reiter **Wildtypen** (Kitz, Schmalreh, Überläufer … je Tierart)
+- Einstellungen: Adresse für QR-Codes und erste Chargennummer
+
 ## v1.2.2 – 2026-12-13
 
 ### Piktogramme

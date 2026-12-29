@@ -12,6 +12,7 @@
   import MeatWizard from "$/app/pages/MeatWizard.svelte";
   import Recipes from "$/app/pages/Recipes.svelte";
   import SausageWizard from "$/app/pages/SausageWizard.svelte";
+  import Stock from "$/app/pages/Stock.svelte";
   import Settings from "$/app/pages/Settings.svelte";
   import TemplateEditor from "$/app/pages/TemplateEditor.svelte";
   import Templates from "$/app/pages/Templates.svelte";
@@ -29,6 +30,7 @@
     ["/fleisch", "Wildfleisch", "meat"],
     ["/bratwurst", "Bratwurst", "sausage"],
     ["/haushalt", "Haushalt", "household"],
+    ["/lager", "Lager", "inventory_2"],
     ["/rezepte", "Rezepte", "menu_book"],
     ["/historie", "Historie", "history"],
     ["/templates", "Templates", "label"],
@@ -90,6 +92,8 @@
       <SausageWizard />
     {:else if path === "/haushalt"}
       <HouseholdWizard />
+    {:else if path === "/lager" || path.startsWith("/lager/")}
+      <Stock />
     {:else if path === "/rezepte"}
       <Recipes />
     {:else if path === "/historie"}

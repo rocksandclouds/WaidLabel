@@ -24,6 +24,8 @@ def _read(db: Session) -> SettingsOut:
     return SettingsOut(
         business_fields=_value(db, "business_fields", BUSINESS_FIELDS),
         print_defaults=_value(db, "print_defaults", PRINT_DEFAULTS),
+        public_url=_value(db, "public_url", ""),
+        batch_start=_value(db, "batch_start", 1),
     )
 
 
@@ -44,5 +46,9 @@ def put_settings(body: SettingsIn, db: Session = Depends(get_db)):
         db.merge(Setting(key="business_fields", value=[f.model_dump() for f in body.business_fields]))
     if body.print_defaults is not None:
         db.merge(Setting(key="print_defaults", value=body.print_defaults))
+    if body.public_url is not None:
+        db.merge(Setting(key="public_url", value=body.public_url))
+    if body.batch_start is not None:
+        db.merge(Setting(key="batch_start", value=body.batch_start))
     db.commit()
     return _read(db)

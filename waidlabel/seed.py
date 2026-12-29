@@ -10,7 +10,7 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .models import MasterItem, Setting, Template
+from .models import Location, MasterItem, Setting, Template
 
 SPECIES = [
     "Reh", "Rotwild", "Damwild", "Sikawild", "Muffelwild", "Gamswild", "Wildschwein",
@@ -121,6 +121,19 @@ HOUSEHOLD_ITEMS = [
         "Mandeln", "Haselnüsse", "Walnüsse", "Sonnenblumenkerne", "Kürbiskerne", "Leinsamen", "Sesam")),
 ]
 
+# Typen/Altersklassen erlegter Stücke: (Wildart = Gruppe, Name)
+ANIMAL_TYPES = [
+    *(("Reh", n) for n in ("Kitz", "Schmalreh", "Ricke", "Jährlingsbock", "Bock")),
+    *((art, n) for art in ("Rotwild", "Damwild", "Sikawild")
+      for n in ("Kalb", "Schmaltier", "Alttier", "Schmalspießer", "Hirsch")),
+    *(("Muffelwild", n) for n in ("Lamm", "Schmalschaf", "Schaf", "Jährlingswidder", "Widder")),
+    *(("Gamswild", n) for n in ("Kitz", "Jährling", "Geiß", "Bock")),
+    *(("Wildschwein", n) for n in ("Frischling", "Überläufer", "Bache", "Keiler")),
+]
+
+# Lagerorte: (Name, Alterswarnung in Tagen)
+LOCATIONS = [("Kühlschrank", 5), ("Gefriertruhe", 365)]
+
 # Startwerte je Bereich: (Gruppe, Name, Rezept)
 MASTER_DEFAULTS: dict[str, list[tuple[str | None, str, list[dict] | None]]] = {
     "species": [(None, n, None) for n in SPECIES],
@@ -128,6 +141,7 @@ MASTER_DEFAULTS: dict[str, list[tuple[str | None, str, list[dict] | None]]] = {
     "sausage_type": [(None, n, None) for n in SAUSAGE_TYPES],
     "sausage_style": [(None, n, r) for n, r in SAUSAGE_STYLES],
     "household_item": [(g, n, None) for g, n in HOUSEHOLD_ITEMS],
+    "animal_type": [(g, n, None) for g, n in ANIMAL_TYPES],
 }
 
 # Freie Felder für alle Labels (Platzhalter = key)
@@ -440,6 +454,12 @@ def seed(db: Session) -> dict[str, int]:
                 row.value = [*row.value, *extra]
                 added["pictograms"] = len(extra)
         done.append(feature)
+    if "locations" not in done:
+        if _empty(db, Location):
+            for i, (name, days) in enumerate(LOCATIONS):
+                db.add(Location(name=name, external=False, max_age_days=days, sort=i * 10, active=True))
+            added["locations"] = len(LOCATIONS)
+        done.append("locations")
     if seeded is None:
         db.add(Setting(key="seeded", value=done))
     else:

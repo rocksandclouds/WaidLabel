@@ -4,7 +4,7 @@ from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Tex
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 # Stammdaten-Arten (master_items.kind)
-MASTER_KINDS = ("species", "cut", "sausage_type", "sausage_style", "household_item")
+MASTER_KINDS = ("species", "cut", "sausage_type", "sausage_style", "household_item", "animal_type")
 # Einsatzzweck eines Templates / Art eines Druckauftrags
 LABEL_KINDS = ("meat", "sausage", "household")
 TEMPLATE_KINDS = (*LABEL_KINDS, "any")
@@ -79,6 +79,51 @@ class PrintJob(Base):
         ForeignKey("print_jobs.id", ondelete="SET NULL"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class Animal(Base):
+    """Erlegtes Stück (Strecke): Herkunft der Wildfleisch-Packungen."""
+
+    __tablename__ = "animals"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    species: Mapped[str] = mapped_column(String(200))
+    # Geschlecht: "m", "w" oder unbekannt (NULL)
+    sex: Mapped[str | None] = mapped_column(String(1), nullable=True)
+    # Altersklasse/Typ (z. B. Kitz, Schmalreh, Jährlingsbock), Vorschläge aus Stammdaten `animal_type`
+    animal_type: Mapped[str] = mapped_column(String(100), default="")
+    harvested_on: Mapped[str] = mapped_column(String(10), index=True)
+    hunter: Mapped[str] = mapped_column(String(200), default="")
+    place: Mapped[str] = mapped_column(String(200), default="")
+    # Gewicht aufgebrochen in g
+    dressed_weight_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Batch(Base):
+    """Wurst-Charge (ein Wursttag, kann mehrere Produkte enthalten)."""
+
+    __tablename__ = "batches"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[int] = mapped_column(Integer, unique=True)
+    produced_on: Mapped[str] = mapped_column(String(10), index=True)
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Location(Base):
+    """Lagerort (`external` = False) oder externer Empfänger ohne Bestandsführung (`external` = True)."""
+
+    __tablename__ = "locations"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    external: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Alterswarnung nach so vielen Tagen (NULL = keine); bei externen Empfängern immer NULL
+    max_age_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    sort: Mapped[int] = mapped_column(Integer, default=0)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 class Setting(Base):

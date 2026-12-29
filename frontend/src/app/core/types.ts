@@ -2,7 +2,7 @@ import type { ExportedLabelTemplate } from "$/types";
 
 export type LabelKind = "meat" | "sausage" | "household";
 export type TemplateKind = LabelKind | "any";
-export type MasterKind = "species" | "cut" | "sausage_type" | "sausage_style" | "household_item";
+export type MasterKind = "species" | "cut" | "sausage_type" | "sausage_style" | "household_item" | "animal_type";
 
 export interface MasterItem {
   id: number;
@@ -60,6 +60,55 @@ export interface BusinessField {
 export interface AppSettings {
   business_fields: BusinessField[];
   print_defaults: Record<string, unknown>;
+  /** Adresse für QR-Codes ("" = Adresse, unter der die App gerade geöffnet ist) */
+  public_url: string;
+  /** Nummer der ersten Wurst-Charge */
+  batch_start: number;
+}
+
+export type Sex = "m" | "w";
+
+/** Erlegtes Stück (Strecke) */
+export interface AnimalInput {
+  species: string;
+  sex: Sex | null;
+  animal_type: string;
+  /** YYYY-MM-DD */
+  harvested_on: string;
+  hunter: string;
+  place: string;
+  /** Gewicht aufgebrochen in g */
+  dressed_weight_g: number | null;
+}
+
+export interface Animal extends AnimalInput {
+  id: number;
+}
+
+/** Wurst-Charge (ein Wursttag); number null = nächste freie Nummer */
+export interface BatchInput {
+  number: number | null;
+  produced_on: string;
+  note: string;
+}
+
+export interface Batch extends BatchInput {
+  id: number;
+  number: number;
+}
+
+/** Lagerort oder externer Empfänger (ohne Bestandsführung) */
+export interface StorageLocationInput {
+  name: string;
+  external: boolean;
+  /** Alterswarnung nach so vielen Tagen, null = keine */
+  max_age_days: number | null;
+  active: boolean;
+}
+
+export interface StorageLocation extends StorageLocationInput {
+  id: number;
+  sort: number;
 }
 
 /** Eine Zeile im Wildfleisch-Wizard */

@@ -1,12 +1,13 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from typing import Annotated, Any, Literal
+from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 # SQLite speichert Zeitstempel ohne Zeitzone; gespeichert wird immer UTC (models.utcnow)
 UTCDateTime = Annotated[datetime, AfterValidator(lambda v: v if v.tzinfo else v.replace(tzinfo=timezone.utc))]
 
-MasterKind = Literal["species", "cut", "sausage_type", "sausage_style", "household_item"]
+MasterKind = Literal["species", "cut", "sausage_type", "sausage_style", "household_item", "animal_type"]
 LabelKind = Literal["meat", "sausage", "household"]
 TemplateKind = Literal["meat", "sausage", "household", "any"]
 
@@ -129,6 +130,81 @@ class PrintJobPage(BaseModel):
     total: int
 
 
+def _iso_date(v: str) -> str:
+    try:
+        return date.fromisoformat(v).isoformat()
+    except ValueError as e:
+        raise ValueError("Datum muss JJJJ-MM-TT sein") from e
+
+
+IsoDate = Annotated[str, AfterValidator(_iso_date)]
+Trimmed = Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]
+
+
+class AnimalIn(BaseModel):
+    species: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    sex: Literal["m", "w"] | None = None
+    animal_type: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = ""
+    harvested_on: IsoDate
+    hunter: Trimmed = ""
+    place: Trimmed = ""
+    dressed_weight_g: int | None = Field(default=None, gt=0, le=1_000_000)
+
+
+class AnimalOut(AnimalIn, ORM):
+    id: int
+
+
+class BatchIn(BaseModel):
+    # leer beim Anlegen = nächste freie Nummer
+    number: int | None = Field(default=None, ge=1, le=1_000_000)
+    produced_on: IsoDate
+    note: Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)] = ""
+
+
+class BatchOut(ORM):
+    id: int
+    number: int
+    produced_on: str
+    note: str
+
+
+class NextNumber(BaseModel):
+    number: int
+
+
+class LocationIn(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    external: bool = False
+    max_age_days: int | None = Field(default=None, ge=1, le=36500)
+    active: bool = True
+
+    @model_validator(mode="after")
+    def _external_without_age(self):
+        if self.external:
+            self.max_age_days = None
+        return self
+
+
+class LocationOut(ORM):
+    id: int
+    name: str
+    external: bool
+    max_age_days: int | None
+    sort: int
+    active: bool
+
+
+def _public_url(v: str) -> str:
+    v = v.strip().rstrip("/")
+    if not v:
+        return ""
+    parts = urlsplit(v)
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.query or parts.fragment:
+        raise ValueError("Adresse muss mit https:// beginnen, z. B. https://waidlabel.example.de")
+    return v
+
+
 class BusinessField(BaseModel):
     key: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")
     label: str = ""
@@ -138,8 +214,14 @@ class BusinessField(BaseModel):
 class SettingsOut(BaseModel):
     business_fields: list[BusinessField]
     print_defaults: dict[str, Any]
+    # Adresse für QR-Codes ("" = Adresse, unter der die App gerade geöffnet ist)
+    public_url: str
+    # Nummer der ersten Wurst-Charge (danach fortlaufend)
+    batch_start: int
 
 
 class SettingsIn(BaseModel):
     business_fields: list[BusinessField] | None = None
     print_defaults: dict[str, Any] | None = None
+    public_url: Annotated[str, Field(max_length=200), AfterValidator(_public_url)] | None = None
+    batch_start: int | None = Field(default=None, ge=1, le=1_000_000)

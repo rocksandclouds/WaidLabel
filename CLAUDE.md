@@ -30,6 +30,7 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Icons | Menü-Icons Fleisch/Bratwurst/Haushalt: `components/FoodIcon.svelte` (game-icons.net, CC BY 3.0); sonst Material Icons (`MdIcon`) | |
 | Verwendungen | `meat`/`sausage`/`household` (+ `any` für Templates); Anzeige/Routen zentral in `core/kinds.ts`, Templates-Seite gruppiert danach | |
 | Haushalt | Wizard `pages/HouseholdWizard.svelte` (`#/haushalt`): Liste `{name, extra, quantity, filled?, best_before?}` (Abfüllung/MHD je Label als `YYYY-MM`, Ausgabe Monat/Jahr, leer = nicht gedruckt), Schnellauswahl aus Stammdaten `household_item` (mit Gruppen) | Behälter/Dosen beschriften |
+| Lager (im Aufbau) | `#/lager/{strecke,chargen,orte}` (`pages/Stock.svelte`, Hilfen `core/stock.ts`, API `routes_stock.py`). Wildfleisch: Packung ↔ erlegtes Stück; Wurst: Charge = ein Wursttag mit mehreren Produkten, **kein** Bezug zum Stück; Haushalt nicht im Lager. Strecke gruppiert nach Jagdjahr (1.4.–31.3.) | Wunsch Nutzer |
 | Druckerstatus | `components/PrinterStatus.svelte`: RFID-Verbrauch (`usedPaper/allPaper`) und Papierformat aus `rfidInfo` (Navigation ab xl + Karte auf der Startseite), nach Druck neu gelesen | |
 | Zeiten | DB speichert UTC; SQLite liefert sie ohne Zeitzone → `schemas.UTCDateTime` hängt UTC an | sonst falsche Ortszeit im Browser |
 | Deployment | `deploy/pve/waidlabel-lxc.sh` (Host, Community-Scripts-Stil, aus exaMaru übernommen), `deploy/install.sh` (idempotent = Update), `update.sh`, `backup.sh`, systemd-Units | |
@@ -52,7 +53,7 @@ Markiert mit `WaidLabel` im Code:
 
 ## Datenmodell (`waidlabel/models.py`)
 
-* `master_items` – kind (`species`/`cut`/`sausage_type`/`sausage_style`/`household_item`), name, sort, active, group (Gruppe bei Zuschnitt/Haushalt),
+* `master_items` – kind (`species`/`cut`/`sausage_type`/`sausage_style`/`household_item`/`animal_type`), name, sort, active, group (Gruppe bei Zuschnitt/Haushalt, Tierart bei `animal_type`),
   recipe (nur Zubereitungen: JSON `[{name, grams|null, show_percent, label_group|null, fat_percent|null}]` in g
   **je 1 kg** Wurstmasse, `{sorte}` = Wurstsorte; gepflegt auf der Seite **Rezepte** (`pages/Recipes.svelte`, inkl. Rechner),
   nicht unter Stammdaten)
@@ -62,7 +63,10 @@ Markiert mit `WaidLabel` im Code:
   * sausage: `{sausage_type, sausage_style, title, ingredients, weight, quantity, amounts?}`
     (`amounts` = Mengen der Charge, Zeilen wie im Rezept, aus dem Mengen-Schritt)
   * household: `{items: [{name, extra, quantity, filled?, best_before?}]}` (production_date leer)
-* `settings` – key/JSON: `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data, kinds?}]`,
+* `animals` – erlegte Stücke: species, sex (`m`/`w`/NULL), animal_type (Text), harvested_on, hunter, place, dressed_weight_g (aufgebrochen; Eingabe immer in kg)
+* `batches` – Wurst-Chargen: number (eindeutig, fortlaufend ab Setting `batch_start`), produced_on, note
+* `locations` – Lagerorte (`external` = false, `max_age_days` = Alterswarnung) und externe Empfänger (`external` = true, ohne Bestandsführung)
+* `settings` – key/JSON: `public_url` (Adresse für QR-Codes, leer = aktuelle), `batch_start`, `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data, kinds?}]`,
   `kinds` fehlt = Wild, `["household"]` = Haushalt), `seeded` (nachgetragene Funktionen, s. u.)
 
 Seeds (`waidlabel/seed.py`, `MASTER_DEFAULTS`, `DEFAULT_TEMPLATES`: 50×30 und 50×70 quer mit Druckrichtung `left`, Haushalt nur 50×30) nur in leere Bereiche;
@@ -101,7 +105,7 @@ einsortiert). `fatContent` = Σ Gramm·Fett%/100 (nur Zeilen mit `fat_percent`, 
 
 ```
 waidlabel/            config, db, models, schemas, seed, backup, cli, migrations/, pictograms/
-  web/                app.py (SPA + /api), routes_{master,templates,history,settings,assets}.py
+  web/                app.py (SPA + /api), routes_{master,templates,history,settings,assets,stock}.py
 frontend/src/         niimblue (vendored) + app/ (WaidLabel: core/, pages/, components/, app.scss)
 deploy/               install.sh, build-frontend.sh, update.sh (git oder GitHub-Archiv), backup.sh, waidlabel-cli.sh, systemd/, pve/
 tools/                logos.py, textpath.py, fonts/ (Josefin Sans TTF), Pfad-Bausteine (Gehörn, Rehkopf)
