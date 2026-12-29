@@ -30,6 +30,7 @@
 		"dayjs": "^1.11.21",
 		"fabric": "^7.4.0",
 		"jsbarcode": "^3.12.3",
+		"jsqr": "^1.4.0",
 		"material-icons": "^1.13.14",
 		"pdfjs-dist": "^6.2.108",
 		"qrcode-generator": "2.0.4",

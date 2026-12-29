@@ -241,3 +241,10 @@ export interface PrintJobInput {
   label_count: number;
   reprint_of?: number | null;
 }
+
+/** Ergebnis einer Inventur in Packungen */
+export interface InventoryResult {
+  missing: number;
+  moved: number;
+  added: number;
+}

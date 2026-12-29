@@ -2,7 +2,7 @@ from datetime import date, datetime, timezone
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 # SQLite speichert Zeitstempel ohne Zeitzone; gespeichert wird immer UTC (models.utcnow)
 UTCDateTime = Annotated[datetime, AfterValidator(lambda v: v if v.tzinfo else v.replace(tzinfo=timezone.utc))]
@@ -195,8 +195,11 @@ class LocationOut(ORM):
     active: bool
 
 
+# Großschreibung vor der Prüfung (StringConstraints(to_upper) prüft das Muster vorher)
 StockCode = Annotated[
-    str, StringConstraints(strip_whitespace=True, to_upper=True, pattern=r"^[2-9A-HJKMNP-Z]{6}$")
+    str,
+    BeforeValidator(lambda v: v.strip().upper() if isinstance(v, str) else v),
+    StringConstraints(pattern=r"^[2-9A-HJKMNP-Z]{6}$"),
 ]
 
 
@@ -276,6 +279,20 @@ class MoveIn(BaseModel):
     from_id: int | None = None
     to_id: int | None = None
     quantity: int = Field(ge=1, le=10_000)
+
+
+class InventoryIn(BaseModel):
+    """Gezählte Mengen an einem Lagerort; nicht genannte Codes gelten dort als fehlend."""
+
+    location_id: int
+    counts: dict[StockCode, Annotated[int, Field(ge=0, le=10_000)]]
+
+
+class InventoryOut(BaseModel):
+    # Packungen: ausgebucht (fehlen), von woanders hierher umgebucht, zusätzlich gefunden
+    missing: int
+    moved: int
+    added: int
 
 
 def _public_url(v: str) -> str:

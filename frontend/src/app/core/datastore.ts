@@ -1,7 +1,7 @@
 import type { ExportedLabelTemplate } from "$/types";
 import { setPublicUrl } from "./stock";
 import type {
-  Animal, AnimalInput, AppSettings, Batch, BatchInput, LabelKind, MasterItem, MasterItemInput, MasterKind, PrintJob, PlacementInput, PrintJobInput, StockItem,
+  Animal, AnimalInput, AppSettings, Batch, BatchInput, InventoryResult, LabelKind, MasterItem, MasterItemInput, MasterKind, PrintJob, PlacementInput, PrintJobInput, StockItem,
   StockItemDetail, StockItemInput, StorageLocation,
   StorageLocationInput, TemplateFull, TemplateKind, TemplateSummary,
 } from "./types";
@@ -79,6 +79,8 @@ export interface DataStore {
   moveStock(code: string, from: number | null, to: number | null, quantity: number): Promise<StockItemDetail>;
   undoStockMove(moveId: number): Promise<StockItemDetail>;
   deleteStockItem(code: string): Promise<void>;
+  /** Bestand eines Orts auf die gezählten Mengen (je Code) setzen */
+  saveInventory(locationId: number, counts: Record<string, number>): Promise<InventoryResult>;
 }
 
 export type AssetKind = "fonts" | "icons" | "pictograms";
@@ -194,6 +196,8 @@ export class HttpDataStore implements DataStore {
   moveStock = (code: string, from: number | null, to: number | null, quantity: number) =>
     this.req<StockItemDetail>("POST", `/stock/${encodeURIComponent(code)}/move`, { from_id: from, to_id: to, quantity });
   undoStockMove = (moveId: number) => this.req<StockItemDetail>("POST", `/stock/moves/${moveId}/undo`);
+  saveInventory = (locationId: number, counts: Record<string, number>) =>
+    this.req<InventoryResult>("POST", "/stock/inventory", { location_id: locationId, counts });
   deleteStockItem = (code: string) => this.req<void>("DELETE", `/stock/${encodeURIComponent(code)}`);
 }
 

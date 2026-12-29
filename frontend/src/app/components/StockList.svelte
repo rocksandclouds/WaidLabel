@@ -103,7 +103,9 @@
 
 <div class="d-flex flex-wrap gap-2 mb-2">
   <input class="form-control flex-grow-1" style="flex-basis: 12rem; width: auto" placeholder="Suchen oder Code …" aria-label="Suchen" bind:value={q} />
-  <a class="btn btn-outline-success" href="#/lager/neu"><MdIcon icon="add" /> Von Hand erfassen</a>
+  <a class="btn btn-success" href="#/scan"><MdIcon icon="qr_code_scanner" /> Scannen</a>
+  <a class="btn btn-outline-secondary" href="#/inventur"><MdIcon icon="fact_check" /> Inventur</a>
+  <a class="btn btn-outline-secondary" href="#/lager/neu"><MdIcon icon="add" /> Von Hand erfassen</a>
 </div>
 <div class="d-flex flex-wrap gap-2 mb-3">
   <div class="btn-group">

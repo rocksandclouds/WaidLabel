@@ -188,6 +188,36 @@ def test_first_storage_keeps_production_date(client):
     assert item["placements"] == [{"location_id": loc["Gefriertruhe"], "quantity": 1, "since": "2026-12-01"}]
 
 
+def test_inventory(client):
+    loc, _, batch = _setup(client)
+    truhe, kuehl, freund = loc["Gefriertruhe"], loc["Kühlschrank"], loc["Freund"]
+    client.post("/api/stock/book", json={"items": [
+        _meat("AAAAAA", None, truhe), _meat("BBBBBB", None, truhe), _meat("CCCCCC", None, kuehl),
+        _meat("DDDDDD", None, freund), _meat("EEEEEE", None, truhe),
+        _sausage("FFFFFF", batch, (truhe, 9), (freund, 11), (kuehl, 1)),
+    ]})
+    client.post("/api/stock/EEEEEE/take", json={"location_id": truhe, "quantity": 1})
+    # A da, B fehlt, C lag falsch, D zurückbekommen, E war doch noch da, Wurst: 2 mehr als gebucht (1 aus dem Kühlschrank)
+    counts = {"AAAAAA": 1, "cccccc": 1, "DDDDDD": 1, "EEEEEE": 1, "FFFFFF": 11}
+    r = client.post("/api/stock/inventory", json={"location_id": truhe, "counts": counts})
+    assert r.json() == {"missing": 1, "moved": 3, "added": 2}
+    got = {i["code"]: _qty(i) for i in client.get("/api/stock", params={"include_empty": True}).json()}
+    assert got == {"AAAAAA": {truhe: 1}, "BBBBBB": {}, "CCCCCC": {truhe: 1}, "DDDDDD": {truhe: 1},
+                   "EEEEEE": {truhe: 1}, "FFFFFF": {truhe: 11, freund: 11}}
+    move = client.get("/api/stock/BBBBBB").json()["moves"][0]
+    assert (move["action"], move["to_name"]) == ("take", "Inventur")
+    assert _qty(client.post(f"/api/stock/moves/{move['id']}/undo").json()) == {truhe: 1}
+
+    # zweimal dieselbe Zählung ändert nichts mehr
+    same = {**counts, "BBBBBB": 1}
+    r = client.post("/api/stock/inventory", json={"location_id": truhe, "counts": same})
+    assert r.json() == {"missing": 0, "moved": 0, "added": 0}
+    for bad, status in (({"AAAAAA": 2}, 422), ({"ZZZZZZ": 1}, 404), ({"AAAAAA": -1}, 422)):
+        assert client.post("/api/stock/inventory", json={"location_id": truhe, "counts": bad}).status_code == status
+    assert client.post("/api/stock/inventory", json={"location_id": freund, "counts": {}}).status_code == 422
+    assert len(client.get("/api/stock").json()) == 6  # abgelehnte Zählungen ändern nichts
+
+
 def test_migration_stock_base(tmp_path):
     """0004 → 0005: neue Tabellen, vorhandene Daten bleiben unverändert."""
     from alembic import command

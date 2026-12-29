@@ -59,6 +59,8 @@
   };
 
   const moveText = (m: StockMove): string => {
+    if (m.action === "add" && m.from_name) return `${m.quantity} × bei ${m.from_name} gefunden: ${m.to_name}`;
+    if (m.action === "take" && m.to_name) return `${m.quantity} × fehlt bei ${m.to_name}: ${m.from_name}`;
     if (m.action === "add") return `${m.quantity} × eingebucht: ${m.to_name || "nicht eingelagert"}`;
     if (m.action === "take") return `${m.quantity} × entnommen: ${m.from_name || "nicht eingelagert"}`;
     return `${m.quantity} × ${m.from_name || "nicht eingelagert"} → ${m.to_name || "nicht eingelagert"}`;

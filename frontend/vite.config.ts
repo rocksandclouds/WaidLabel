@@ -52,6 +52,8 @@ export default defineConfig({
               id.includes("@capacitor/share")
             ) {
               return "lib.2.cap";
+            } else if (id.includes("jsqr")) {
+              return "lib.2.qr"; // WaidLabel: wird erst mit der Kamera geladen
             } else if (id.includes("zod")) {
               return "lib.2.zod";
             } else if (id.includes("@mmote/niimbluelib")) {

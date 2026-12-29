@@ -29,7 +29,7 @@
   <p class="text-secondary mb-0">Wizard starten – oder unten einen früheren Auftrag erneut drucken.</p>
 </div>
 
-<div class="row g-3 mb-5">
+<div class="row g-3 mb-3">
   <div class="col-md-6 col-xl-4">
     <a class="wl-tile card text-decoration-none h-100 meat" href="#/fleisch">
       <div class="card-body">
@@ -66,6 +66,11 @@
       </div>
     </a>
   </div>
+</div>
+
+<div class="d-flex gap-3 mb-5">
+  <a class="btn btn-lg btn-outline-secondary flex-fill" href="#/scan"><MdIcon icon="qr_code_scanner" /> Scannen</a>
+  <a class="btn btn-lg btn-outline-secondary flex-fill" href="#/lager"><MdIcon icon="inventory_2" /> Lager</a>
 </div>
 
 <div class="d-flex align-items-center mb-2">

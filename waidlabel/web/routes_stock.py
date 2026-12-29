@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import Animal, Batch, Location, Setting, StockItem, StockMove, StockPlacement
 from ..schemas import (
-    AnimalIn, AnimalOut, BatchIn, BatchOut, CodesIn, CodesOut, IdsIn, LocationIn, LocationOut, MoveIn, NextNumber,
+    AnimalIn, AnimalOut, BatchIn, BatchOut, CodesIn, CodesOut, IdsIn, InventoryIn, InventoryOut, LocationIn, LocationOut, MoveIn, NextNumber,
     StockBookIn, StockBookOut, StockItemDetail, StockItemIn, StockItemOut, TakeIn,
 )
 from .routes_history import add_job
@@ -299,6 +299,58 @@ def undo(move_id: int, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(item)
     return item
+
+
+INVENTORY = "Inventur"
+
+
+@router.post("/stock/inventory", response_model=InventoryOut)
+def inventory(body: InventoryIn, db: Session = Depends(get_db)):
+    """Bestand eines Lagerorts auf die gezählten Mengen setzen."""
+    loc = _location(db, body.location_id)
+    if loc.external:
+        raise HTTPException(422, "Bei externen Empfängern wird kein Bestand geführt")
+    here = db.scalars(select(StockItem).where(StockItem.placements.any(StockPlacement.location_id == loc.id))).all()
+    items = {i.code: i for i in here}
+    for code in body.counts:
+        items.setdefault(code, _item(db, code))
+    result = InventoryOut(missing=0, moved=0, added=0)
+    today = date.today().isoformat()
+
+    for code, item in items.items():
+        counted = body.counts.get(code, 0)
+        if item.kind == "meat" and counted > 1:
+            raise HTTPException(422, f"Code {code} gehört zu genau einer Packung")
+        booked = sum(p.quantity for p in item.placements if p.location_id == loc.id)
+        if counted < booked:
+            diff = booked - counted
+            since = _take(item, loc.id, diff)
+            _log(item, "take", diff, loc, None, since)
+            item.moves[-1].to_name = INVENTORY
+            result.missing += diff
+        extra = counted - booked
+        # zu viel: zuerst von anderen Orten umbuchen (Wurst nicht von Externen, der Code ist nicht eindeutig) …
+        for p in list(item.placements):
+            src = _location(db, p.location_id)
+            if extra <= 0:
+                break
+            if p.location_id == loc.id or (src is not None and src.external and item.kind == "sausage"):
+                continue
+            n = min(extra, p.quantity)
+            since = _take(item, p.location_id, n)
+            db.flush()
+            _put(item, loc.id, n, since if src is None else today)
+            _log(item, "move", n, src, loc, since)
+            result.moved += n
+            extra -= n
+        # … der Rest war schon entnommen oder nie gebucht
+        if extra > 0:
+            _put(item, loc.id, extra, item.produced_on)
+            _log(item, "add", extra, None, loc, item.produced_on)
+            item.moves[-1].from_name = INVENTORY
+            result.added += extra
+    db.commit()
+    return result
 
 
 @router.get("/stock/{code}", response_model=StockItemDetail)

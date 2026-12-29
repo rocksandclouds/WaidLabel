@@ -12,6 +12,8 @@
   import MeatWizard from "$/app/pages/MeatWizard.svelte";
   import Recipes from "$/app/pages/Recipes.svelte";
   import SausageWizard from "$/app/pages/SausageWizard.svelte";
+  import Scan from "$/app/pages/Scan.svelte";
+  import Inventory from "$/app/pages/Inventory.svelte";
   import StockItemPage from "$/app/pages/StockItemPage.svelte";
   import Stock from "$/app/pages/Stock.svelte";
   import Settings from "$/app/pages/Settings.svelte";
@@ -32,6 +34,7 @@
     ["/bratwurst", "Bratwurst", "sausage"],
     ["/haushalt", "Haushalt", "household"],
     ["/lager", "Lager", "inventory_2"],
+    ["/scan", "Scannen", "qr_code_scanner"],
     ["/rezepte", "Rezepte", "menu_book"],
     ["/historie", "Historie", "history"],
     ["/templates", "Templates", "label"],
@@ -97,6 +100,10 @@
       <HouseholdWizard />
     {:else if path === "/lager" || path.startsWith("/lager/")}
       <Stock />
+    {:else if path === "/scan"}
+      <Scan />
+    {:else if path === "/inventur"}
+      <Inventory />
     {:else if packCode}
       <StockItemPage code={packCode} />
     {:else if path === "/rezepte"}
