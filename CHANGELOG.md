@@ -10,7 +10,8 @@
   50×70 mit QR-Code, 50×30 nur mit Code (Platzhalter `{code}`, `{qr}`, `{charge}`, `{erlegedatum}`, `{erleger}` …)
 - **Einbuchen beim Drucken**: Lagerort wählen (Fleisch je Packung, Wurst nach Mengen aufteilen, auch an Externe);
   ein erneuter Druck bucht nichts doppelt
-- **Bestand** mit Suche, Alterswarnung, Entnehmen/Umlagern samt Rückgängig, Seite je Packung (Ziel des QR-Codes)
+- **Bestand** als Boxen, gruppiert nach **Wildart** oder **Lagerort** (Anzahl, Gesamtgewicht, Piktogramm; Antippen zeigt
+  die einzelnen Packungen) oder als Liste; mit Suche, Alterswarnung, Entnehmen/Umlagern samt Rückgängig, Seite je Packung (Ziel des QR-Codes)
 - **Scannen** mit der Kamera (oder Code eintippen): Packung zeigen, entnehmen oder umlagern; mit „Für weitere Scans merken“
   wird jede weitere Packung sofort gebucht (Rückgängig je Zeile, endet nach 2 Minuten ohne Scan)
 - **Inventur** je Lagerort per Scan: fehlende Packungen ausbuchen, zusätzlich gefundene übernehmen; der Zählstand

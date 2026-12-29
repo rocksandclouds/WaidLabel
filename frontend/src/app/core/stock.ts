@@ -111,6 +111,105 @@ export const placementText = (placements: Placement[], locations: StorageLocatio
 export const packWeight = (item: Pick<StockItem, "kind" | "data">, format: (g: number | null) => string): string =>
   item.kind === "meat" ? format((item.data as MeatPackData).weight_g) : (item.data as SausagePackData).weight;
 
+/** Menge eines Artikels an einem Ort */
+export interface StockRow {
+  item: StockItem;
+  p: Placement;
+  loc: StorageLocation | undefined;
+  days: number;
+  overdue: boolean;
+}
+
+/** Box im Bestand: gleiches Teilstück bzw. gleiches Produkt, am längsten gelagert zuerst */
+export interface StockTile {
+  key: string;
+  kind: StockKind;
+  /** Wildart bzw. Wurstsorte (für das Piktogramm) */
+  species: string;
+  name: string;
+  count: number;
+  /** nur Fleisch, sonst 0 */
+  grams: number;
+  overdue: boolean;
+  rows: StockRow[];
+}
+
+export interface StockSection {
+  key: string;
+  kind: "species" | "sausage" | "location";
+  title: string;
+  count: number;
+  grams: number;
+  tiles: StockTile[];
+}
+
+const packGrams = (r: StockRow): number =>
+  r.item.kind === "meat" ? ((r.item.data as MeatPackData).weight_g ?? 0) * r.p.quantity : 0;
+
+/** Packungen und Fleischgewicht zusammenzählen */
+export const stockTotals = (rows: StockRow[]): { count: number; grams: number } => ({
+  count: rows.reduce((n, r) => n + r.p.quantity, 0),
+  grams: rows.reduce((n, r) => n + packGrams(r), 0),
+});
+
+const groupBy = <T>(list: T[], key: (v: T) => string): Map<string, T[]> => {
+  const map = new Map<string, T[]>();
+  for (const v of list) {
+    const k = key(v);
+    const group = map.get(k);
+    if (group) group.push(v);
+    else map.set(k, [v]);
+  }
+  return map;
+};
+
+const toTiles = (rows: StockRow[], section: string): StockTile[] =>
+  [
+    ...groupBy(rows, ({ item }) => {
+      if (item.kind === "meat") {
+        const d = item.data as MeatPackData;
+        return JSON.stringify(["meat", d.species, d.cut]);
+      }
+      return JSON.stringify(["sausage", item.title, (item.data as SausagePackData).weight]);
+    }),
+  ]
+    .map(([key, group]): StockTile => {
+      const { item } = group[0];
+      const meat = item.kind === "meat" ? (item.data as MeatPackData) : null;
+      return {
+        key: `${section}|${key}`,
+        kind: item.kind,
+        species: meat ? meat.species : (item.data as SausagePackData).sausage_type,
+        name: meat ? meat.cut : item.title,
+        ...stockTotals(group),
+        overdue: group.some((r) => r.overdue),
+        rows: [...group].sort((a, b) => a.p.since.localeCompare(b.p.since)),
+      };
+    })
+    .sort((a, b) => a.kind.localeCompare(b.kind) || a.species.localeCompare(b.species, "de") || a.name.localeCompare(b.name, "de"));
+
+/**
+ * Bestand für die Boxen-Ansicht gliedern: nach Wildart (alphabetisch, Wurst als eigener Abschnitt am Ende)
+ * oder nach Lagerort (Reihenfolge wie unter „Orte“, nicht Eingelagertes am Ende).
+ */
+export const groupStock = (rows: StockRow[], by: "species" | "location", locations: StorageLocation[]): StockSection[] => {
+  const section = (kind: StockSection["kind"], key: string, title: string, group: StockRow[]): StockSection => ({
+    key, kind, title, ...stockTotals(group), tiles: toTiles(group, key),
+  });
+  if (by === "location") {
+    const groups = groupBy(rows, (r) => String(r.p.location_id ?? "none"));
+    return [...locations.map((l) => [String(l.id), l.name]), ["none", "Nicht eingelagert"]]
+      .filter(([key]) => groups.has(key))
+      .map(([key, title]) => section("location", key, title, groups.get(key)!));
+  }
+  const meat = groupBy(rows.filter((r) => r.item.kind === "meat"), (r) => (r.item.data as MeatPackData).species);
+  const sausage = rows.filter((r) => r.item.kind === "sausage");
+  return [
+    ...[...meat].sort(([a], [b]) => a.localeCompare(b, "de")).map(([name, group]) => section("species", name, name, group)),
+    ...(sausage.length ? [section("sausage", "wurst", "Wildbratwurst", sausage)] : []),
+  ];
+};
+
 /** zuletzt gewählter Lagerort je Art (nur dieses Gerät) */
 export const lastLocation = {
   get: (kind: StockKind): number | null => {

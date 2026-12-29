@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  ageText, animalTitle, huntingYear, isOverdue, kgText, parseKg, sameProduct, setPublicUrl, sexOfType, splitPlacements,
-  suggestions, withCodes,
+  ageText, animalTitle, groupStock, huntingYear, isOverdue, kgText, parseKg, sameProduct, setPublicUrl, sexOfType, splitPlacements,
+  suggestions, withCodes, type StockRow,
 } from "./stock";
+import type { StorageLocation } from "./types";
 
 describe("stock", () => {
   it("liest das Gewicht immer als kg", () => {
@@ -67,5 +68,41 @@ describe("Codes und Bestand", () => {
     const a = { sausage_type: "Reh", sausage_style: "Käse", title: "Reh-Bratwurst", ingredients: "x", weight: "4 Stück" };
     expect(sameProduct(a, { ...a, ingredients: "y" })).toBe(true);
     expect(sameProduct(a, { ...a, weight: "6 Stück" })).toBe(false);
+  });
+});
+
+describe("groupStock", () => {
+  const locs = [
+    { id: 2, name: "Truhe", external: false, max_age_days: null, active: true },
+    { id: 1, name: "Kühlschrank", external: false, max_age_days: null, active: true },
+  ] as unknown as StorageLocation[];
+  let id = 0;
+  const row = (kind: "meat" | "sausage", a: string, b: string, weight_g: number, location_id: number | null, quantity = 1, since = "2026-12-01") =>
+    ({
+      item: {
+        id: ++id, kind, title: kind === "meat" ? `${a} – ${b}` : b,
+        data: kind === "meat" ? { species: a, cut: b, weight_g } : { sausage_type: a, sausage_style: "", title: b, weight: "6 Stück" },
+      },
+      p: { location_id, quantity, since }, loc: locs.find((l) => l.id === location_id), days: 0, overdue: false,
+    }) as unknown as StockRow;
+  const rows = [
+    row("sausage", "Reh", "Nürnberger", 0, 2, 9),
+    row("meat", "Wildschwein", "Filet", 400, 2),
+    row("meat", "Reh", "Oberschale", 900, 2),
+    row("meat", "Reh", "Oberschale", 800, 1, 1, "2026-05-01"),
+    row("meat", "Reh", "Filet", 300, null),
+  ];
+
+  it("nach Wildart, Wurst am Ende, gleiche Teilstücke in einer Box", () => {
+    const s = groupStock(rows, "species", locs);
+    expect(s.map((x) => [x.title, x.count, x.grams])).toEqual([["Reh", 3, 2000], ["Wildschwein", 1, 400], ["Wildbratwurst", 9, 0]]);
+    expect(s[0].tiles.map((t) => [t.name, t.count, t.grams])).toEqual([["Filet", 1, 300], ["Oberschale", 2, 1700]]);
+    expect(s[0].tiles[1].rows[0].p.since).toBe("2026-05-01");
+  });
+
+  it("nach Lagerort in deren Reihenfolge, nicht Eingelagertes am Ende", () => {
+    const s = groupStock(rows, "location", locs);
+    expect(s.map((x) => [x.title, x.count])).toEqual([["Truhe", 11], ["Kühlschrank", 1], ["Nicht eingelagert", 1]]);
+    expect(new Set(s.flatMap((x) => x.tiles.map((t) => t.key))).size).toBe(5);
   });
 });

@@ -5,19 +5,29 @@
   import { store } from "../core/datastore";
   import { KINDS } from "../core/kinds";
   import { formatDate, formatWeight, todayIso } from "../core/placeholders";
-  import { ageText, daysBetween, isOverdue, packWeight } from "../core/stock";
-  import type { MeatPackData, Placement, StockItem, StockKind, StorageLocation } from "../core/types";
-
-  interface Row {
-    item: StockItem;
-    p: Placement;
-    loc: StorageLocation | undefined;
-    days: number;
-    overdue: boolean;
-  }
+  import { ageText, daysBetween, groupStock, isOverdue, packWeight, stockTotals, type StockRow, type StockTile } from "../core/stock";
+  import { matchPictograms, pictogramsFor, type Pictogram } from "../core/pictograms";
+  import FoodIcon from "./FoodIcon.svelte";
+  import type { StockItem, StockKind, StorageLocation } from "../core/types";
 
   const KIND_FILTER: [StockKind | "", string][] = [["", "Alle"], ["meat", "Fleisch"], ["sausage", "Wurst"]];
 
+  type View = "species" | "location" | "list";
+  const VIEWS: [View, string][] = [["species", "Wildart"], ["location", "Lagerort"], ["list", "Liste"]];
+  const VIEW_KEY = "waidlabel.stockView";
+  const savedView = (): View => {
+    try {
+      const v = localStorage.getItem(VIEW_KEY);
+      return VIEWS.find(([key]) => key === v)?.[0] ?? "species";
+    } catch {
+      return "species";
+    }
+  };
+
+  let view = $state<View>(savedView());
+  /** aufgeklappte Box */
+  let open = $state("");
+  let pictograms = $state<Pictogram[]>([]);
   let items = $state<StockItem[]>([]);
   let locations = $state<StorageLocation[]>([]);
   let loading = $state(true);
@@ -40,10 +50,24 @@
       loading = false;
     }
   };
-  onMount(load);
+  onMount(() => {
+    void load();
+    // ohne Bilder geht es auch, dann steht das allgemeine Symbol in der Box
+    store.getAssets<Pictogram>("pictograms").then((p) => (pictograms = p)).catch(() => {});
+  });
+
+  const setView = (v: View) => {
+    view = v;
+    open = "";
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* ignorieren */
+    }
+  };
 
   /** eine Zeile je Artikel und Ort, am längsten gelagert zuerst; Externes zählt nicht zum Bestand */
-  const rows = $derived.by<Row[]>(() =>
+  const rows = $derived.by<StockRow[]>(() =>
     items
       .flatMap((item) =>
         item.placements.map((p) => {
@@ -67,12 +91,22 @@
       return !needle || text.toLowerCase().includes(needle);
     });
   });
-  const count = $derived(visible.reduce((n, r) => n + r.p.quantity, 0));
-  const meatGrams = $derived(
-    visible.reduce((n, r) => n + (r.item.kind === "meat" ? ((r.item.data as MeatPackData).weight_g ?? 0) * r.p.quantity : 0), 0),
-  );
+  const totals = $derived(stockTotals(visible));
+  const sections = $derived(view === "list" ? [] : groupStock(visible, view, locations));
 
-  const take = async (r: Row) => {
+  const packs = (n: number) => `${n} Packung${n === 1 ? "" : "en"}`;
+  const picsOf = (kind: StockKind, species: string) => matchPictograms(species, pictogramsFor(pictograms, kind));
+  /** "2 × Gefriertruhe · 1 × Kühlschrank" */
+  const placesOf = (t: StockTile): string => {
+    const n = new Map<string, number>();
+    for (const r of t.rows) {
+      const name = r.loc?.name ?? "nicht eingelagert";
+      n.set(name, (n.get(name) ?? 0) + r.p.quantity);
+    }
+    return n.size === 1 ? [...n.keys()][0] : [...n].map(([name, q]) => `${q}\u00a0×\u00a0${name}`).join(" · ");
+  };
+
+  const take = async (r: StockRow) => {
     if (busy) return;
     busy = true;
     try {
@@ -113,6 +147,11 @@
       <button class="btn {kind === value ? 'btn-secondary' : 'btn-outline-secondary'}" aria-pressed={kind === value} onclick={() => (kind = value)}>{label}</button>
     {/each}
   </div>
+  <div class="btn-group ms-md-auto order-md-last" role="group" aria-label="Ansicht">
+    {#each VIEWS as [value, label] (value)}
+      <button class="btn {view === value ? 'btn-secondary' : 'btn-outline-secondary'}" aria-pressed={view === value} onclick={() => setView(value)}>{label}</button>
+    {/each}
+  </div>
   <select class="form-select w-auto" aria-label="Lagerort" bind:value={place}>
     <option value="">Alle Orte</option>
     {#if unplaced}<option value="none">nicht eingelagert</option>{/if}
@@ -127,21 +166,74 @@
   </button>
 {/if}
 
-{#if taken}
-  <div class="alert alert-success d-flex align-items-center gap-2 py-2">
-    <span class="me-auto">Entnommen: {taken.title}</span>
-    <button class="btn btn-sm btn-outline-success" disabled={busy} onclick={undo}><MdIcon icon="undo" /> Rückgängig</button>
-  </div>
-{/if}
-
 {#if loading}
   <div class="spinner-border"></div>
 {:else if !rows.length}
   <div class="text-secondary fst-italic">Das Lager ist leer. Gedruckte Wildfleisch- und Wurst-Etiketten werden hier automatisch eingebucht.</div>
 {:else}
   <div class="small text-secondary mb-2">
-    {count} Packung{count === 1 ? "" : "en"}{meatGrams ? ` · ${formatWeight(meatGrams)} Wildfleisch` : ""}
+    {packs(totals.count)}{totals.grams ? ` · ${formatWeight(totals.grams)} Wildfleisch` : ""}
   </div>
+  {#if view !== "list"}
+    {#each sections as s (s.key)}
+      {@const headPics = s.kind === "species" ? picsOf("meat", s.title) : []}
+      <section class="mb-4">
+        <h3 class="wl-stock-head">
+          <span class="wl-stock-head-icon">
+            {#if s.kind === "location"}
+              <MdIcon icon={s.key === "none" ? "help_outline" : "kitchen"} />
+            {:else}
+              {#each headPics as p (p.name)}<img class="wl-pic" src={p.data} alt="" />{:else}<FoodIcon kind={s.kind === "sausage" ? "sausage" : "meat"} />{/each}
+            {/if}
+          </span>
+          <span class="me-auto">{s.title}</span>
+          <span class="small text-secondary fw-normal text-end">{packs(s.count)}{s.grams ? ` · ${formatWeight(s.grams)}` : ""}</span>
+        </h3>
+        <div class="wl-stock-grid">
+          {#each s.tiles as t (t.key)}
+            {@const isOpen = open === t.key}
+            {@const pics = s.kind === "species" ? [] : picsOf(t.kind, t.species)}
+            <button class="wl-stock-tile" class:open={isOpen} class:overdue={t.overdue} aria-expanded={isOpen} onclick={() => (open = isOpen ? "" : t.key)}>
+              <span class="d-flex align-items-center gap-1 w-100">
+                {#if s.kind !== "species"}
+                  {#each pics as p (p.name)}<img class="wl-pic" src={p.data} alt="" />{:else}<FoodIcon kind={t.kind} />{/each}
+                {/if}
+                <span class="wl-stock-count" class:ms-auto={s.kind !== "species"}>{t.count}<small>×</small></span>
+                {#if t.overdue}<span class="ms-auto text-danger" title="Liegt zu lange"><MdIcon icon="warning" /></span>{/if}
+              </span>
+              <span class="fw-semibold wl-stock-name">{s.kind === "location" && t.kind === "meat" ? `${t.species} – ${t.name}` : t.name}</span>
+              <span class="small text-secondary mt-auto">
+                {t.grams ? formatWeight(t.grams) : packWeight(t.rows[0].item, formatWeight)}
+                {#if s.kind !== "location"}<br />{placesOf(t)}{/if}
+              </span>
+            </button>
+            {#if isOpen}
+              <div class="list-group wl-stock-detail">
+                {#each t.rows as r (`${r.item.id}-${r.p.location_id}`)}
+                  <div class="list-group-item d-flex align-items-center gap-2">
+                    <a class="flex-grow-1 text-body text-decoration-none" style="min-width: 0" href="#/s/{r.item.code}">
+                      <div class="fw-semibold">
+                        {[r.p.quantity > 1 ? `${r.p.quantity} ×` : "", packWeight(r.item, formatWeight)].filter(Boolean).join(" ") || r.item.title}
+                        <span class="font-monospace small text-secondary fw-normal ms-1">{r.item.code}</span>
+                      </div>
+                      <div class="small {r.overdue ? 'text-danger' : 'text-secondary'}">
+                        {[s.kind === "location" ? "" : (r.loc?.name ?? "nicht eingelagert"), ageText(r.days), r.item.batch ? `Charge #${r.item.batch.number}` : "", formatDate(r.item.produced_on)].filter(Boolean).join(" · ")}
+                      </div>
+                    </a>
+                    <button class="btn btn-sm btn-outline-secondary flex-shrink-0" disabled={busy} title="Eine Packung entnehmen" onclick={() => take(r)}>
+                      <MdIcon icon="remove" /> Entnehmen
+                    </button>
+                  </div>
+                {/each}
+              </div>
+            {/if}
+          {/each}
+        </div>
+      </section>
+    {:else}
+      <div class="text-secondary fst-italic">Nichts gefunden.</div>
+    {/each}
+  {:else}
   <div class="list-group">
     {#each visible as r (`${r.item.id}-${r.p.location_id}`)}
       <div class="list-group-item d-flex align-items-center gap-2">
@@ -166,4 +258,100 @@
       <div class="list-group-item text-secondary fst-italic">Nichts gefunden.</div>
     {/each}
   </div>
+  {/if}
 {/if}
+
+{#if taken}
+  <div class="alert alert-success d-flex align-items-center gap-2 py-2 mb-0 wl-stock-taken">
+    <span class="me-auto">Entnommen: {taken.title}</span>
+    <button class="btn btn-sm btn-outline-success" disabled={busy} onclick={undo}><MdIcon icon="undo" /> Rückgängig</button>
+  </div>
+{/if}
+
+<style>
+  .wl-stock-head {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 0.6rem;
+  }
+  .wl-stock-head-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.75rem;
+    font-size: 1.5rem;
+    background: var(--wl-brown-soft);
+    color: var(--wl-brown);
+  }
+  .wl-stock-head-icon img {
+    width: 2.1rem;
+    height: 2.1rem;
+    object-fit: contain;
+  }
+  /* dense: Boxen rücken neben der geöffneten auf, die Packungen stehen darunter über die ganze Breite */
+  .wl-stock-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    grid-auto-flow: dense;
+    gap: 0.6rem;
+  }
+  .wl-stock-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0.7rem 0.8rem;
+    text-align: start;
+    color: inherit;
+    background: var(--wl-surface);
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.75rem;
+    box-shadow: var(--wl-shadow);
+  }
+  .wl-stock-tile:hover,
+  .wl-stock-tile.open {
+    border-color: var(--wl-green);
+  }
+  .wl-stock-tile.open {
+    background: var(--wl-green-soft);
+  }
+  .wl-stock-tile.overdue:not(.open) {
+    border-color: var(--bs-danger);
+  }
+  .wl-stock-tile img {
+    width: 2rem;
+    height: 2rem;
+    object-fit: contain;
+  }
+  .wl-stock-count {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--wl-green);
+  }
+  .wl-stock-count small {
+    font-size: 0.65em;
+    margin-left: 0.1em;
+  }
+  .wl-stock-name {
+    max-width: 100%;
+    line-height: 1.25;
+    overflow-wrap: break-word;
+    hyphens: auto;
+  }
+  .wl-stock-detail {
+    grid-column: 1 / -1;
+  }
+  .wl-stock-taken {
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 5;
+    margin-top: 1rem;
+  }
+</style>
