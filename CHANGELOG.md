@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## v1.3.0-rc.1 – 2026-12-30 (Vorabversion zum Testen)
 
 ### Bedienung
 - Menü in drei Gruppen (Etiketten, Lager, Verwaltung), Scannen und Lager oben auf der Startseite
