@@ -61,7 +61,7 @@ describe("Codes und Bestand", () => {
     expect(isOverdue(p, { ...loc, external: true }, "2027-12-31")).toBe(false);
     expect(isOverdue(p, { ...loc, max_age_days: null }, "2027-12-31")).toBe(false);
     expect(isOverdue(p, undefined, "2027-12-31")).toBe(false);
-    expect([ageText(0), ageText(1), ageText(59), ageText(200)]).toEqual(["heute", "1 Tag", "59 Tage", "6 Monate"]);
+    expect([0, 30, 31, 59, 200, 365].map(ageText)).toEqual(["< 1 Monat", "< 1 Monat", "1 Monat", "1 Monat", "6 Monate", "12 Monate"]);
   });
 
   it("unterscheidet Produkte einer Charge auch nach Packungsgröße, nicht nach Zutaten", () => {
@@ -72,9 +72,10 @@ describe("Codes und Bestand", () => {
 });
 
 it("fasst die Lagerdauer als Spanne zusammen", () => {
-  expect(ageRange([58, 58])).toBe("58 Tage");
-  expect(ageRange([239, 3, 58])).toBe("3 Tage – 7 Monate");
-  expect(ageRange([0, 1])).toBe("heute – 1 Tag");
+  expect(ageRange([65, 70])).toBe("2 Monate");
+  expect(ageRange([239, 3, 58])).toBe("< 1 – 7 Monate");
+  expect(ageRange([65, 239])).toBe("2 – 7 Monate");
+  expect(ageRange([0, 35])).toBe("< 1 – 1 Monat");
 });
 
 describe("groupStock", () => {

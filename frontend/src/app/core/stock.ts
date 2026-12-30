@@ -77,18 +77,18 @@ export const daysBetween = (from: string, to: string): number =>
 export const isOverdue = (p: Placement, loc: StorageLocation | undefined, today: string): boolean =>
   !!loc && !loc.external && loc.max_age_days !== null && daysBetween(p.since, today) > loc.max_age_days;
 
-/** "heute", "3 Tage", "5 Monate" */
-export const ageText = (days: number): string => {
-  if (days <= 0) return "heute";
-  if (days < 60) return `${days} Tag${days === 1 ? "" : "e"}`;
-  return `${Math.floor(days / 30.44)} Monate`;
-};
+/** volle Monate; 30,4 statt 30,44, damit ein Jahr 12 Monate ergibt */
+const fullMonths = (days: number): number => Math.max(0, Math.floor(days / 30.4));
+const monthsText = (n: number): string => (n === 0 ? "< 1 Monat" : `${n} Monat${n === 1 ? "" : "e"}`);
 
-/** Spanne der Lagerdauer: "58 Tage", "3 Tage – 7 Monate" */
+/** Lagerdauer/Alter in vollen Monaten: "< 1 Monat", "1 Monat", "7 Monate" */
+export const ageText = (days: number): string => monthsText(fullMonths(days));
+
+/** Spanne der Lagerdauer: "2 Monate", "< 1 – 7 Monate", "2 – 7 Monate" */
 export const ageRange = (days: number[]): string => {
-  const from = ageText(Math.min(...days));
-  const to = ageText(Math.max(...days));
-  return from === to ? from : `${from} – ${to}`;
+  const from = fullMonths(Math.min(...days));
+  const to = fullMonths(Math.max(...days));
+  return from === to ? monthsText(to) : `${from === 0 ? "< 1" : from} – ${monthsText(to)}`;
 };
 
 /** Mengen je Ort → Buchung; der Rest bleibt „nicht eingelagert“. null = mehr verteilt als vorhanden */
