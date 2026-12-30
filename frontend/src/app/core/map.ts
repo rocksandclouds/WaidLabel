@@ -31,6 +31,11 @@ export const createMap = async (el: HTMLElement): Promise<{ L: typeof Leaflet; m
       maxZoom: 19, maxNativeZoom: 17,
       attribution: `${osm}, SRTM | &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)`,
     }),
+    // offene Daten (CC BY 4.0), Adresse laut WMTSCapabilities; außerhalb Bayerns nur weiße Kacheln
+    "Luftbild Bayern": L.tileLayer("https://wmtsod{s}.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}", {
+      subdomains: "123456789", maxZoom: 20, maxNativeZoom: 19, bounds: [[47.2, 8.9], [50.6, 13.9]],
+      attribution: 'Luftbild: <a href="https://www.geodaten.bayern.de">Bayerische Vermessungsverwaltung</a> (CC BY 4.0)',
+    }),
     // ohne Schlüssel nutzbar, von Esri aber nicht zugesichert; Kachelpfad ist {z}/{y}/{x}
     Luftbild: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
       maxZoom: 19, maxNativeZoom: 18,

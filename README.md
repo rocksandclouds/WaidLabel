@@ -149,7 +149,8 @@ WaidLabel läuft komplett im eigenen Netz und sendet keine Daten nach außen. Zw
 Online-Suche nach Piktogrammen fragt – nur wenn du sie benutzt – direkt aus dem Browser bei
 [Iconify](https://iconify.design) bzw. [Wikimedia Commons](https://commons.wikimedia.org) an. Die Karte in der Strecke lädt
 ihre Kacheln von [OpenStreetMap](https://www.openstreetmap.org) bzw. [OpenTopoMap](https://opentopomap.org),
-Luftbilder von [Esri](https://www.esri.com); diese Dienste sehen den aufgerufenen Kartenausschnitt.
+Luftbilder von [Esri](https://www.esri.com) bzw. der
+[Bayerischen Vermessungsverwaltung](https://www.geodaten.bayern.de); diese Dienste sehen den aufgerufenen Kartenausschnitt.
 
 ## Entwicklung
 

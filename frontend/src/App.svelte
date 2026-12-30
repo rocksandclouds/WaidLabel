@@ -10,6 +10,7 @@
   import Home from "$/app/pages/Home.svelte";
   import MasterData from "$/app/pages/MasterData.svelte";
   import MeatWizard from "$/app/pages/MeatWizard.svelte";
+  import PrintFromFile from "$/app/pages/PrintFromFile.svelte";
   import Recipes from "$/app/pages/Recipes.svelte";
   import SausageWizard from "$/app/pages/SausageWizard.svelte";
   import Scan from "$/app/pages/Scan.svelte";
@@ -42,6 +43,7 @@
         { href: "/bratwurst", label: "Bratwurst", icon: "sausage" },
         { href: "/haushalt", label: "Haushalt", icon: "household" },
         { href: "/historie", label: "Historie", icon: "history" },
+        { href: "/druckdatei", label: "Aus Datei", icon: "upload_file" },
       ],
     },
     {
@@ -163,6 +165,8 @@
       <StockItemPage code={packCode} />
     {:else if path === "/rezepte"}
       <Recipes />
+    {:else if path === "/druckdatei"}
+      <PrintFromFile />
     {:else if path === "/historie"}
       <History />
     {:else if path === "/templates"}

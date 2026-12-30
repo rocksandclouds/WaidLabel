@@ -97,12 +97,16 @@
     return res.job;
   };
 
+  /** neuer Durchgang: Druckschritt samt „gespeichert“ zurücksetzen */
+  let run = $state(0);
   const bookAgain = () => {
     session = null;
+    run++;
     return start();
   };
 </script>
 
+{#key run}
 <PrintStep {template} pages={printPages} {save} {onSaved} {blocked} pageExtra={kind === "meat" ? packTarget : undefined}>
   {#if session?.booked}
     <div class="alert alert-info d-flex flex-wrap gap-2 align-items-center">
@@ -113,7 +117,7 @@
   {:else if session}
     <div class="card mb-3">
       <div class="card-body">
-        <h3 class="h6"><MdIcon icon="inventory_2" /> Einlagern nach dem Druck</h3>
+        <h3 class="h6"><MdIcon icon="inventory_2" /> Einlagern beim Drucken oder Speichern</h3>
         {#if existing}
           <div class="alert alert-info py-2">
             Dieses Produkt gibt es in der Charge schon (Code {existing.code}). Die {total} Packungen kommen dazu.
@@ -131,6 +135,7 @@
     </div>
   {/if}
 </PrintStep>
+{/key}
 
 {#snippet packTarget(idx: number)}
   {#if !session?.booked && total > 1}
