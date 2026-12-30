@@ -1,6 +1,6 @@
 # Changelog
 
-## Unveröffentlicht
+## v1.3.0-beta.2 – 2026-12-30 (Vorabversion zum Testen)
 
 - **In Datei speichern** im Druckschritt: Etiketten ohne Drucker sichern (zählt wie ein Druck, bucht also ein) und
   später über **Aus Datei** drucken, ohne noch einmal zu buchen

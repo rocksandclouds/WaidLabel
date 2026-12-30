@@ -2,7 +2,7 @@
 	"name": "waidlabel-frontend",
 	"private": true,
 	"type": "module",
-	"version": "1.3.0-beta.1",
+	"version": "1.3.0-beta.2",
 	"scripts": {
 		"dev-check": "npm run sv-check && npm run dev",
 		"dev": "vite",
