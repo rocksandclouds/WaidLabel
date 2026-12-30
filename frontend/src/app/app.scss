@@ -364,7 +364,8 @@ h2.h4 > .wl-food-icon {
   border: 3px solid #39582d;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  // heller Rand um Kreis und Spitze, sonst geht der Pin auf dem Luftbild unter
+  filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
 
   &::after {
     content: "";
