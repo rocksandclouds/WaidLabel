@@ -1,5 +1,9 @@
 # Changelog
 
+## Unveröffentlicht
+
+- Karte in der Strecke: **Luftbild** als weitere Kartenart
+
 ## v1.3.0-beta.1 – 2026-12-30 (Vorabversion zum Testen)
 
 ### Bedienung

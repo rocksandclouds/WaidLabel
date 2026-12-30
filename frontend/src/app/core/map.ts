@@ -31,6 +31,11 @@ export const createMap = async (el: HTMLElement): Promise<{ L: typeof Leaflet; m
       maxZoom: 19, maxNativeZoom: 17,
       attribution: `${osm}, SRTM | &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)`,
     }),
+    // ohne Schlüssel nutzbar, von Esri aber nicht zugesichert; Kachelpfad ist {z}/{y}/{x}
+    Luftbild: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      maxZoom: 19, maxNativeZoom: 18,
+      attribution: "Luftbild: Esri, Vantor, Earthstar Geographics, GIS User Community",
+    }),
   };
   let saved = "";
   try {
