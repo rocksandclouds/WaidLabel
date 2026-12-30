@@ -5,19 +5,19 @@ from pathlib import Path
 from .config import get_settings
 
 
-def _upgrade() -> None:
+def upgrade(url: str | None = None) -> None:
     from alembic import command
     from alembic.config import Config
 
     root = Path(__file__).resolve().parent
     cfg = Config()
     cfg.set_main_option("script_location", str(root / "migrations"))
-    cfg.set_main_option("sqlalchemy.url", get_settings().db_url)
+    cfg.set_main_option("sqlalchemy.url", (url or get_settings().db_url).replace("%", "%%"))
     get_settings().data_dir.mkdir(parents=True, exist_ok=True)
     command.upgrade(cfg, "head")
 
 
-def _seed() -> None:
+def run_seed() -> None:
     from .db import session_scope
     from .seed import seed
 
@@ -50,12 +50,12 @@ def main(argv: list[str] | None = None) -> int:
             reload=args.reload, proxy_headers=True, forwarded_allow_ips="*",
         )
     elif args.cmd == "migrate":
-        _upgrade()
+        upgrade()
     elif args.cmd == "seed":
-        _seed()
+        run_seed()
     elif args.cmd == "init":
-        _upgrade()
-        _seed()
+        upgrade()
+        run_seed()
     elif args.cmd == "backup":
         from .backup import prune, run_backup
 

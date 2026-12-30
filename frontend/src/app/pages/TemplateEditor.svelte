@@ -91,13 +91,15 @@
       <code>{"{piktogramme|9mm}"}</code> als eigenes Textfeld: wird durch die passenden Piktogramme ersetzt
       (Höhe 9 mm bzw. <code>{"{piktogramme|60}"}</code> = 60 px; Breite/Ausrichtung des Textfelds bestimmen die Reihe).
     </p>
-    <table class="table table-sm small">
-      <tbody>
-        {#each variables as v (v.key)}
-          <tr><td><code>{`{${v.key}}`}</code></td><td>{v.label}</td></tr>
-        {/each}
-      </tbody>
-    </table>
+    <div class="table-responsive">
+      <table class="table table-sm small">
+        <tbody>
+          {#each variables as v (v.key)}
+            <tr><td><code>{`{${v.key}}`}</code></td><td>{v.label}</td></tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
   </details>
 {:else}
   <div class="spinner-border"></div>

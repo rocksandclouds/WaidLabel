@@ -4,6 +4,10 @@
 
 - **In Datei speichern** im Druckschritt: Etiketten ohne Drucker sichern (zählt wie ein Druck, bucht also ein) und
   später über **Aus Datei** drucken, ohne noch einmal zu buchen
+- Einstellungen: **Datenbank sichern** (Datei samt Erlegerfotos), **wiederherstellen** (aus Datei oder automatischer
+  Sicherung) und **Bewegungsdaten löschen** (Bestand, Strecke, Chargen, Historie – Stammdaten bleiben)
+- An Externe abgegebene Packungen sind in Strecke und Chargen ausgegraut wie entnommene
+- Kopfzeile am Handy einzeilig; Einstellungen am Handy nicht mehr breiter als der Bildschirm
 - Karte in der Strecke: **Luftbild** (weltweit) und **Luftbild Bayern** (offene Daten) als weitere Kartenarten;
   welche Karten angeboten werden und welche zuerst erscheint, steht in den Einstellungen
 

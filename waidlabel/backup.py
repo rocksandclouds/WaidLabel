@@ -19,11 +19,18 @@ def backup_dir() -> Path:
     return get_settings().data_dir / "backups"
 
 
-def run_backup() -> Path:
+def run_backup(note: str = "") -> Path:
+    """`note` steht im Dateinamen, z. B. `vor-loeschen`"""
     src = db_file()
     target_dir = backup_dir()
     target_dir.mkdir(parents=True, exist_ok=True)
-    target = target_dir / f"waidlabel-{datetime.now():%Y%m%d-%H%M%S}.db"
+    base = f"waidlabel-{datetime.now():%Y%m%d-%H%M%S}{f'-{note}' if note else ''}"
+    target = target_dir / f"{base}.db"
+    # nie eine vorhandene Sicherung überschreiben (zwei in derselben Sekunde)
+    n = 1
+    while target.exists():
+        n += 1
+        target = target_dir / f"{base}-{n}.db"
     with sqlite3.connect(src) as s, sqlite3.connect(target) as t:
         s.backup(t)
     return target

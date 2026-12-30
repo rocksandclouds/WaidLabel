@@ -292,14 +292,14 @@
       </div>
     </div>
 
-    <span class="input-group-text">
+    <span class="input-group-text d-none d-sm-flex">
       {#if connectionType === "serial"}
         <MdIcon icon="usb" />
       {:else}
         <MdIcon icon="bluetooth" />
       {/if}
     </span>
-    <span class="input-group-text {$heartbeatFails > 0 ? 'text-warning' : ''}">
+    <span class="input-group-text d-none d-sm-flex {$heartbeatFails > 0 ? 'text-warning' : ''}">
       {$printerMeta?.model ?? $connectedPrinterName}
     </span>
     <span class="input-group-text">
@@ -311,18 +311,23 @@
       <button
         disabled={$connectionState === "connecting"}
         class="btn text-nowrap {connectionType === 'bluetooth' ? 'btn-light' : 'btn-outline-secondary'}"
+        title={$tr("connector.bluetooth")}
+        aria-label={$tr("connector.bluetooth")}
         onclick={() => switchConnectionType("bluetooth")}>
         <MdIcon icon="bluetooth" />
-        {$tr("connector.bluetooth")}
+        <!-- WaidLabel: am Handy nur Symbole, damit die Kopfzeile einzeilig bleibt -->
+        <span class="d-none d-sm-inline">{$tr("connector.bluetooth")}</span>
       </button>
     {/if}
     {#if featureSupport.webSerial}
       <button
         disabled={$connectionState === "connecting"}
         class="btn text-nowrap {connectionType === 'serial' ? 'btn-light' : 'btn-outline-secondary'}"
+        title={$tr("connector.serial")}
+        aria-label={$tr("connector.serial")}
         onclick={() => switchConnectionType((connectionType = "serial"))}>
         <MdIcon icon="usb" />
-        {$tr("connector.serial")}
+        <span class="d-none d-sm-inline">{$tr("connector.serial")}</span>
       </button>
     {/if}
     {#if featureSupport.capacitorBle}
@@ -341,13 +346,15 @@
       class="btn btn-primary"
       disabled={$connectionState === "connecting" ||
         (!featureSupport.capacitorBle && !featureSupport.webBluetooth && !featureSupport.webSerial)}
+      title="Drucker verbinden"
+      aria-label="Drucker verbinden"
       onclick={onConnectClicked}>
       <MdIcon icon="power" />
     </button>
   {/if}
 
   {#if $connectionState === "connected"}
-    <button class="btn btn-danger" onclick={onDisconnectClicked}>
+    <button class="btn btn-danger" title="Drucker trennen" aria-label="Drucker trennen" onclick={onDisconnectClicked}>
       <MdIcon icon="power_off" />
     </button>
   {/if}

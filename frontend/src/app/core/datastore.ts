@@ -2,7 +2,7 @@ import type { PreparedPhoto } from "./photo";
 import type { ExportedLabelTemplate } from "$/types";
 import { setPublicUrl } from "./stock";
 import type {
-  Animal, AnimalInput, AppSettings, Batch, BatchInput, InventoryResult, LabelKind, MasterItem, MasterItemInput, MasterKind, Photo, PrintJob, PlacementInput, PrintJobInput, StockItem,
+  Animal, AnimalInput, AppSettings, BackupFile, Batch, BatchInput, InventoryResult, LabelKind, MasterItem, MasterItemInput, MasterKind, MovementArea, Photo, PrintJob, PlacementInput, PrintJobInput, StockItem,
   StockItemDetail, StockItemInput, StorageLocation,
   StorageLocationInput, TemplateFull, TemplateKind, TemplateSummary,
 } from "./types";
@@ -85,6 +85,14 @@ export interface DataStore {
   deleteStockItem(code: string): Promise<void>;
   /** Bestand eines Orts auf die gezählten Mengen (je Code) setzen */
   saveInventory(locationId: number, counts: Record<string, number>): Promise<InventoryResult>;
+
+  /** Vollsicherung (Datenbank + Fotos) zum Herunterladen */
+  backupUrl(): string;
+  listBackups(): Promise<BackupFile[]>;
+  /** Sicherung vom Server (Name) oder als Datei einspielen; liefert die Sicherung des bisherigen Stands */
+  restoreBackup(source: string | File): Promise<{ previous: string }>;
+  movementCounts(): Promise<Record<MovementArea, number>>;
+  clearMovements(areas: MovementArea[]): Promise<{ previous: string }>;
 }
 
 export type AssetKind = "fonts" | "icons" | "pictograms";
@@ -103,10 +111,11 @@ export class HttpDataStore implements DataStore {
   constructor(private base = "/api") {}
 
   private async req<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const raw = body instanceof Blob;
     const res = await fetch(this.base + path, {
       method,
-      headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      headers: body !== undefined ? { "Content-Type": raw ? "application/octet-stream" : "application/json" } : undefined,
+      body: raw ? body : body !== undefined ? JSON.stringify(body) : undefined,
     });
     if (!res.ok) {
       let msg = `${res.status} ${res.statusText}`;
@@ -207,6 +216,15 @@ export class HttpDataStore implements DataStore {
   saveInventory = (locationId: number, counts: Record<string, number>) =>
     this.req<InventoryResult>("POST", "/stock/inventory", { location_id: locationId, counts });
   deleteStockItem = (code: string) => this.req<void>("DELETE", `/stock/${encodeURIComponent(code)}`);
+
+  backupUrl = () => `${this.base}/backup/download`;
+  listBackups = () => this.req<BackupFile[]>("GET", "/backup");
+  restoreBackup = (source: string | File) =>
+    typeof source === "string"
+      ? this.req<{ previous: string }>("POST", "/backup/restore", { name: source })
+      : this.req<{ previous: string }>("POST", "/backup/upload", source);
+  movementCounts = () => this.req<Record<MovementArea, number>>("GET", "/backup/movements");
+  clearMovements = (areas: MovementArea[]) => this.req<{ previous: string }>("POST", "/backup/movements/clear", { areas });
 }
 
 export const store: DataStore = new HttpDataStore();

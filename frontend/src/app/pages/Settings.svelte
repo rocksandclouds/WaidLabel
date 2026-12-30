@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import StockSettings from "../components/StockSettings.svelte";
+  import DataSettings from "../components/DataSettings.svelte";
   import MapSettings from "../components/MapSettings.svelte";
   import AssetsManager from "../components/AssetsManager.svelte";
   import { Toasts } from "$/utils/toasts";
@@ -84,22 +85,26 @@
 <div class="card mb-4">
   <div class="card-header fw-semibold">Platzhalter</div>
   <div class="card-body">
-    <table class="table table-sm small mb-0">
-      <thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Verwendung</th><th>Beispiel</th></tr></thead>
-      <tbody>
-        {#each PLACEHOLDERS as p (p.key)}
-          <tr>
-            <td><code>{`{${p.key}}`}</code></td>
-            <td>{p.label}</td>
-            <td>{p.kinds.map((k) => KINDS[k].short).join(", ")}</td>
-            <td class="text-secondary">{p.example}</td>
-          </tr>
-        {/each}
-        <tr><td><code>{"{dt|DD.MM.YYYY}"}</code></td><td>Druckdatum (niimblue)</td><td>alle</td><td class="text-secondary">12.12.2026</td></tr>
-      </tbody>
-    </table>
+    <div class="table-responsive">
+      <table class="table table-sm small mb-0">
+        <thead><tr><th>Platzhalter</th><th>Bedeutung</th><th>Verwendung</th><th>Beispiel</th></tr></thead>
+        <tbody>
+          {#each PLACEHOLDERS as p (p.key)}
+            <tr>
+              <td><code>{`{${p.key}}`}</code></td>
+              <td>{p.label}</td>
+              <td>{p.kinds.map((k) => KINDS[k].short).join(", ")}</td>
+              <td class="text-secondary">{p.example}</td>
+            </tr>
+          {/each}
+          <tr><td><code>{"{dt|DD.MM.YYYY}"}</code></td><td>Druckdatum (niimblue)</td><td>alle</td><td class="text-secondary">12.12.2026</td></tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </div>
+
+<DataSettings />
 
 <div class="small text-secondary">
   WaidLabel basiert auf <a href="https://github.com/MultiMote/niimblue" target="_blank" rel="noreferrer">niimblue</a>

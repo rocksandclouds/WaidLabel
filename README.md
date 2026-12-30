@@ -119,6 +119,8 @@ bash /opt/waidlabel/deploy/update.sh   # Sicherung → neuer Code → Frontend b
 waidlabel backup                       # Sicherung sofort (täglich automatisch, 14 Tage aufbewahrt)
 ```
 
+Eine Sicherung samt Erlegerfotos gibt es in der App unter **Einstellungen**, dort lässt sie sich auch wiederherstellen.
+
 Die Datenbank ist eine einzelne SQLite-Datei unter `/opt/waidlabel/data/waidlabel.db`.
 Änderungen je Version stehen im **[CHANGELOG](CHANGELOG.md)**.
 

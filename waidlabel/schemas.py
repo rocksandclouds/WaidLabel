@@ -360,3 +360,29 @@ class SettingsIn(BaseModel):
     public_url: Annotated[str, Field(max_length=200), AfterValidator(_public_url)] | None = None
     batch_start: int | None = Field(default=None, ge=1, le=1_000_000)
     map_layers: Annotated[list[MapLayer], Field(min_length=1), AfterValidator(_unique)] | None = None
+
+
+class BackupFile(BaseModel):
+    name: str
+    size: int
+    created_at: UTCDateTime
+
+
+class RestoreIn(BaseModel):
+    name: str = Field(max_length=100)
+
+
+class RestoreOut(BaseModel):
+    # vorher angelegte Sicherung des bisherigen Stands
+    previous: str
+
+
+class MovementCounts(BaseModel):
+    stock: int
+    animals: int
+    batches: int
+    history: int
+
+
+class ClearIn(BaseModel):
+    areas: Annotated[list[Literal["stock", "animals", "batches", "history"]], Field(min_length=1)]

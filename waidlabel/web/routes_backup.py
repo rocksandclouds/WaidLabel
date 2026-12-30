@@ -1,0 +1,119 @@
+"""Sichern, Wiederherstellen und Löschen der Bewegungsdaten."""
+
+import shutil
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
+from sqlalchemy import delete, func, select
+from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
+
+from .. import archive
+from ..backup import backup_dir, run_backup
+from ..config import get_settings
+from ..db import get_db
+from ..models import Animal, AnimalPhoto, Batch, PrintJob, StockItem, StockMove, StockPlacement
+from ..schemas import BackupFile, ClearIn, MovementCounts, RestoreIn, RestoreOut
+
+
+def _sqlite_only() -> None:
+    if not get_settings().db_url.startswith("sqlite:///"):
+        raise HTTPException(501, "Nur mit der eingebauten Datenbank (SQLite) möglich")
+
+
+router = APIRouter(prefix="/api/backup", tags=["Sicherung"], dependencies=[Depends(_sqlite_only)])
+
+
+@router.get("", response_model=list[BackupFile])
+def list_backups():
+    return [
+        BackupFile(name=f.name, size=f.stat().st_size, created_at=datetime.fromtimestamp(f.stat().st_mtime, timezone.utc))
+        for f in archive.list_backups()
+    ]
+
+
+@router.get("/download", response_class=FileResponse)
+def download():
+    work = archive.temp_dir()
+    try:
+        target = work / "sicherung.zip"
+        archive.create(target)
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    return FileResponse(
+        target, media_type="application/zip", filename=f"WaidLabel-Sicherung_{datetime.now():%Y-%m-%d_%H%M}.zip",
+        headers={"Cache-Control": "no-store"}, background=BackgroundTask(shutil.rmtree, work, ignore_errors=True),
+    )
+
+
+def _restore(path) -> RestoreOut:
+    try:
+        return RestoreOut(previous=archive.restore_archive(path).name)
+    except archive.ArchiveError as e:
+        raise HTTPException(422, str(e)) from e
+
+
+@router.post("/restore", response_model=RestoreOut)
+def restore_from_server(body: RestoreIn):
+    """eine der Sicherungen auf dem Server"""
+    if not archive.BACKUP_RX.match(body.name) or not (backup_dir() / body.name).is_file():
+        raise HTTPException(404, "Sicherung nicht gefunden")
+    return _restore(backup_dir() / body.name)
+
+
+@router.post("/upload", response_model=RestoreOut)
+async def restore_upload(request: Request):
+    """Sicherungsdatei als Inhalt der Anfrage (.zip oder .db)"""
+    # verhindert zugleich, dass eine fremde Webseite ungefragt etwas hochlädt (löst im Browser eine CORS-Prüfung aus)
+    if request.headers.get("content-type") != "application/octet-stream":
+        raise HTTPException(415, "Sicherungsdatei erwartet")
+    work = archive.temp_dir()
+    try:
+        path = work / "upload"
+        with open(path, "wb") as f:
+            async for chunk in request.stream():
+                f.write(chunk)
+        return await run_in_threadpool(_restore, path)
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+# ------------------------------------------------------------------ Bewegungsdaten
+
+
+def _counts(db: Session) -> MovementCounts:
+    def n(model) -> int:
+        return db.scalar(select(func.count()).select_from(model)) or 0
+
+    return MovementCounts(stock=n(StockItem), animals=n(Animal), batches=n(Batch), history=n(PrintJob))
+
+
+@router.get("/movements", response_model=MovementCounts)
+def movement_counts(db: Session = Depends(get_db)):
+    return _counts(db)
+
+
+@router.post("/movements/clear", response_model=RestoreOut)
+def clear_movements(body: ClearIn, db: Session = Depends(get_db)):
+    """Bewegungsdaten löschen; Stammdaten, Rezepte, Templates, Lagerorte und Einstellungen bleiben"""
+    with archive.lock:
+        if "stock" not in body.areas and {"animals", "batches"} & set(body.areas) and _counts(db).stock:
+            raise HTTPException(409, "Strecke und Chargen lassen sich nur zusammen mit dem Bestand löschen")
+        db.rollback()
+        safety = run_backup("vor-loeschen")
+        models = {
+            "stock": (StockMove, StockPlacement, StockItem),
+            "animals": (AnimalPhoto, Animal),
+            "batches": (Batch,),
+            "history": (PrintJob,),
+        }
+        for area, tables in models.items():
+            if area in body.areas:
+                for model in tables:
+                    db.execute(delete(model))
+        db.commit()
+        archive.discard_unused_photos()
+    return RestoreOut(previous=safety.name)

@@ -385,24 +385,26 @@
               </div>
             </div>
             {#if calcRows.length}
-              <table class="table table-sm mb-2">
-                <tbody>
-                  {#each calcRows as r, i (i)}
-                    <tr class={calcMode === "ingredient" && i === calcIndex ? "fw-semibold" : ""}>
-                      <td>{r.name}{#if r.label_group}<span class="badge text-bg-secondary ms-1">{r.label_group}</span>{/if}</td>
-                      <td class="text-end text-nowrap">{r.grams !== null ? formatWeight(r.grams) : "–"}</td>
-                      <td class="text-end text-secondary small" style="width: 5rem">{r.grams && calcSum ? formatPercent(r.grams / calcSum) : ""}</td>
+              <div class="table-responsive">
+                <table class="table table-sm mb-2">
+                  <tbody>
+                    {#each calcRows as r, i (i)}
+                      <tr class={calcMode === "ingredient" && i === calcIndex ? "fw-semibold" : ""}>
+                        <td>{r.name}{#if r.label_group}<span class="badge text-bg-secondary ms-1">{r.label_group}</span>{/if}</td>
+                        <td class="text-end text-nowrap">{r.grams !== null ? formatWeight(r.grams) : "–"}</td>
+                        <td class="text-end text-secondary small" style="width: 5rem">{r.grams && calcSum ? formatPercent(r.grams / calcSum) : ""}</td>
+                      </tr>
+                    {/each}
+                  </tbody>
+                  <tfoot>
+                    <tr class="fw-semibold">
+                      <td>Gesamt{#if calcFat}<span class="fw-normal small text-secondary ms-2">Fett ca. {formatPercent(calcFat.share)} ({formatWeight(Math.round(calcFat.grams))})</span>{/if}</td>
+                      <td class="text-end text-nowrap">{formatWeight(calcSum)}</td>
+                      <td></td>
                     </tr>
-                  {/each}
-                </tbody>
-                <tfoot>
-                  <tr class="fw-semibold">
-                    <td>Gesamt{#if calcFat}<span class="fw-normal small text-secondary ms-2">Fett ca. {formatPercent(calcFat.share)} ({formatWeight(Math.round(calcFat.grams))})</span>{/if}</td>
-                    <td class="text-end text-nowrap">{formatWeight(calcSum)}</td>
-                    <td></td>
-                  </tr>
-                </tfoot>
-              </table>
+                  </tfoot>
+                </table>
+              </div>
             {:else}
               <p class="text-secondary mb-0">Menge eingeben – das Rezept wird hochgerechnet.</p>
             {/if}

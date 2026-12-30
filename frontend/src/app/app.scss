@@ -123,6 +123,42 @@ h2.h4 > .wl-food-icon {
   gap: 0.6rem;
 }
 
+// Handy: Logo, Drucker, Hell/Dunkel und Menü in einer Zeile
+@media (max-width: 575.98px) {
+  .wl-navbar {
+    .navbar-brand {
+      margin-right: 0.25rem;
+    }
+    .navbar-toggler {
+      padding: 0.25rem 0.5rem;
+    }
+    .navbar-toggler-icon {
+      width: 1.35em;
+      height: 1.35em;
+    }
+    .navbar-brand {
+      zoom: 0.8;
+    }
+    .navbar-brand + div {
+      gap: 0.25rem !important;
+      margin-right: 0.25rem !important;
+    }
+    .navbar-brand + div > .btn,
+    .input-group > .btn,
+    .input-group > .input-group-text {
+      padding-left: 0.4rem;
+      padding-right: 0.4rem;
+    }
+  }
+}
+
+// Sehr schmale Geräte: nur das Zeichen, ohne Schriftzug
+@media (max-width: 374.98px) {
+  .wl-navbar .wl-logo .word {
+    display: none;
+  }
+}
+
 // Handy: aufgeklapptes Menü mit Überschriften, zwei Spalten
 @media (max-width: 991.98px) {
   .wl-navbar .navbar-collapse {

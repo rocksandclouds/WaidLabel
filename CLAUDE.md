@@ -36,6 +36,7 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Karte (Strecke) | Leaflet (`core/map.ts`, `components/{PositionPicker,AnimalMap}.svelte`), Kacheln von OpenStreetMap/OpenTopoMap/Esri World Imagery (ohne Schlüssel)/Luftbild Bayern (CC BY 4.0), Liste `MAP_LAYERS`, Auswahl zentral im Setting `map_layers` (erste = Startkarte; neue Art auch in `schemas.MapLayer`) direkt im Browser, geladen erst wenn die Karte offen ist. Position je Stück (`animals.lat/lon`), aus dem Foto per `exifr` im Browser vor dem Verkleinern (`PreparedPhoto.position`), überschreibt nie einen vorhandenen Pin ohne Rückfrage | Wunsch Nutzer |
 | Navigation | Gruppen in `App.svelte` `NAV`; ab lg Aufklappmenüs, darunter zweispaltig mit Überschriften | |
 | Druckdatei | `core/printFile.ts` (`format: "waidlabel-print"`, Template + ausgefüllte Seiten samt Codes, gerendert erst beim Druck). „In Datei speichern“ in `PrintStep` zählt wie ein Druck (erst buchen/Historie, dann Download); `#/druckdatei` (`pages/PrintFromFile.svelte`) druckt ohne Buchung | Test ohne Drucker |
+| Sicherung in der App | Einstellungen (`components/DataSettings.svelte`, `web/routes_backup.py`, `waidlabel/archive.py`): ZIP aus DB + verwendeten Fotos; Wiederherstellen aus ZIP/DB oder Server-Sicherung im laufenden Betrieb (Kopie prüfen und migrieren, erst dann einspielen). Bewegungsdaten löschen: Bestand, Strecke, Chargen, Historie; **neue Bewegungstabellen dort ergänzen**. Vorher immer `run_backup("vor-…")` | Wunsch Nutzer |
 | Scanner | `#/scan` (`pages/Scan.svelte`), `components/Scanner.svelte` (Kamera via getUserMedia, nur HTTPS/localhost; sonst Code eintippen), `core/scanner.ts` (`parseCode`: nur der Code zählt, nicht die Adresse; `ScanGate`: gleicher Code erst nach 1,5 s außer Sicht erneut). `jsqr` wird erst beim Scannen geladen. Serie („Für weitere Scans merken“) bucht sofort, endet nach 2 min ohne Scan | funktioniert auch in iOS Safari (kein BarcodeDetector) |
 | Inventur | `#/inventur` (`pages/Inventory.svelte`), Zählstand in localStorage `waidlabel.inventory`; `POST /api/stock/inventory` setzt einen Ort auf die gezählten Mengen: Fehlendes `take` an „Inventur“, Überzähliges erst von anderen Orten umgelagert (Wurst nie von Externen), Rest `add` von „Inventur“ | |
 | Druckerstatus | `components/PrinterStatus.svelte`: RFID-Verbrauch (`usedPaper/allPaper`) und Papierformat aus `rfidInfo` (Navigation ab xl + Karte auf der Startseite), nach Druck neu gelesen | |
@@ -54,6 +55,7 @@ Markiert mit `WaidLabel` im Code:
   `extraVariables` (eingebetteter Modus: Speichern-Button statt localStorage-Menü, kein Hash-Import);
   `rescaleForDpmm` bei DPI-Wechsel.
 * `components/designer-controls/VariableInsertControl.svelte`: WaidLabel-Platzhalter einfügen.
+* `components/PrinterConnector.svelte`: am Handy nur Symbole (Kopfzeile einzeilig), Titel/aria-label.
 * `utils/i18n.ts`: Standardsprache Deutsch; `locale/dicts/de.json`: „Druckprotokoll“ statt „Drucker“
   (D110M_V4 ist das Protokoll u. a. des B1 Pro, kein Modell). `types.ts`: Typ `PrintPage`.
 * `App.svelte`, `index.ts`, `index.html`, `vite.config.ts` (outDir, Dev-Proxy) ersetzt/angepasst;
@@ -117,8 +119,8 @@ einsortiert). `fatContent` = Σ Gramm·Fett%/100 (nur Zeilen mit `fat_percent`, 
 ## Projektstruktur
 
 ```
-waidlabel/            config, db, models, schemas, seed, backup, photos, cli, migrations/, pictograms/
-  web/                app.py (SPA + /api), routes_{master,templates,history,settings,assets,stock}.py
+waidlabel/            config, db, models, schemas, seed, backup, archive, photos, cli, migrations/, pictograms/
+  web/                app.py (SPA + /api), routes_{master,templates,history,settings,assets,stock,backup}.py
 frontend/src/         niimblue (vendored) + app/ (WaidLabel: core/, pages/, components/, app.scss)
 deploy/               install.sh, build-frontend.sh, update.sh (git oder GitHub-Archiv), backup.sh, waidlabel-cli.sh, systemd/, pve/
 tools/                logos.py, textpath.py, fonts/ (Josefin Sans TTF), Pfad-Bausteine (Gehörn, Rehkopf)

@@ -29,7 +29,7 @@ Node.js nach `/opt/waidlabel/.node`, kein Systempaket), richtet SQLite-Datenbank
 | `/opt/waidlabel` | Code, venv, `.env` |
 | `/opt/waidlabel/data/waidlabel.db` | Datenbank (SQLite) |
 | `/opt/waidlabel/data/backups/` | tägliche Sicherungen der Datenbank (14 Tage) |
-| `/opt/waidlabel/data/photos/` | Erlegerfotos – **nicht** in den Datenbank-Sicherungen enthalten, bei eigener Sicherung mitkopieren |
+| `/opt/waidlabel/data/photos/` | Erlegerfotos – **nicht** in den Datenbank-Sicherungen enthalten, bei eigener Sicherung mitkopieren (oder *Einstellungen → Sicherung herunterladen*, enthält beides) |
 
 ## HTTPS (erforderlich zum Drucken)
 
@@ -54,6 +54,10 @@ systemctl stop waidlabel && waidlabel restore /opt/waidlabel/data/backups/<datei
 bash /opt/waidlabel/deploy/update.sh               # Update (Backup → Code → Build → Migration → Neustart)
 journalctl -u waidlabel -f                          # Log
 ```
+
+Sichern, Wiederherstellen und das Löschen der Bewegungsdaten (Bestand, Strecke, Chargen, Historie) geht auch in der
+App unter **Einstellungen**. Vor dem Wiederherstellen und Löschen wird automatisch eine Sicherung angelegt. Da es
+keinen Login gibt, kann das jeder, der die App erreicht.
 
 ## Drucken
 

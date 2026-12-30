@@ -262,3 +262,13 @@ export interface InventoryResult {
   moved: number;
   added: number;
 }
+
+/** Sicherung auf dem Server */
+export interface BackupFile {
+  name: string;
+  size: number;
+  created_at: string;
+}
+
+/** Bewegungsdaten: Bestand samt Buchungen, Strecke, Chargen, Druck-Historie */
+export type MovementArea = "stock" | "animals" | "batches" | "history";
