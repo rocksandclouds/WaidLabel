@@ -74,6 +74,15 @@ def test_deleted_locations_stay_deleted(client):
     assert client.get("/api/locations").json() == []
 
 
+def test_map_layers(client):
+    assert client.get("/api/settings").json()["map_layers"] == ["osm", "topo", "bayern", "esri"]
+    assert client.put("/api/settings", json={"map_layers": ["bayern", "osm"]}).json()["map_layers"] == ["bayern", "osm"]
+    for bad in ([], ["google"], ["osm", "osm"]):
+        assert client.put("/api/settings", json={"map_layers": bad}).status_code == 422
+    # andere Einstellungen speichern lässt die Auswahl unverändert
+    assert client.put("/api/settings", json={"batch_start": 5}).json()["map_layers"] == ["bayern", "osm"]
+
+
 def test_public_url(client):
     s = client.get("/api/settings").json()
     assert (s["public_url"], s["batch_start"]) == ("", 1)

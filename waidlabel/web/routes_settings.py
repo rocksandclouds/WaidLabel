@@ -27,6 +27,7 @@ def _read(db: Session) -> SettingsOut:
         print_defaults=_value(db, "print_defaults", PRINT_DEFAULTS),
         public_url=_value(db, "public_url", ""),
         batch_start=_value(db, "batch_start", 1),
+        map_layers=_value(db, "map_layers", ["osm", "topo", "bayern", "esri"]),
     )
 
 
@@ -51,5 +52,7 @@ def put_settings(body: SettingsIn, db: Session = Depends(get_db)):
         db.merge(Setting(key="public_url", value=body.public_url))
     if body.batch_start is not None:
         db.merge(Setting(key="batch_start", value=body.batch_start))
+    if body.map_layers is not None:
+        db.merge(Setting(key="map_layers", value=body.map_layers))
     db.commit()
     return _read(db)

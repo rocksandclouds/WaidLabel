@@ -64,7 +64,11 @@ export interface AppSettings {
   public_url: string;
   /** Nummer der ersten Wurst-Charge */
   batch_start: number;
+  /** angebotene Karten, die erste erscheint zuerst */
+  map_layers: MapLayer[];
 }
+
+export type MapLayer = "osm" | "topo" | "bayern" | "esri";
 
 export type Sex = "m" | "w";
 

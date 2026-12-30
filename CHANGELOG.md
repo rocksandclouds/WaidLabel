@@ -4,7 +4,8 @@
 
 - **In Datei speichern** im Druckschritt: Etiketten ohne Drucker sichern (zählt wie ein Druck, bucht also ein) und
   später über **Aus Datei** drucken, ohne noch einmal zu buchen
-- Karte in der Strecke: **Luftbild** (weltweit) und **Luftbild Bayern** (offene Daten) als weitere Kartenarten
+- Karte in der Strecke: **Luftbild** (weltweit) und **Luftbild Bayern** (offene Daten) als weitere Kartenarten;
+  welche Karten angeboten werden und welche zuerst erscheint, steht in den Einstellungen
 
 ## v1.3.0-beta.1 – 2026-12-30 (Vorabversion zum Testen)
 

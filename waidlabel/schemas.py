@@ -333,6 +333,16 @@ class BusinessField(BaseModel):
     value: str = ""
 
 
+def _unique(value: list[str]) -> list[str]:
+    if len(value) != len(set(value)):
+        raise ValueError("Einträge müssen eindeutig sein")
+    return value
+
+
+# Kartenarten der Strecke (Adressen dazu im Frontend, core/map.ts)
+MapLayer = Literal["osm", "topo", "bayern", "esri"]
+
+
 class SettingsOut(BaseModel):
     business_fields: list[BusinessField]
     print_defaults: dict[str, Any]
@@ -340,6 +350,8 @@ class SettingsOut(BaseModel):
     public_url: str
     # Nummer der ersten Wurst-Charge (danach fortlaufend)
     batch_start: int
+    # angebotene Karten, die erste erscheint zuerst
+    map_layers: list[MapLayer]
 
 
 class SettingsIn(BaseModel):
@@ -347,3 +359,4 @@ class SettingsIn(BaseModel):
     print_defaults: dict[str, Any] | None = None
     public_url: Annotated[str, Field(max_length=200), AfterValidator(_public_url)] | None = None
     batch_start: int | None = Field(default=None, ge=1, le=1_000_000)
+    map_layers: Annotated[list[MapLayer], Field(min_length=1), AfterValidator(_unique)] | None = None

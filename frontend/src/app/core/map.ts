@@ -1,5 +1,6 @@
 import type * as Leaflet from "leaflet";
-import type { Animal } from "./types";
+import { store } from "./datastore";
+import type { Animal, MapLayer } from "./types";
 
 export interface Position {
   lat: number;
@@ -18,46 +19,68 @@ export const toPosition = (lat: number, lon: number): Position | null =>
 export const positionOf = (a: Pick<Animal, "lat" | "lon">): Position | null =>
   a.lat !== null && a.lon !== null ? { lat: a.lat, lon: a.lon } : null;
 
-const LAYER_KEY = "waidlabel.mapLayer";
+interface LayerInfo {
+  /** Name in der Karte */
+  label: string;
+  /** Erklärung in den Einstellungen */
+  info: string;
+  url: string;
+  options: Leaflet.TileLayerOptions;
+}
 
-/** Karte anlegen (Leaflet wird erst hier geladen); gewählte Kartenart merkt sich das Gerät */
-export const createMap = async (el: HTMLElement): Promise<{ L: typeof Leaflet; map: Leaflet.Map }> => {
-  const [mod] = await Promise.all([import("leaflet"), import("leaflet/dist/leaflet.css")]);
-  const L = (mod as unknown as { default?: typeof Leaflet }).default ?? mod;
-  const osm = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
-  const layers: Record<string, Leaflet.TileLayer> = {
-    Karte: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: osm }),
-    Gelände: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+const OSM = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+
+/** Kartenarten; welche davon angeboten werden, steht in den Einstellungen (`map_layers`) */
+export const MAP_LAYERS: Record<MapLayer, LayerInfo> = {
+  osm: {
+    label: "Karte",
+    info: "Straßen, Wege und Orte (OpenStreetMap)",
+    url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    options: { maxZoom: 19, attribution: OSM },
+  },
+  topo: {
+    label: "Gelände",
+    info: "Höhenlinien und Schummerung (OpenTopoMap)",
+    url: "https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",
+    options: {
       maxZoom: 19, maxNativeZoom: 17,
-      attribution: `${osm}, SRTM | &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)`,
-    }),
-    // offene Daten (CC BY 4.0), Adresse laut WMTSCapabilities; außerhalb Bayerns nur weiße Kacheln
-    "Luftbild Bayern": L.tileLayer("https://wmtsod{s}.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}", {
+      attribution: `${OSM}, SRTM | &copy; <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)`,
+    },
+  },
+  // offene Daten (CC BY 4.0), Adresse laut WMTSCapabilities; außerhalb Bayerns nur weiße Kacheln
+  bayern: {
+    label: "Luftbild Bayern",
+    info: "Luftbilder der Bayerischen Vermessungsverwaltung, nur in Bayern",
+    url: "https://wmtsod{s}.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}",
+    options: {
       subdomains: "123456789", maxZoom: 20, maxNativeZoom: 19, bounds: [[47.2, 8.9], [50.6, 13.9]],
       attribution: 'Luftbild: <a href="https://www.geodaten.bayern.de">Bayerische Vermessungsverwaltung</a> (CC BY 4.0)',
-    }),
-    // ohne Schlüssel nutzbar, von Esri aber nicht zugesichert; Kachelpfad ist {z}/{y}/{x}
-    Luftbild: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-      maxZoom: 19, maxNativeZoom: 18,
-      attribution: "Luftbild: Esri, Vantor, Earthstar Geographics, GIS User Community",
-    }),
-  };
-  let saved = "";
-  try {
-    saved = localStorage.getItem(LAYER_KEY) ?? "";
-  } catch {
-    /* ignorieren */
-  }
+    },
+  },
+  // ohne Schlüssel nutzbar, von Esri aber nicht zugesichert; Kachelpfad ist {z}/{y}/{x}
+  esri: {
+    label: "Luftbild",
+    info: "Luft- und Satellitenbilder weltweit (Esri)",
+    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+    options: { maxZoom: 19, maxNativeZoom: 18, attribution: "Luftbild: Esri, Vantor, Earthstar Geographics, GIS User Community" },
+  },
+};
+export const MAP_LAYER_KEYS = Object.keys(MAP_LAYERS) as MapLayer[];
+
+/** Karte anlegen (Leaflet wird erst hier geladen) mit den in den Einstellungen gewählten Kartenarten */
+export const createMap = async (el: HTMLElement): Promise<{ L: typeof Leaflet; map: Leaflet.Map }> => {
+  const [mod, keys] = await Promise.all([
+    import("leaflet"),
+    store.getSettings().then((s) => s.map_layers),
+    import("leaflet/dist/leaflet.css"),
+  ]);
+  const L = (mod as unknown as { default?: typeof Leaflet }).default ?? mod;
+  const layers = keys.map((key) => L.tileLayer(MAP_LAYERS[key].url, MAP_LAYERS[key].options));
   const map = L.map(el, { center: DEFAULT_CENTER, zoom: 6 });
-  (layers[saved] ?? layers.Karte).addTo(map);
-  L.control.layers(layers, undefined, { collapsed: false }).addTo(map);
-  map.on("baselayerchange", (e) => {
-    try {
-      localStorage.setItem(LAYER_KEY, e.name);
-    } catch {
-      /* ignorieren */
-    }
-  });
+  layers[0].addTo(map);
+  if (layers.length > 1) {
+    L.control.layers(Object.fromEntries(keys.map((key, i) => [MAP_LAYERS[key].label, layers[i]])), undefined, { collapsed: false }).addTo(map);
+  }
   return { L, map };
 };
 
