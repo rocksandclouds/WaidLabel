@@ -2,6 +2,7 @@
   /** Sichern, Wiederherstellen und Bewegungsdaten löschen */
   import { onMount } from "svelte";
   import MdIcon from "$/components/basic/MdIcon.svelte";
+  import SettingsSection from "./SettingsSection.svelte";
   import { appConfirm } from "$/stores/confirm";
   import { appPrompt } from "$/stores/prompt";
   import { Toasts } from "$/utils/toasts";
@@ -103,48 +104,42 @@
   };
 </script>
 
-<div class="card mb-4">
-  <div class="card-header fw-semibold">Datenbank sichern und wiederherstellen</div>
-  <div class="card-body">
-    <h3 class="h6">Sichern</h3>
-    <p class="small text-secondary">Eine Datei mit allen Daten samt Erlegerfotos. Sie enthält auch Erleger und Erlegeorte, also gut aufbewahren.</p>
-    <a class="btn btn-success" href={store.backupUrl()} download><MdIcon icon="download" /> Sicherung herunterladen</a>
+<SettingsSection id="backup" title="Datenbank sichern und wiederherstellen">
+  <h3 class="h6">Sichern</h3>
+  <p class="small text-secondary">Eine Datei mit allen Daten samt Erlegerfotos. Sie enthält auch Erleger und Erlegeorte, also gut aufbewahren.</p>
+  <a class="btn btn-success" href={store.backupUrl()} download><MdIcon icon="download" /> Sicherung herunterladen</a>
 
-    <h3 class="h6 mt-4">Wiederherstellen</h3>
-    <p class="small text-secondary">Ersetzt alle aktuellen Daten. Der jetzige Stand wird vorher automatisch gesichert.</p>
-    <input type="file" accept=".zip,.db,application/zip,application/octet-stream" hidden bind:this={input} onchange={upload} />
-    <button class="btn btn-outline-secondary" disabled={!!busy} onclick={() => input.click()}><MdIcon icon="upload_file" /> Aus Datei wiederherstellen</button>
-    {#if backups.length}
-      <label class="form-label mt-3" for="bk-server">Oder automatische Sicherung vom Server</label>
-      <div class="d-flex flex-wrap gap-2">
-        <select id="bk-server" class="form-select w-auto" style="max-width: 100%" bind:value={picked}>
-          {#each backups as b (b.name)}<option value={b.name}>{when(b)}{reason(b)}</option>{/each}
-        </select>
-        <button class="btn btn-outline-secondary" disabled={!!busy || !picked} onclick={() => { const b = backups.find((x) => x.name === picked); if (b) void restore(b.name, `Die Sicherung vom ${when(b)}`); }}>
-          <MdIcon icon="settings_backup_restore" /> Wiederherstellen
-        </button>
-      </div>
-    {/if}
-    {#if busy === "restore"}
-      <div class="mt-3"><span class="spinner-border spinner-border-sm" role="status"></span> Wird wiederhergestellt …</div>
-    {/if}
-  </div>
-</div>
+  <h3 class="h6 mt-4">Wiederherstellen</h3>
+  <p class="small text-secondary">Ersetzt alle aktuellen Daten. Der jetzige Stand wird vorher automatisch gesichert.</p>
+  <input type="file" accept=".zip,.db,application/zip,application/octet-stream" hidden bind:this={input} onchange={upload} />
+  <button class="btn btn-outline-secondary" disabled={!!busy} onclick={() => input.click()}><MdIcon icon="upload_file" /> Aus Datei wiederherstellen</button>
+  {#if backups.length}
+    <label class="form-label mt-3" for="bk-server">Oder automatische Sicherung vom Server</label>
+    <div class="d-flex flex-wrap gap-2">
+      <select id="bk-server" class="form-select w-auto" style="max-width: 100%" bind:value={picked}>
+        {#each backups as b (b.name)}<option value={b.name}>{when(b)}{reason(b)}</option>{/each}
+      </select>
+      <button class="btn btn-outline-secondary" disabled={!!busy || !picked} onclick={() => { const b = backups.find((x) => x.name === picked); if (b) void restore(b.name, `Die Sicherung vom ${when(b)}`); }}>
+        <MdIcon icon="settings_backup_restore" /> Wiederherstellen
+      </button>
+    </div>
+  {/if}
+  {#if busy === "restore"}
+    <div class="mt-3"><span class="spinner-border spinner-border-sm" role="status"></span> Wird wiederhergestellt …</div>
+  {/if}
+</SettingsSection>
 
-<div class="card mb-4">
-  <div class="card-header fw-semibold">Bewegungsdaten löschen</div>
-  <div class="card-body">
-    <p class="small text-secondary">
-      Zum Beispiel nach dem Testen. Stammdaten, Rezepte, Templates, Lagerorte und Einstellungen bleiben erhalten. Vorher wird automatisch gesichert.
-    </p>
-    {#each AREAS as [key, label, info] (key)}
-      <div class="form-check mb-2">
-        <input class="form-check-input" type="checkbox" id="clear-{key}" checked={areas.includes(key)} onchange={() => toggle(key)} />
-        <label class="form-check-label" for="clear-{key}">
-          {label}{counts ? ` (${counts[key]})` : ""}<span class="d-block small text-secondary">{info}</span>
-        </label>
-      </div>
-    {/each}
-    <button class="btn btn-outline-danger mt-2" disabled={!!busy || !areas.length || !counts} onclick={clear}><MdIcon icon="delete_forever" /> Löschen …</button>
-  </div>
-</div>
+<SettingsSection id="clear" title="Bewegungsdaten löschen">
+  <p class="small text-secondary">
+    Zum Beispiel nach dem Testen. Stammdaten, Rezepte, Templates, Lagerorte und Einstellungen bleiben erhalten. Vorher wird automatisch gesichert.
+  </p>
+  {#each AREAS as [key, label, info] (key)}
+    <div class="form-check mb-2">
+      <input class="form-check-input" type="checkbox" id="clear-{key}" checked={areas.includes(key)} onchange={() => toggle(key)} />
+      <label class="form-check-label" for="clear-{key}">
+        {label}{counts ? ` (${counts[key]})` : ""}<span class="d-block small text-secondary">{info}</span>
+      </label>
+    </div>
+  {/each}
+  <button class="btn btn-outline-danger mt-2" disabled={!!busy || !areas.length || !counts} onclick={clear}><MdIcon icon="delete_forever" /> Löschen …</button>
+</SettingsSection>

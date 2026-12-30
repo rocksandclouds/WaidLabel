@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import MdIcon from "$/components/basic/MdIcon.svelte";
+  import SettingsSection from "./SettingsSection.svelte";
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
 
@@ -33,9 +34,8 @@
   };
 </script>
 
-<form class="card mb-4" onsubmit={save}>
-  <div class="card-header fw-semibold">Lagerverwaltung</div>
-  <div class="card-body">
+<form onsubmit={save}>
+  <SettingsSection id="stock" title="Lagerverwaltung">
     <div class="row g-3">
       <div class="col-md-8">
         <label class="form-label" for="st-url">Adresse für QR-Codes</label>
@@ -49,5 +49,5 @@
       </div>
     </div>
     <button class="btn btn-success btn-sm mt-3" disabled={!dirty}><MdIcon icon="save" /> Speichern</button>
-  </div>
+  </SettingsSection>
 </form>

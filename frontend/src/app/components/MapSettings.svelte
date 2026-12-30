@@ -2,6 +2,7 @@
   /** Welche Karten die Strecke anbietet und welche zuerst erscheint */
   import { onMount } from "svelte";
   import MdIcon from "$/components/basic/MdIcon.svelte";
+  import SettingsSection from "./SettingsSection.svelte";
   import { Toasts } from "$/utils/toasts";
   import { store } from "../core/datastore";
   import { MAP_LAYER_KEYS, MAP_LAYERS } from "../core/map";
@@ -44,9 +45,8 @@
   };
 </script>
 
-<form class="card mb-4" onsubmit={save}>
-  <div class="card-header fw-semibold">Karten in der Strecke</div>
-  <div class="card-body">
+<form onsubmit={save}>
+  <SettingsSection id="maps" title="Karten in der Strecke">
     <p class="small text-secondary">
       Gewählte Karten stehen auf allen Geräten zur Auswahl, die Startkarte erscheint zuerst. Der jeweilige Anbieter sieht den Kartenausschnitt, den du öffnest.
     </p>
@@ -66,5 +66,5 @@
     {/each}
     {#if !chosen.length}<div class="small text-danger mt-2">Mindestens eine Karte auswählen.</div>{/if}
     <button class="btn btn-success btn-sm mt-3" disabled={!dirty || !first}><MdIcon icon="save" /> Speichern</button>
-  </div>
+  </SettingsSection>
 </form>
