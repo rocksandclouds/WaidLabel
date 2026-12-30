@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import { appConfirm } from "$/stores/confirm";
   import { Toasts } from "$/utils/toasts";
@@ -9,6 +9,7 @@
   import PhotoViewer from "./PhotoViewer.svelte";
   import SpeciesIcon from "./SpeciesIcon.svelte";
   import { store } from "../core/datastore";
+  import { router } from "../core/router.svelte";
   import { formatDate } from "../core/placeholders";
   import type { PreparedPhoto } from "../core/photo";
   import type { Pictogram } from "../core/pictograms";
@@ -24,6 +25,8 @@
   let viewIndex = $state(0);
   const viewed = $derived(animals.find((a) => a.id === viewId));
   let openId = $state<number | null>(null);
+  /** von einer Packung verlinkt (?id=…): hervorgehoben und aufgeklappt */
+  const linkedId = $derived(Number(router.query.get("id")) || null);
   let q = $state("");
   let loading = $state(true);
   /** null = Liste, {} = neu, sonst bearbeiten */
@@ -55,6 +58,11 @@
       Toasts.error(e);
     } finally {
       loading = false;
+    }
+    if (linkedId) {
+      openId = linkedId;
+      await tick();
+      document.getElementById(`animal-${linkedId}`)?.scrollIntoView({ block: "center" });
     }
   });
 
@@ -127,7 +135,7 @@
   <h3 class="h6 text-secondary mt-3">Jagdjahr {year} · {list.length} Stück</h3>
   <div class="list-group">
     {#each list as a (a.id)}
-      <div class="list-group-item d-flex flex-wrap flex-sm-nowrap align-items-start column-gap-3 row-gap-1">
+      <div id="animal-{a.id}" class:wl-linked={a.id === linkedId} class="list-group-item d-flex flex-wrap flex-sm-nowrap align-items-start column-gap-3 row-gap-1">
         <SpeciesIcon species={a.species} {pictograms} />
         <div class="wl-animal-text">
           <div class="fw-semibold">{animalTitle(a)}</div>
@@ -165,6 +173,9 @@
 {/if}
 
 <style>
+  .wl-linked {
+    background: var(--wl-green-soft);
+  }
   .wl-animal-text {
     flex: 1 1 0;
     min-width: 0;

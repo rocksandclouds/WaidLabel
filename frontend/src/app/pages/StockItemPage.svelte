@@ -141,10 +141,15 @@
   <div class="card mb-3">
     <div class="card-body">
       {#if item.animal}
-        <div class="fw-semibold">{animalTitle(item.animal)}</div>
-        <div class="text-secondary">
-          {[`erlegt am ${formatDate(item.animal.harvested_on)}`, item.animal.place, item.animal.hunter].filter(Boolean).join(" · ")}
-        </div>
+        <a class="stretched-link d-flex align-items-center gap-2 text-body text-decoration-none" href="#/lager/strecke?id={item.animal.id}" title="In der Strecke zeigen">
+          <span class="flex-grow-1">
+            <span class="d-block fw-semibold">{animalTitle(item.animal)}</span>
+            <span class="d-block text-secondary">
+              {[`erlegt am ${formatDate(item.animal.harvested_on)}`, item.animal.place, item.animal.hunter].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+          <MdIcon icon="chevron_right" />
+        </a>
       {:else if item.kind === "meat"}
         <div class="text-secondary">Keinem erlegten Stück zugeordnet.</div>
       {:else}
