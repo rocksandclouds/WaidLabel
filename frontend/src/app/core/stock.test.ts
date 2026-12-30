@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ageRange, ageText, animalTitle, groupStock, huntingYear, isOverdue, kgText, parseKg, sameProduct, setPublicUrl, sexOfType, splitPlacements,
+  ageRange, ageText, animalTitle, groupStock, huntingYear, isGone, isOverdue, kgText, parseKg, sameProduct, setPublicUrl, sexOfType, splitPlacements,
   suggestions, withCodes, type StockRow,
 } from "./stock";
 import type { StorageLocation } from "./types";
@@ -76,6 +76,13 @@ it("fasst die Lagerdauer als Spanne zusammen", () => {
   expect(ageRange([239, 3, 58])).toBe("< 1 – 7 Monate");
   expect(ageRange([65, 239])).toBe("2 – 7 Monate");
   expect(ageRange([0, 35])).toBe("< 1 – 1 Monat");
+});
+
+it("erkennt, was nicht mehr im eigenen Lager liegt", () => {
+  const locs = [{ id: 1, external: false }, { id: 2, external: true }] as unknown as StorageLocation[];
+  const at = (...ids: (number | null)[]) => ids.map((location_id) => ({ location_id, quantity: 1, since: "2026-12-30" }));
+  expect([at(), at(2)].map((p) => isGone(p, locs))).toEqual([true, true]);
+  expect([at(1), at(1, 2), at(null)].map((p) => isGone(p, locs))).toEqual([false, false, false]);
 });
 
 describe("groupStock", () => {

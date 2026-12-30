@@ -114,6 +114,10 @@ export const placementText = (placements: Placement[], locations: StorageLocatio
     })
     .join(", ") || "alles entnommen";
 
+/** Nichts mehr im eigenen Lager: alles entnommen oder an Externe gegeben */
+export const isGone = (placements: Placement[], locations: StorageLocation[]): boolean =>
+  placements.every((p) => p.location_id !== null && !!locations.find((l) => l.id === p.location_id)?.external);
+
 /** Gewicht bzw. Inhalt einer Packung, wie auf dem Etikett */
 export const packWeight = (item: Pick<StockItem, "kind" | "data">, format: (g: number | null) => string): string =>
   item.kind === "meat" ? format((item.data as MeatPackData).weight_g) : (item.data as SausagePackData).weight;
