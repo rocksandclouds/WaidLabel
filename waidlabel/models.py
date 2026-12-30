@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 # Stammdaten-Arten (master_items.kind)
@@ -97,6 +97,9 @@ class Animal(Base):
     place: Mapped[str] = mapped_column(String(200), default="")
     # Gewicht aufgebrochen in g
     dressed_weight_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Position des Erlegeorts (Grad), beide oder keine
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lon: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     photos: Mapped[list["AnimalPhoto"]] = relationship(

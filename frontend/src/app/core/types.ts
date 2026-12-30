@@ -79,6 +79,9 @@ export interface AnimalInput {
   place: string;
   /** Gewicht aufgebrochen in g */
   dressed_weight_g: number | null;
+  /** Position des Erlegeorts in Grad (beide oder keine) */
+  lat: number | null;
+  lon: number | null;
 }
 
 /** Erlegerfoto (Bild über `DataStore.photoUrl`) */

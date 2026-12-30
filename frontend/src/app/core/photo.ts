@@ -1,7 +1,11 @@
+import { toPosition, type Position } from "./map";
+
 /** Foto für den Server: verkleinert, als JPEG-Data-URL (Aufnahmeort und andere EXIF-Daten fallen dabei weg) */
 export interface PreparedPhoto {
   image: string;
   thumb: string;
+  /** Aufnahmeort aus dem Original; geht nicht mit dem Foto an den Server, sondern als Position des Stücks */
+  position: Position | null;
 }
 
 const MAX_SIZE = 1920;
@@ -28,6 +32,17 @@ const toJpeg = (img: HTMLImageElement, max: number, quality: number): string => 
   return canvas.toDataURL("image/jpeg", quality);
 };
 
+/** Aufnahmeort aus den EXIF-Daten (JPEG, HEIC); null, wenn keiner drinsteht */
+export const photoPosition = async (file: File): Promise<Position | null> => {
+  try {
+    const { gps } = await import("exifr");
+    const found = await gps(file);
+    return found ? toPosition(found.latitude, found.longitude) : null;
+  } catch {
+    return null;
+  }
+};
+
 export const preparePhoto = async (file: File): Promise<PreparedPhoto> => {
   const url = URL.createObjectURL(file);
   try {
@@ -43,7 +58,7 @@ export const preparePhoto = async (file: File): Promise<PreparedPhoto> => {
       image = toJpeg(img, size, quality);
       if (image.length <= MAX_CHARS) break;
     }
-    return { image, thumb: toJpeg(img, THUMB_SIZE, 0.75) };
+    return { image, thumb: toJpeg(img, THUMB_SIZE, 0.75), position: await photoPosition(file) };
   } finally {
     URL.revokeObjectURL(url);
   }

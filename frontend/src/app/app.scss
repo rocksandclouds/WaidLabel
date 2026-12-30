@@ -112,16 +112,78 @@ h2.h4 > .wl-food-icon {
   white-space: nowrap;
 }
 
-/* schmale Desktop-Breiten: nur Symbole, damit die Leiste nicht umbricht */
-@media (min-width: 992px) and (max-width: 1799.98px) {
-  .wl-navbar .nav-link .wl-nav-label {
-    display: none;
-  }
-}
-
 .wl-navbar .nav-link.active {
   background: var(--wl-green-soft);
   font-weight: 600;
+}
+
+.wl-nav-items .nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+// Handy: aufgeklapptes Menü mit Überschriften, zwei Spalten
+@media (max-width: 991.98px) {
+  .wl-navbar .navbar-collapse {
+    max-height: calc(100dvh - 7rem);
+    overflow-y: auto;
+  }
+  .wl-nav-toggle {
+    display: none;
+  }
+  .wl-nav-heading {
+    margin: 0.9rem 0 0.25rem 0.6rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--wl-brown);
+  }
+  .wl-nav-items {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.25rem;
+
+    .nav-link {
+      min-height: 2.75rem;
+    }
+  }
+}
+
+// Desktop: je Gruppe ein Aufklappmenü
+@media (min-width: 992px) {
+  .wl-nav-group {
+    position: relative;
+    margin-right: 0.25rem;
+  }
+  .wl-nav-heading {
+    display: none;
+  }
+  .wl-nav-items {
+    display: none;
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    left: 0;
+    min-width: 13rem;
+    padding: 0.4rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 0.9rem;
+    background: var(--wl-surface);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+
+    &.open {
+      display: block;
+    }
+    .nav-link {
+      border-radius: 0.6rem;
+      padding: 0.5rem 0.7rem !important;
+
+      &:hover {
+        background: var(--wl-green-soft);
+      }
+    }
+  }
 }
 
 // Karten
@@ -283,4 +345,50 @@ h2.h4 > .wl-food-icon {
   height: 5rem;
   object-fit: cover;
   border-radius: 0.6rem;
+}
+
+// Karte (Leaflet); isolate: Bedienelemente der Karte nicht über Navigation und Dialoge
+.wl-map {
+  isolation: isolate;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.75rem;
+  background: var(--wl-brown-soft);
+}
+
+.wl-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 3px solid #39582d;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: 33px;
+    left: 50%;
+    transform: translateX(-50%);
+    border: 7px solid transparent;
+    border-top: 11px solid #39582d;
+    border-bottom: 0;
+  }
+
+  // ohne Piktogramm: Punkt in der Mitte
+  &:empty::before {
+    content: "";
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #39582d;
+  }
+
+  img {
+    width: 25px;
+    height: 25px;
+    object-fit: contain;
+  }
 }

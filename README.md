@@ -147,7 +147,9 @@ Die Datenbank ist eine einzelne SQLite-Datei unter `/opt/waidlabel/data/waidlabe
 
 WaidLabel läuft komplett im eigenen Netz und sendet keine Daten nach außen. Einzige Ausnahme: die
 Online-Suche nach Piktogrammen fragt – nur wenn du sie benutzt – direkt aus dem Browser bei
-[Iconify](https://iconify.design) bzw. [Wikimedia Commons](https://commons.wikimedia.org) an.
+[Iconify](https://iconify.design) bzw. [Wikimedia Commons](https://commons.wikimedia.org) an. Die Karte in der Strecke lädt
+ihre Kacheln von [OpenStreetMap](https://www.openstreetmap.org) bzw. [OpenTopoMap](https://opentopomap.org); diese
+Dienste sehen den aufgerufenen Kartenausschnitt.
 
 ## Entwicklung
 

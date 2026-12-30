@@ -8,7 +8,7 @@ def test_animals(client):
     a = client.post("/api/animals", json=ANIMAL)
     assert a.status_code == 201
     aid = a.json()["id"]
-    assert a.json() == {"id": aid, **ANIMAL, "photos": []}
+    assert a.json() == {"id": aid, **ANIMAL, "lat": None, "lon": None, "photos": []}
     newer = client.post("/api/animals", json={"species": " Wildschwein ", "harvested_on": "2026-11-20"}).json()
     assert newer["species"] == "Wildschwein" and newer["sex"] is None and newer["dressed_weight_g"] is None
     assert [x["id"] for x in client.get("/api/animals").json()] == [newer["id"], aid]
@@ -257,8 +257,17 @@ def test_animal_photos(client, tmp_path):
     assert client.get("/api/animals").json() == []
 
 
+def test_animal_position(client):
+    a = client.post("/api/animals", json={**ANIMAL, "lat": 48.123456, "lon": 9.5}).json()
+    assert (a["lat"], a["lon"]) == (48.123456, 9.5)
+    for bad in ({"lat": 48.1}, {"lon": 9.5}, {"lat": 91, "lon": 9}, {"lat": 48, "lon": 181}):
+        assert client.post("/api/animals", json={**ANIMAL, **bad}).status_code == 422
+    a = client.put(f"/api/animals/{a['id']}", json={**ANIMAL, "lat": None, "lon": None}).json()
+    assert (a["lat"], a["lon"]) == (None, None)
+
+
 def test_migration_animal_photos(tmp_path):
-    """0006 → 0007: neue Tabelle, vorhandene Strecke bleibt."""
+    """0006 → head: Fotos und Position, vorhandene Strecke bleibt."""
     from alembic import command
     from alembic.config import Config
 
@@ -276,7 +285,7 @@ def test_migration_animal_photos(tmp_path):
     con.close()
     command.upgrade(cfg, "head")
     con = sqlite3.connect(db)
-    assert con.execute("SELECT species FROM animals").fetchall() == [("Reh",)]
+    assert con.execute("SELECT species, lat, lon FROM animals").fetchall() == [("Reh", None, None)]
     assert con.execute("SELECT count(*) FROM animal_photos").fetchone() == (0,)
     con.close()
     command.downgrade(cfg, "0006")

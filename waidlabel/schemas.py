@@ -149,6 +149,15 @@ class AnimalIn(BaseModel):
     hunter: Trimmed = ""
     place: Trimmed = ""
     dressed_weight_g: int | None = Field(default=None, gt=0, le=1_000_000)
+    # Position des Erlegeorts in Grad
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def _position(self):
+        if (self.lat is None) != (self.lon is None):
+            raise ValueError("Position braucht Breite und Länge")
+        return self
 
 
 class PhotoIn(BaseModel):

@@ -54,6 +54,10 @@ export default defineConfig({
               return "lib.2.cap";
             } else if (id.includes("jsqr")) {
               return "lib.2.qr"; // WaidLabel: wird erst mit der Kamera geladen
+            } else if (id.includes("leaflet")) {
+              return "lib.2.map"; // WaidLabel: wird erst mit der Karte geladen
+            } else if (id.includes("exifr")) {
+              return "lib.2.exif"; // WaidLabel: wird erst mit einem Foto geladen
             } else if (id.includes("zod")) {
               return "lib.2.zod";
             } else if (id.includes("@mmote/niimbluelib")) {

@@ -3,7 +3,9 @@
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import { Toasts } from "$/utils/toasts";
   import PhotoButton from "./PhotoButton.svelte";
+  import PositionPicker from "./PositionPicker.svelte";
   import { store } from "../core/datastore";
+  import { positionOf, type Position } from "../core/map";
   import type { PreparedPhoto } from "../core/photo";
   import { todayIso } from "../core/placeholders";
   import { kgText, parseKg, SEX_LABEL, sexOfType, suggestions } from "../core/stock";
@@ -23,12 +25,12 @@
 
   const initial = (): AnimalInput => {
     if (animal) {
-      const { species, sex, animal_type, harvested_on, hunter, place, dressed_weight_g } = animal;
-      return { species, sex, animal_type, harvested_on, hunter, place, dressed_weight_g };
+      const { species, sex, animal_type, harvested_on, hunter, place, dressed_weight_g, lat, lon } = animal;
+      return { species, sex, animal_type, harvested_on, hunter, place, dressed_weight_g, lat, lon };
     }
     return {
       species: "", sex: null, animal_type: "", harvested_on: todayIso(),
-      hunter: animals[0]?.hunter ?? "", place: "", dressed_weight_g: null,
+      hunter: animals[0]?.hunter ?? "", place: "", dressed_weight_g: null, lat: null, lon: null,
     };
   };
   let form = $state(untrack(initial));
@@ -38,6 +40,28 @@
   let saving = $state(false);
   /** neue Fotos, werden mit dem Speichern hochgeladen */
   let newPhotos = $state<PreparedPhoto[]>([]);
+  /** Karte erst auf Wunsch öffnen (lädt Kacheln aus dem Internet) */
+  let showMap = $state(untrack(() => !!animal && positionOf(animal) !== null));
+  /** Aufnahmeort eines Fotos, wenn schon ein anderer Pin gesetzt ist */
+  let photoPos = $state<Position | null>(null);
+  const position = $derived(positionOf(form));
+  const near = $derived(animals.map(positionOf).find((p) => p !== null) ?? null);
+
+  const setPosition = (p: Position | null) => {
+    form.lat = p?.lat ?? null;
+    form.lon = p?.lon ?? null;
+  };
+
+  const addPhoto = (p: PreparedPhoto) => {
+    newPhotos = [...newPhotos, p];
+    if (!p.position) return;
+    if (position) photoPos = p.position;
+    else {
+      setPosition(p.position);
+      showMap = true;
+      Toasts.message("Erlegeort aus dem Foto übernommen – bitte auf der Karte prüfen");
+    }
+  };
 
   const hunters = $derived(suggestions(animals.map((a) => a.hunter)));
   const places = $derived(suggestions(animals.map((a) => a.place)));
@@ -146,8 +170,23 @@
               <span class="badge text-bg-dark position-absolute top-0 end-0 m-1"><MdIcon icon="close" /></span>
             </button>
           {/each}
-          <PhotoButton label="Foto hinzufügen" onPhoto={(p) => { newPhotos = [...newPhotos, p]; }} />
+          <PhotoButton label="Foto hinzufügen" onPhoto={addPhoto} />
         </div>
+      </div>
+      <div class="col-12">
+        <div class="form-label">Erlegeort auf der Karte</div>
+        {#if photoPos}
+          <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 py-2">
+            <span class="me-auto">Das neue Foto enthält einen Aufnahmeort.</span>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick={() => { setPosition(photoPos); photoPos = null; showMap = true; }}>Pin dorthin setzen</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" onclick={() => (photoPos = null)}>Pin behalten</button>
+          </div>
+        {/if}
+        {#if showMap}
+          <PositionPicker value={position} {near} onChange={setPosition} />
+        {:else}
+          <button type="button" class="btn btn-outline-secondary" onclick={() => (showMap = true)}><MdIcon icon="add_location_alt" /> Auf der Karte setzen</button>
+        {/if}
       </div>
     </div>
     <div class="d-flex gap-2 mt-3">

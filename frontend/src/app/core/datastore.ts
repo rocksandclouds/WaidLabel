@@ -170,7 +170,8 @@ export class HttpDataStore implements DataStore {
   createAnimal = (animal: AnimalInput) => this.req<Animal>("POST", "/animals", animal);
   updateAnimal = (id: number, animal: AnimalInput) => this.req<Animal>("PUT", `/animals/${id}`, animal);
   deleteAnimal = (id: number) => this.req<void>("DELETE", `/animals/${id}`);
-  addAnimalPhoto = (animalId: number, photo: PreparedPhoto) => this.req<Photo>("POST", `/animals/${animalId}/photos`, photo);
+  addAnimalPhoto = (animalId: number, { image, thumb }: PreparedPhoto) =>
+    this.req<Photo>("POST", `/animals/${animalId}/photos`, { image, thumb });
   deleteAnimalPhoto = (photoId: number) => this.req<void>("DELETE", `/photos/${photoId}`);
   photoUrl = (photo: Photo, thumb = false) => `${this.base}/photos/${photo.name}.jpg${thumb ? "?thumb=true" : ""}`;
 

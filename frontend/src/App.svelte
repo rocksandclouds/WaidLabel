@@ -29,20 +29,46 @@
 
   const FOOD_ICONS: string[] = ["meat", "sausage", "household"];
 
-  const NAV: [string, string, MaterialIcon | LabelKind][] = [
-    ["/fleisch", "Wildfleisch", "meat"],
-    ["/bratwurst", "Bratwurst", "sausage"],
-    ["/haushalt", "Haushalt", "household"],
-    ["/lager", "Lager", "inventory_2"],
-    ["/scan", "Scannen", "qr_code_scanner"],
-    ["/rezepte", "Rezepte", "menu_book"],
-    ["/historie", "Historie", "history"],
-    ["/templates", "Templates", "label"],
-    ["/stammdaten", "Stammdaten", "category"],
-    ["/einstellungen", "Einstellungen", "settings"],
+  interface NavItem {
+    href: string;
+    label: string;
+    icon: MaterialIcon | LabelKind;
+  }
+  const NAV: { title: string; icon: MaterialIcon; items: NavItem[] }[] = [
+    {
+      title: "Etiketten", icon: "print",
+      items: [
+        { href: "/fleisch", label: "Wildfleisch", icon: "meat" },
+        { href: "/bratwurst", label: "Bratwurst", icon: "sausage" },
+        { href: "/haushalt", label: "Haushalt", icon: "household" },
+        { href: "/historie", label: "Historie", icon: "history" },
+      ],
+    },
+    {
+      title: "Lager", icon: "inventory_2",
+      items: [
+        { href: "/lager/bestand", label: "Bestand", icon: "inventory_2" },
+        { href: "/scan", label: "Scannen", icon: "qr_code_scanner" },
+        { href: "/lager/strecke", label: "Strecke", icon: "forest" },
+        { href: "/inventur", label: "Inventur", icon: "fact_check" },
+        { href: "/lager/chargen", label: "Chargen", icon: "tag" },
+        { href: "/lager/orte", label: "Lagerorte", icon: "kitchen" },
+      ],
+    },
+    {
+      title: "Verwaltung", icon: "tune",
+      items: [
+        { href: "/rezepte", label: "Rezepte", icon: "menu_book" },
+        { href: "/templates", label: "Templates", icon: "label" },
+        { href: "/stammdaten", label: "Stammdaten", icon: "category" },
+        { href: "/einstellungen", label: "Einstellungen", icon: "settings" },
+      ],
+    },
   ];
 
   let navOpen = $state(false);
+  /** aufgeklappte Menügruppe (nur breite Bildschirme) */
+  let openGroup = $state("");
   const path = $derived(router.path);
   const editId = $derived(/^\/templates\/(\d+)$/.exec(path)?.[1]);
   // Ziel der QR-Codes auf den Etiketten
@@ -50,11 +76,30 @@
   // Wizard bei erneutem Aufruf (z. B. Nachdruck aus der Historie) neu aufbauen
   const pageKey = $derived(`${router.path}?${router.query}`);
 
-  $effect(() => {
-    void path;
+  // Seiten ohne eigenen Menüpunkt (Packung, Erfassen, Nachdruck) gehören zum Bestand
+  const activeHref = $derived(
+    packCode || ["/lager", "/lager/neu", "/lager/druck"].includes(path)
+      ? "/lager/bestand"
+      : (NAV.flatMap((g) => g.items).find(({ href }) => path === href || path.startsWith(`${href}/`))?.href ?? ""),
+  );
+
+  const closeNav = () => {
     navOpen = false;
+    openGroup = "";
+  };
+  $effect(() => {
+    void pageKey;
+    closeNav();
   });
 </script>
+
+<svelte:window
+  onclick={(e) => {
+    if (!(e.target as Element).closest?.(".wl-nav-group")) openGroup = "";
+  }}
+  onkeydown={(e) => {
+    if (e.key === "Escape") openGroup = "";
+  }} />
 
 <nav class="navbar navbar-expand-lg sticky-top wl-navbar">
   <div class="container-fluid">
@@ -75,11 +120,21 @@
     </button>
     <div class="collapse navbar-collapse" class:show={navOpen}>
       <ul class="navbar-nav me-auto">
-        {#each NAV as [href, label, icon] (href)}
-          <li class="nav-item">
-            <a class="nav-link {path.startsWith(href) ? 'active' : ''}" href="#{href}" title={label}
-              >{#if FOOD_ICONS.includes(icon)}<FoodIcon kind={icon as LabelKind} />{:else}<MdIcon icon={icon as MaterialIcon} />{/if}
-              <span class="wl-nav-label">{label}</span></a>
+        {#each NAV as group (group.title)}
+          {@const active = group.items.some((i) => i.href === activeHref)}
+          {@const isOpen = openGroup === group.title}
+          <li class="nav-item wl-nav-group">
+            <button class="nav-link wl-nav-toggle" class:active aria-expanded={isOpen} onclick={() => (openGroup = isOpen ? "" : group.title)}>
+              <MdIcon icon={group.icon} /> {group.title} <MdIcon icon={isOpen ? "expand_less" : "expand_more"} />
+            </button>
+            <div class="wl-nav-heading">{group.title}</div>
+            <div class="wl-nav-items" class:open={isOpen}>
+              {#each group.items as { href, label, icon } (href)}
+                <a class="nav-link" class:active={href === activeHref} aria-current={href === activeHref ? "page" : undefined} href="#{href}" onclick={closeNav}
+                  >{#if FOOD_ICONS.includes(icon)}<FoodIcon kind={icon as LabelKind} />{:else}<MdIcon icon={icon as MaterialIcon} />{/if}
+                  <span>{label}</span></a>
+              {/each}
+            </div>
           </li>
         {/each}
       </ul>
