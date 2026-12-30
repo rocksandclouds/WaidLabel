@@ -8,7 +8,7 @@ def test_animals(client):
     a = client.post("/api/animals", json=ANIMAL)
     assert a.status_code == 201
     aid = a.json()["id"]
-    assert a.json() == {"id": aid, **ANIMAL}
+    assert a.json() == {"id": aid, **ANIMAL, "photos": []}
     newer = client.post("/api/animals", json={"species": " Wildschwein ", "harvested_on": "2026-11-20"}).json()
     assert newer["species"] == "Wildschwein" and newer["sex"] is None and newer["dressed_weight_g"] is None
     assert [x["id"] for x in client.get("/api/animals").json()] == [newer["id"], aid]
@@ -216,6 +216,70 @@ def test_inventory(client):
         assert client.post("/api/stock/inventory", json={"location_id": truhe, "counts": bad}).status_code == status
     assert client.post("/api/stock/inventory", json={"location_id": freund, "counts": {}}).status_code == 422
     assert len(client.get("/api/stock").json()) == 6  # abgelehnte Zählungen ändern nichts
+
+
+def test_animal_photos(client, tmp_path):
+    import base64
+    import os
+
+    from waidlabel import photos
+    from waidlabel.db import session_scope
+
+    jpg = "data:image/jpeg;base64," + base64.b64encode(b"\xff\xd8\xff\xe0bild").decode()
+    body = {"image": jpg, "thumb": jpg}
+    aid = client.post("/api/animals", json=ANIMAL).json()["id"]
+    url = f"/api/animals/{aid}/photos"
+    one, two = (client.post(url, json=body).json() for _ in range(2))
+    assert client.get("/api/animals").json()[0]["photos"] == [one, two]
+    # Bearbeiten lässt die Fotos unverändert
+    assert client.put(f"/api/animals/{aid}", json=ANIMAL).json()["photos"] == [one, two]
+    for q in ("", "?thumb=true"):
+        r = client.get(f"/api/photos/{one['name']}.jpg{q}")
+        assert r.status_code == 200 and r.content == b"\xff\xd8\xff\xe0bild" and r.headers["content-type"] == "image/jpeg"
+    png = "data:image/jpeg;base64," + base64.b64encode(b"\x89PNG").decode()
+    for bad in ("data:image/png;base64,AAAA", "data:image/jpeg;base64,***", png, "x"):
+        assert client.post(url, json={**body, "image": bad}).status_code == 422
+    assert client.post("/api/animals/999/photos", json=body).status_code == 404
+    assert client.get("/api/photos/..%2Fwaidlabel.jpg").status_code in (404, 422)
+
+    # Löschen: Eintrag weg, Datei bleibt bis zum Ablauf der Frist (für zurückgespielte Sicherungen)
+    old = 0
+    files = tmp_path / "photos"
+    for f in files.iterdir():
+        os.utime(f, (old, old))
+    assert client.delete(f"/api/photos/{one['id']}").status_code == 204
+    with session_scope() as db:
+        assert photos.prune(db) == []
+        os.utime(files / f"{one['name']}.jpg", (old, old))
+        assert [f.name for f in photos.prune(db)] == [f"{one['name']}.jpg"]
+    assert client.delete(f"/api/animals/{aid}").status_code == 204
+    assert (files / f"{two['name']}.jpg").is_file()
+    assert client.get("/api/animals").json() == []
+
+
+def test_migration_animal_photos(tmp_path):
+    """0006 → 0007: neue Tabelle, vorhandene Strecke bleibt."""
+    from alembic import command
+    from alembic.config import Config
+
+    db = tmp_path / "m.db"
+    cfg = Config()
+    cfg.set_main_option("script_location", "waidlabel/migrations")
+    cfg.set_main_option("sqlalchemy.url", f"sqlite:///{db}")
+    command.upgrade(cfg, "0006")
+    con = sqlite3.connect(db)
+    con.execute(
+        "INSERT INTO animals (species, animal_type, harvested_on, hunter, place, created_at) "
+        "VALUES ('Reh', '', '2026-05-03', '', '', '2026-05-03 10:00:00')"
+    )
+    con.commit()
+    con.close()
+    command.upgrade(cfg, "head")
+    con = sqlite3.connect(db)
+    assert con.execute("SELECT species FROM animals").fetchall() == [("Reh",)]
+    assert con.execute("SELECT count(*) FROM animal_photos").fetchone() == (0,)
+    con.close()
+    command.downgrade(cfg, "0006")
 
 
 def test_migration_stock_base(tmp_path):

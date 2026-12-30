@@ -2,7 +2,9 @@
   import { onMount, untrack } from "svelte";
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import { Toasts } from "$/utils/toasts";
+  import PhotoButton from "./PhotoButton.svelte";
   import { store } from "../core/datastore";
+  import type { PreparedPhoto } from "../core/photo";
   import { todayIso } from "../core/placeholders";
   import { kgText, parseKg, SEX_LABEL, sexOfType, suggestions } from "../core/stock";
   import type { Animal, AnimalInput, MasterItem, Sex } from "../core/types";
@@ -34,6 +36,8 @@
   let speciesList = $state<string[]>([]);
   let types = $state<MasterItem[]>([]);
   let saving = $state(false);
+  /** neue Fotos, werden mit dem Speichern hochgeladen */
+  let newPhotos = $state<PreparedPhoto[]>([]);
 
   const hunters = $derived(suggestions(animals.map((a) => a.hunter)));
   const places = $derived(suggestions(animals.map((a) => a.place)));
@@ -65,7 +69,16 @@
     saving = true;
     try {
       const body = { ...form, dressed_weight_g: parseKg(weightText) };
-      onSaved(animal ? await store.updateAnimal(animal.id, body) : await store.createAnimal(body));
+      const saved = animal ? await store.updateAnimal(animal.id, body) : await store.createAnimal(body);
+      // Das Stück ist gespeichert: ein fehlgeschlagenes Foto darf kein zweites Anlegen auslösen
+      for (const photo of newPhotos) {
+        try {
+          saved.photos.push(await store.addAnimalPhoto(saved.id, photo));
+        } catch (err) {
+          Toasts.error(err);
+        }
+      }
+      onSaved(saved);
     } catch (err) {
       Toasts.error(err);
     } finally {
@@ -122,6 +135,18 @@
         <div class="input-group">
           <input id="an-weight" class="form-control {weightInvalid ? 'is-invalid' : ''}" inputmode="decimal" placeholder="z. B. 12,5" bind:value={weightText} />
           <span class="input-group-text">kg</span>
+        </div>
+      </div>
+      <div class="col-12">
+        <div class="form-label">{animal ? "Weitere Erlegerfotos" : "Erlegerfotos"}</div>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          {#each newPhotos as p, i (p)}
+            <button type="button" class="btn p-0 border-0 position-relative" title="Foto entfernen" aria-label="Foto {i + 1} entfernen" onclick={() => (newPhotos = newPhotos.filter((x) => x !== p))}>
+              <img class="wl-photo-thumb" src={p.thumb} alt="" />
+              <span class="badge text-bg-dark position-absolute top-0 end-0 m-1"><MdIcon icon="close" /></span>
+            </button>
+          {/each}
+          <PhotoButton label="Foto hinzufügen" onPhoto={(p) => { newPhotos = [...newPhotos, p]; }} />
         </div>
       </div>
     </div>

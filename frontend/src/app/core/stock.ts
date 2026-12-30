@@ -84,6 +84,13 @@ export const ageText = (days: number): string => {
   return `${Math.floor(days / 30.44)} Monate`;
 };
 
+/** Spanne der Lagerdauer: "58 Tage", "3 Tage – 7 Monate" */
+export const ageRange = (days: number[]): string => {
+  const from = ageText(Math.min(...days));
+  const to = ageText(Math.max(...days));
+  return from === to ? from : `${from} – ${to}`;
+};
+
 /** Mengen je Ort → Buchung; der Rest bleibt „nicht eingelagert“. null = mehr verteilt als vorhanden */
 export const splitPlacements = (total: number, byLocation: Record<number, number | null>): PlacementInput[] | null => {
   const placed = Object.entries(byLocation)

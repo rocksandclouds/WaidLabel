@@ -6,12 +6,14 @@
 - Neuer Bereich **Lager** mit **Strecke** (erlegte Stücke: Wildart, Typ, Geschlecht, Erlegedatum, Erleger, Erlegeort,
   Gewicht aufgebrochen; nach Jagdjahr gruppiert), **Chargen** (fortlaufende Nummer je Wursttag) und **Lagerorten**
   mit Alterswarnung sowie externen Empfängern ohne Bestandsführung
+- **Strecke** mit Piktogramm der Wildart und **Erlegerfotos** (aufnehmen oder auswählen, mehrere je Stück; werden im
+  Browser verkleinert, Ortsdaten entfernt)
 - **Codes auf den Etiketten**: jede Wildfleisch-Packung bekommt einen eigenen Code, Wurst einen je Charge und Produkt;
   50×70 mit QR-Code, 50×30 nur mit Code (Platzhalter `{code}`, `{qr}`, `{charge}`, `{erlegedatum}`, `{erleger}` …)
 - **Einbuchen beim Drucken**: Lagerort wählen (Fleisch je Packung, Wurst nach Mengen aufteilen, auch an Externe);
   ein erneuter Druck bucht nichts doppelt
-- **Bestand** als Boxen, gruppiert nach **Wildart** oder **Lagerort** (Anzahl, Gesamtgewicht, Piktogramm; Antippen zeigt
-  die einzelnen Packungen) oder als Liste; mit Suche, Alterswarnung, Entnehmen/Umlagern samt Rückgängig, Seite je Packung (Ziel des QR-Codes)
+- **Bestand** als Boxen, gruppiert nach **Wildart** oder **Lagerort** (Anzahl, Gesamtgewicht, Piktogramm; Lagerdauer,
+  Antippen zeigt die einzelnen Packungen) oder als Liste; mit Suche, Alterswarnung, Entnehmen/Umlagern samt Rückgängig, Seite je Packung (Ziel des QR-Codes)
 - **Scannen** mit der Kamera (oder Code eintippen): Packung zeigen, entnehmen oder umlagern; mit „Für weitere Scans merken“
   wird jede weitere Packung sofort gebucht (Rückgängig je Zeile, endet nach 2 Minuten ohne Scan)
 - **Inventur** je Lagerort per Scan: fehlende Packungen ausbuchen, zusätzlich gefundene übernehmen; der Zählstand

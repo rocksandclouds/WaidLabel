@@ -99,6 +99,21 @@ class Animal(Base):
     dressed_weight_g: Mapped[int | None] = mapped_column(Integer, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+    photos: Mapped[list["AnimalPhoto"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", order_by="AnimalPhoto.id"
+    )
+
+
+class AnimalPhoto(Base):
+    """Erlegerfoto; die Bilder liegen als Dateien in `data/photos` (siehe photos.py)."""
+
+    __tablename__ = "animal_photos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    animal_id: Mapped[int] = mapped_column(ForeignKey("animals.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(32), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
 
 class Batch(Base):
     """Wurst-Charge (ein Wursttag, kann mehrere Produkte enthalten)."""

@@ -62,6 +62,13 @@ def main(argv: list[str] | None = None) -> int:
         print("Sicherung:", run_backup())
         for f in prune():
             print("gelöscht:", f)
+        from . import photos
+        from .db import session_scope
+
+        with session_scope() as db:
+            removed = photos.prune(db)
+        if removed:
+            print(f"gelöschte Fotos entfernt: {len(removed)} Dateien")
     elif args.cmd == "restore":
         from .backup import restore
 

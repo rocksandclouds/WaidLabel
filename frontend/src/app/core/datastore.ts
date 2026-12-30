@@ -1,7 +1,8 @@
+import type { PreparedPhoto } from "./photo";
 import type { ExportedLabelTemplate } from "$/types";
 import { setPublicUrl } from "./stock";
 import type {
-  Animal, AnimalInput, AppSettings, Batch, BatchInput, InventoryResult, LabelKind, MasterItem, MasterItemInput, MasterKind, PrintJob, PlacementInput, PrintJobInput, StockItem,
+  Animal, AnimalInput, AppSettings, Batch, BatchInput, InventoryResult, LabelKind, MasterItem, MasterItemInput, MasterKind, Photo, PrintJob, PlacementInput, PrintJobInput, StockItem,
   StockItemDetail, StockItemInput, StorageLocation,
   StorageLocationInput, TemplateFull, TemplateKind, TemplateSummary,
 } from "./types";
@@ -53,6 +54,9 @@ export interface DataStore {
   createAnimal(animal: AnimalInput): Promise<Animal>;
   updateAnimal(id: number, animal: AnimalInput): Promise<Animal>;
   deleteAnimal(id: number): Promise<void>;
+  addAnimalPhoto(animalId: number, photo: PreparedPhoto): Promise<Photo>;
+  deleteAnimalPhoto(photoId: number): Promise<void>;
+  photoUrl(photo: Photo, thumb?: boolean): string;
 
   /** Wurst-Chargen, höchste Nummer zuerst */
   listBatches(): Promise<Batch[]>;
@@ -166,6 +170,9 @@ export class HttpDataStore implements DataStore {
   createAnimal = (animal: AnimalInput) => this.req<Animal>("POST", "/animals", animal);
   updateAnimal = (id: number, animal: AnimalInput) => this.req<Animal>("PUT", `/animals/${id}`, animal);
   deleteAnimal = (id: number) => this.req<void>("DELETE", `/animals/${id}`);
+  addAnimalPhoto = (animalId: number, photo: PreparedPhoto) => this.req<Photo>("POST", `/animals/${animalId}/photos`, photo);
+  deleteAnimalPhoto = (photoId: number) => this.req<void>("DELETE", `/photos/${photoId}`);
+  photoUrl = (photo: Photo, thumb = false) => `${this.base}/photos/${photo.name}.jpg${thumb ? "?thumb=true" : ""}`;
 
   listBatches = () => this.req<Batch[]>("GET", "/batches");
   nextBatchNumber = async () => (await this.req<{ number: number }>("GET", "/batches/next-number")).number;

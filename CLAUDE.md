@@ -32,6 +32,7 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Haushalt | Wizard `pages/HouseholdWizard.svelte` (`#/haushalt`): Liste `{name, extra, quantity, filled?, best_before?}` (Abfüllung/MHD je Label als `YYYY-MM`, Ausgabe Monat/Jahr, leer = nicht gedruckt), Schnellauswahl aus Stammdaten `household_item` (mit Gruppen) | Behälter/Dosen beschriften |
 | Lager | `#/lager/{bestand,strecke,chargen,orte,neu,druck}` (`pages/Stock.svelte`, Hilfen `core/stock.ts`, API `routes_stock.py`). Wildfleisch: Packung ↔ erlegtes Stück; Wurst: Charge = ein Wursttag mit mehreren Produkten, **kein** Bezug zum Stück; Haushalt nicht im Lager. Strecke gruppiert nach Jagdjahr (1.4.–31.3.). Ablauf: `BookStep` holt Codes **vor** dem Druck (`POST /api/stock/codes`), nach erfolgreichem Druck `POST /api/stock/book` (Bestand + Historie in einer Transaktion); `BookSession` im Wizard verhindert Doppelbuchung beim Zurückblättern/erneuten Druck. Fleisch: Code je Packung; Wurst: Code je Charge+Produkt (`sameProduct`: Sorte, Zubereitung, Bezeichnung, Packungsgröße), gleiche Produkte werden dazugebucht. QR = `{public_url}/#/s/CODE` (`pages/StockItemPage.svelte`). `StockPrint` = Ersatz-Etiketten mit gleichem Code, ohne Buchung/Historie | Wunsch Nutzer |
 | Bestandsansicht | `components/StockList.svelte`: Boxen je Teilstück/Produkt nach Wildart oder Lagerort (`groupStock` in `core/stock.ts`), sonst Liste nach Alter; Auswahl in localStorage `waidlabel.stockView` | Wunsch Nutzer |
+| Erlegerfotos | `core/photo.ts` verkleinert im Browser (JPEG, EXIF fällt weg, < 1 MB wegen Reverse Proxy); Ablage als Dateien `data/photos/{name}.jpg` + `-t.jpg` (`waidlabel/photos.py`), unveränderlich. Gelöschte Dateien entfernt erst `waidlabel backup` nach `backup_keep_days`, damit zurückgespielte Sicherungen vollständig sind; DB-Sicherung enthält die Bilder **nicht** | sonst wächst jede Tagessicherung |
 | Scanner | `#/scan` (`pages/Scan.svelte`), `components/Scanner.svelte` (Kamera via getUserMedia, nur HTTPS/localhost; sonst Code eintippen), `core/scanner.ts` (`parseCode`: nur der Code zählt, nicht die Adresse; `ScanGate`: gleicher Code erst nach 1,5 s außer Sicht erneut). `jsqr` wird erst beim Scannen geladen. Serie („Für weitere Scans merken“) bucht sofort, endet nach 2 min ohne Scan | funktioniert auch in iOS Safari (kein BarcodeDetector) |
 | Inventur | `#/inventur` (`pages/Inventory.svelte`), Zählstand in localStorage `waidlabel.inventory`; `POST /api/stock/inventory` setzt einen Ort auf die gezählten Mengen: Fehlendes `take` an „Inventur“, Überzähliges erst von anderen Orten umgelagert (Wurst nie von Externen), Rest `add` von „Inventur“ | |
 | Druckerstatus | `components/PrinterStatus.svelte`: RFID-Verbrauch (`usedPaper/allPaper`) und Papierformat aus `rfidInfo` (Navigation ab xl + Karte auf der Startseite), nach Druck neu gelesen | |
@@ -68,6 +69,7 @@ Markiert mit `WaidLabel` im Code:
     (`amounts` = Mengen der Charge, Zeilen wie im Rezept, aus dem Mengen-Schritt)
   * household: `{items: [{name, extra, quantity, filled?, best_before?}]}` (production_date leer)
 * `animals` – erlegte Stücke: species, sex (`m`/`w`/NULL), animal_type (Text), harvested_on, hunter, place, dressed_weight_g (aufgebrochen; Eingabe immer in kg)
+* `animal_photos` – animal_id (CASCADE), name (Dateiname ohne Endung)
 * `batches` – Wurst-Chargen: number (eindeutig, fortlaufend ab Setting `batch_start`), produced_on, note
 * `locations` – Lagerorte (`external` = false, `max_age_days` = Alterswarnung) und externe Empfänger (`external` = true, ohne Bestandsführung)
 * `stock_items` – code (6 Zeichen ohne 0/O/1/I/L, eindeutig), kind (`meat`/`sausage`), title, data (`{species, cut, weight_g}` bzw. SausageJobData ohne quantity/amounts), produced_on, animal_id | batch_id (verwendete Stücke/Chargen/Orte lassen sich nicht löschen → 409)
@@ -112,7 +114,7 @@ einsortiert). `fatContent` = Σ Gramm·Fett%/100 (nur Zeilen mit `fat_percent`, 
 ## Projektstruktur
 
 ```
-waidlabel/            config, db, models, schemas, seed, backup, cli, migrations/, pictograms/
+waidlabel/            config, db, models, schemas, seed, backup, photos, cli, migrations/, pictograms/
   web/                app.py (SPA + /api), routes_{master,templates,history,settings,assets,stock}.py
 frontend/src/         niimblue (vendored) + app/ (WaidLabel: core/, pages/, components/, app.scss)
 deploy/               install.sh, build-frontend.sh, update.sh (git oder GitHub-Archiv), backup.sh, waidlabel-cli.sh, systemd/, pve/

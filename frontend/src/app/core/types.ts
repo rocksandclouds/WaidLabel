@@ -81,8 +81,15 @@ export interface AnimalInput {
   dressed_weight_g: number | null;
 }
 
+/** Erlegerfoto (Bild über `DataStore.photoUrl`) */
+export interface Photo {
+  id: number;
+  name: string;
+}
+
 export interface Animal extends AnimalInput {
   id: number;
+  photos: Photo[];
 }
 
 /** Wurst-Charge (ein Wursttag); number null = nächste freie Nummer */

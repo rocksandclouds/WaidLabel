@@ -5,14 +5,24 @@
   import { Toasts } from "$/utils/toasts";
   import AnimalForm from "./AnimalForm.svelte";
   import PackList from "./PackList.svelte";
+  import PhotoButton from "./PhotoButton.svelte";
+  import PhotoViewer from "./PhotoViewer.svelte";
+  import SpeciesIcon from "./SpeciesIcon.svelte";
   import { store } from "../core/datastore";
   import { formatDate } from "../core/placeholders";
+  import type { PreparedPhoto } from "../core/photo";
+  import type { Pictogram } from "../core/pictograms";
   import { animalTitle, huntingYear, kgText } from "../core/stock";
-  import type { Animal, StockItem, StorageLocation } from "../core/types";
+  import type { Animal, Photo, StockItem, StorageLocation } from "../core/types";
 
   let animals = $state<Animal[]>([]);
   let packs = $state<StockItem[]>([]);
   let locations = $state<StorageLocation[]>([]);
+  let pictograms = $state<Pictogram[]>([]);
+  /** Fotos bildschirmfüllend: Stück und Position */
+  let viewId = $state<number | null>(null);
+  let viewIndex = $state(0);
+  const viewed = $derived(animals.find((a) => a.id === viewId));
   let openId = $state<number | null>(null);
   let q = $state("");
   let loading = $state(true);
@@ -35,6 +45,8 @@
   });
 
   onMount(async () => {
+    // ohne Bilder geht es auch, dann steht dort das allgemeine Symbol
+    store.getAssets<Pictogram>("pictograms").then((p) => (pictograms = p)).catch(() => {});
     try {
       [animals, packs, locations] = await Promise.all([
         store.listAnimals(), store.listStock({ includeEmpty: true }), store.listLocations(),
@@ -60,10 +72,27 @@
     }
   };
 
+  const addPhoto = async (id: number, photo: PreparedPhoto) => {
+    const added = await store.addAnimalPhoto(id, photo);
+    animals = animals.map((a) => (a.id === id ? { ...a, photos: [...a.photos, added] } : a));
+  };
+
+  const removePhoto = async (photo: Photo) => {
+    const res = await appConfirm({ title: "Foto löschen?", message: "Das Foto wird aus der Strecke entfernt.", buttons: ["yes", "no"] });
+    if (res !== "yes") return;
+    try {
+      await store.deleteAnimalPhoto(photo.id);
+      animals = animals.map((a) => ({ ...a, photos: a.photos.filter((p) => p.id !== photo.id) }));
+      if (!viewed?.photos.length) viewId = null;
+    } catch (e) {
+      Toasts.error(e);
+    }
+  };
+
   const remove = async (a: Animal) => {
     const res = await appConfirm({
       title: "Erlegtes Stück löschen?",
-      message: `${animalTitle(a)}, ${formatDate(a.harvested_on)}`,
+      message: `${animalTitle(a)}, ${formatDate(a.harvested_on)}${a.photos.length ? ` – mit ${a.photos.length} Foto${a.photos.length === 1 ? "" : "s"}` : ""}`,
       buttons: ["yes", "no"],
     });
     if (res !== "yes") return;
@@ -98,12 +127,22 @@
   <h3 class="h6 text-secondary mt-3">Jagdjahr {year} · {list.length} Stück</h3>
   <div class="list-group">
     {#each list as a (a.id)}
-      <div class="list-group-item d-flex align-items-center gap-2">
-        <div class="flex-grow-1" style="min-width: 0">
+      <div class="list-group-item d-flex flex-wrap flex-sm-nowrap align-items-start column-gap-3 row-gap-1">
+        <SpeciesIcon species={a.species} {pictograms} />
+        <div class="wl-animal-text">
           <div class="fw-semibold">{animalTitle(a)}</div>
           <div class="small text-secondary">
             {[formatDate(a.harvested_on), a.place, a.hunter, a.dressed_weight_g ? `${kgText(a.dressed_weight_g)} kg aufgebrochen` : ""].filter(Boolean).join(" · ")}
           </div>
+          {#if a.photos.length}
+            <div class="d-flex flex-wrap gap-2 my-2">
+              {#each a.photos as p, i (p.id)}
+                <button class="btn p-0 border-0" aria-label="Erlegerfoto {i + 1} öffnen" onclick={() => { viewIndex = i; viewId = a.id; }}>
+                  <img class="wl-photo-thumb" src={store.photoUrl(p, true)} alt="" loading="lazy" />
+                </button>
+              {/each}
+            </div>
+          {/if}
           {#if packsOf(a.id).length}
             <button class="btn btn-link btn-sm p-0" aria-expanded={openId === a.id} onclick={() => (openId = openId === a.id ? null : a.id)}>
               {packsOf(a.id).length} Packung{packsOf(a.id).length === 1 ? "" : "en"} <MdIcon icon={openId === a.id ? "expand_less" : "expand_more"} />
@@ -111,7 +150,8 @@
             {#if openId === a.id}<PackList items={packsOf(a.id)} {locations} />{/if}
           {/if}
         </div>
-        <div class="btn-group btn-group-sm flex-shrink-0">
+        <div class="btn-group btn-group-sm flex-shrink-0 ms-auto">
+          <PhotoButton class="btn btn-outline-secondary" label="" onPhoto={(p) => addPhoto(a.id, p)} />
           <button class="btn btn-outline-secondary" title="bearbeiten" aria-label="bearbeiten" onclick={() => openEdit(a)}><MdIcon icon="edit" /></button>
           <button class="btn btn-outline-danger" title="löschen" aria-label="löschen" onclick={() => remove(a)}><MdIcon icon="delete" /></button>
         </div>
@@ -119,3 +159,20 @@
     {/each}
   </div>
 {/each}
+
+{#if viewed}
+  <PhotoViewer photos={viewed.photos} bind:index={viewIndex} title="{animalTitle(viewed)}, {formatDate(viewed.harvested_on)}" onDelete={removePhoto} onClose={() => (viewId = null)} />
+{/if}
+
+<style>
+  .wl-animal-text {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  /* Handy: Knöpfe unter dem Text statt daneben */
+  @media (max-width: 575.98px) {
+    .wl-animal-text {
+      min-width: 70%;
+    }
+  }
+</style>

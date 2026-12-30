@@ -3,16 +3,18 @@
 import secrets
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from .. import photos
 from ..db import get_db
-from ..models import Animal, Batch, Location, Setting, StockItem, StockMove, StockPlacement
+from ..models import Animal, AnimalPhoto, Batch, Location, Setting, StockItem, StockMove, StockPlacement
 from ..schemas import (
     AnimalIn, AnimalOut, BatchIn, BatchOut, CodesIn, CodesOut, IdsIn, InventoryIn, InventoryOut, LocationIn, LocationOut, MoveIn, NextNumber,
-    StockBookIn, StockBookOut, StockItemDetail, StockItemIn, StockItemOut, TakeIn,
+    PhotoIn, PhotoOut, StockBookIn, StockBookOut, StockItemDetail, StockItemIn, StockItemOut, TakeIn,
 )
 from .routes_history import add_job
 
@@ -61,8 +63,42 @@ def update_animal(animal_id: int, body: AnimalIn, db: Session = Depends(get_db))
 def delete_animal(animal_id: int, db: Session = Depends(get_db)):
     animal = _get(db, Animal, animal_id)
     _block_if_used(db, StockItem.animal_id, animal_id, "Das erlegte Stück")
+    names = [p.name for p in animal.photos]
     db.delete(animal)
     db.commit()
+    for name in names:
+        photos.discard(name)
+
+
+@router.post("/animals/{animal_id}/photos", response_model=PhotoOut, status_code=201)
+def add_photo(animal_id: int, body: PhotoIn, db: Session = Depends(get_db)):
+    _get(db, Animal, animal_id)
+    try:
+        image, thumb = photos.decode_jpeg(body.image), photos.decode_jpeg(body.thumb)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    photo = AnimalPhoto(animal_id=animal_id, name=photos.save(image, thumb))
+    db.add(photo)
+    db.commit()
+    return photo
+
+
+@router.delete("/photos/{photo_id}", status_code=204)
+def delete_photo(photo_id: int, db: Session = Depends(get_db)):
+    photo = _get(db, AnimalPhoto, photo_id)
+    name = photo.name
+    db.delete(photo)
+    db.commit()
+    photos.discard(name)
+
+
+@router.get("/photos/{name}.jpg", response_class=FileResponse)
+def get_photo(name: str = Path(pattern=r"^[0-9a-f]{32}$"), thumb: bool = False):
+    path = photos.photo_path(name, thumb)
+    if not path.is_file():
+        raise HTTPException(404, "Foto nicht gefunden")
+    # Dateien ändern sich nie
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=31536000, immutable"})
 
 
 # ------------------------------------------------------------------ Chargen

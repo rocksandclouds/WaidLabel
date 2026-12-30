@@ -258,3 +258,29 @@ h2.h4 > .wl-food-icon {
 [data-bs-theme="dark"] .wl-pic {
   filter: invert(1);
 }
+
+// Farbiges Feld für Piktogramme (Lager, Strecke)
+.wl-icon-box {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.75rem;
+  font-size: 1.5rem;
+  background: var(--wl-brown-soft);
+  color: var(--wl-brown);
+
+  img {
+    width: 2.1rem;
+    height: 2.1rem;
+    object-fit: contain;
+  }
+}
+
+.wl-photo-thumb {
+  width: 5rem;
+  height: 5rem;
+  object-fit: cover;
+  border-radius: 0.6rem;
+}

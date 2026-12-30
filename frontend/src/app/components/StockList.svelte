@@ -5,7 +5,7 @@
   import { store } from "../core/datastore";
   import { KINDS } from "../core/kinds";
   import { formatDate, formatWeight, todayIso } from "../core/placeholders";
-  import { ageText, daysBetween, groupStock, isOverdue, packWeight, stockTotals, type StockRow, type StockTile } from "../core/stock";
+  import { ageRange, ageText, daysBetween, groupStock, isOverdue, packWeight, stockTotals, type StockRow, type StockTile } from "../core/stock";
   import { matchPictograms, pictogramsFor, type Pictogram } from "../core/pictograms";
   import FoodIcon from "./FoodIcon.svelte";
   import type { StockItem, StockKind, StorageLocation } from "../core/types";
@@ -96,6 +96,11 @@
 
   const packs = (n: number) => `${n} Packung${n === 1 ? "" : "en"}`;
   const picsOf = (kind: StockKind, species: string) => matchPictograms(species, pictogramsFor(pictograms, kind));
+  /** Produktionsdatum; Alter nur, wenn es von der Lagerdauer abweicht (z. B. nach dem Umlagern) */
+  const producedText = (r: StockRow): string => {
+    const age = ageText(daysBetween(r.item.produced_on, today));
+    return `${formatDate(r.item.produced_on)}${age === ageText(r.days) ? "" : ` (Alter: ${age})`}`;
+  };
   /** "2 × Gefriertruhe · 1 × Kühlschrank" */
   const placesOf = (t: StockTile): string => {
     const n = new Map<string, number>();
@@ -179,7 +184,7 @@
       {@const headPics = s.kind === "species" ? picsOf("meat", s.title) : []}
       <section class="mb-4">
         <h3 class="wl-stock-head">
-          <span class="wl-stock-head-icon">
+          <span class="wl-icon-box">
             {#if s.kind === "location"}
               <MdIcon icon={s.key === "none" ? "help_outline" : "kitchen"} />
             {:else}
@@ -205,6 +210,7 @@
               <span class="small text-secondary mt-auto">
                 {t.grams ? formatWeight(t.grams) : packWeight(t.rows[0].item, formatWeight)}
                 {#if s.kind !== "location"}<br />{placesOf(t)}{/if}
+                <br /><span class:text-danger={t.overdue} title="Lagerdauer"><MdIcon icon="schedule" /> {ageRange(t.rows.map((r) => r.days))}</span>
               </span>
             </button>
             {#if isOpen}
@@ -217,7 +223,7 @@
                         <span class="font-monospace small text-secondary fw-normal ms-1">{r.item.code}</span>
                       </div>
                       <div class="small {r.overdue ? 'text-danger' : 'text-secondary'}">
-                        {[s.kind === "location" ? "" : (r.loc?.name ?? "nicht eingelagert"), ageText(r.days), r.item.batch ? `Charge #${r.item.batch.number}` : "", formatDate(r.item.produced_on)].filter(Boolean).join(" · ")}
+                        {[s.kind === "location" ? "" : (r.loc?.name ?? "nicht eingelagert"), `Lagerdauer: ${ageText(r.days)}`, r.item.batch ? `Charge #${r.item.batch.number}` : "", producedText(r)].filter(Boolean).join(" · ")}
                       </div>
                     </a>
                     <button class="btn btn-sm btn-outline-secondary flex-shrink-0" disabled={busy} title="Eine Packung entnehmen" onclick={() => take(r)}>
@@ -276,22 +282,6 @@
     font-size: 1.1rem;
     font-weight: 600;
     margin-bottom: 0.6rem;
-  }
-  .wl-stock-head-icon {
-    display: grid;
-    place-items: center;
-    flex-shrink: 0;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 0.75rem;
-    font-size: 1.5rem;
-    background: var(--wl-brown-soft);
-    color: var(--wl-brown);
-  }
-  .wl-stock-head-icon img {
-    width: 2.1rem;
-    height: 2.1rem;
-    object-fit: contain;
   }
   /* dense: Boxen rücken neben der geöffneten auf, die Packungen stehen darunter über die ganze Breite */
   .wl-stock-grid {

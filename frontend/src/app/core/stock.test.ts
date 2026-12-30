@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ageText, animalTitle, groupStock, huntingYear, isOverdue, kgText, parseKg, sameProduct, setPublicUrl, sexOfType, splitPlacements,
+  ageRange, ageText, animalTitle, groupStock, huntingYear, isOverdue, kgText, parseKg, sameProduct, setPublicUrl, sexOfType, splitPlacements,
   suggestions, withCodes, type StockRow,
 } from "./stock";
 import type { StorageLocation } from "./types";
@@ -69,6 +69,12 @@ describe("Codes und Bestand", () => {
     expect(sameProduct(a, { ...a, ingredients: "y" })).toBe(true);
     expect(sameProduct(a, { ...a, weight: "6 Stück" })).toBe(false);
   });
+});
+
+it("fasst die Lagerdauer als Spanne zusammen", () => {
+  expect(ageRange([58, 58])).toBe("58 Tage");
+  expect(ageRange([239, 3, 58])).toBe("3 Tage – 7 Monate");
+  expect(ageRange([0, 1])).toBe("heute – 1 Tag");
 });
 
 describe("groupStock", () => {

@@ -151,8 +151,21 @@ class AnimalIn(BaseModel):
     dressed_weight_g: int | None = Field(default=None, gt=0, le=1_000_000)
 
 
+class PhotoIn(BaseModel):
+    """im Browser verkleinertes Foto und Vorschaubild, beide als JPEG-Data-URL"""
+
+    image: str = Field(max_length=8_000_000)
+    thumb: str = Field(max_length=400_000)
+
+
+class PhotoOut(ORM):
+    id: int
+    name: str
+
+
 class AnimalOut(AnimalIn, ORM):
     id: int
+    photos: list[PhotoOut] = []
 
 
 class BatchIn(BaseModel):

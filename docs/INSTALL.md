@@ -28,7 +28,8 @@ Node.js nach `/opt/waidlabel/.node`, kein Systempaket), richtet SQLite-Datenbank
 |---|---|
 | `/opt/waidlabel` | Code, venv, `.env` |
 | `/opt/waidlabel/data/waidlabel.db` | Datenbank (SQLite) |
-| `/opt/waidlabel/data/backups/` | tägliche Sicherungen (14 Tage) |
+| `/opt/waidlabel/data/backups/` | tägliche Sicherungen der Datenbank (14 Tage) |
+| `/opt/waidlabel/data/photos/` | Erlegerfotos – **nicht** in den Datenbank-Sicherungen enthalten, bei eigener Sicherung mitkopieren |
 
 ## HTTPS (erforderlich zum Drucken)
 
