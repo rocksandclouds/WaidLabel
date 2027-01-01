@@ -21,7 +21,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/rocksandclouds/WaidLabel
 ```
 
 Das Skript installiert Python/venv, baut das Frontend (lädt dafür einmalig ein portables
-Node.js nach `/opt/waidlabel/.node`, kein Systempaket), richtet SQLite-Datenbank, systemd-Dienst
+Node.js nach `/opt/waidlabel/.node`, kein Systempaket; gebaut wird ohne Root-Rechte als Benutzer `waidlabel-build`), richtet SQLite-Datenbank, systemd-Dienst
 `waidlabel` und ein tägliches Backup ein. Erneut ausführen = Update.
 
 | Pfad | Inhalt |

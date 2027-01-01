@@ -1,6 +1,12 @@
 # Changelog
 
-## v2.0.1 – in Arbeit
+## v2.0.2 – in Arbeit
+
+- Installation und Update sicherer: Das Frontend wird mit einem eigenen Benutzer ohne Root-Rechte gebaut, der nicht an die
+  Datenbank kommt, und ohne Installationsskripte fremder Pakete
+- Node.js und Python-Pakete sind auf geprüfte Versionen mit Prüfsumme festgelegt (`requirements.lock`)
+
+## v2.0.1
 
 - Lagerort-Auswahl: Unter dem gewählten Ort steht, zu welchem Lager er gehört („Lager Anna“), auch bei Externen und beim
   Übergeben an andere

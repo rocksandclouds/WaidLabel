@@ -87,10 +87,11 @@ bash "$APP_DIR/deploy/build-frontend.sh"
 
 info "Installiere Python-Abhängigkeiten (venv) …"
 [[ -x "$APP_DIR/.venv/bin/python" ]] || python3 -m venv "$APP_DIR/.venv"
-"$APP_DIR/.venv/bin/pip" install -q --upgrade pip
+# nur die Versionen aus requirements.lock, gegen die Prüfsumme geprüft und ohne fremden Code beim Installieren auszuführen
+"$APP_DIR/.venv/bin/pip" install -q --disable-pip-version-check --require-hashes --only-binary :all: -r "$APP_DIR/requirements.lock"
 # Nicht editierbar: das gebaute Frontend (waidlabel/web/dist) wird mit ins Paket kopiert
-"$APP_DIR/.venv/bin/pip" install -q --force-reinstall --no-deps "$APP_DIR"
-"$APP_DIR/.venv/bin/pip" install -q "$APP_DIR"
+"$APP_DIR/.venv/bin/pip" install -q --disable-pip-version-check --force-reinstall --no-deps --no-build-isolation "$APP_DIR"
+"$APP_DIR/.venv/bin/pip" check >/dev/null || die "Python-Pakete passen nicht zusammen: $APP_DIR/.venv/bin/pip check"
 ok "Python-Umgebung bereit"
 
 info "Datenbank (Migrationen + Startdaten) …"

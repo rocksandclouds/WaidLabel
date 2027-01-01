@@ -21,7 +21,7 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Zugriffsschutz | `web/security.py`: Middleware sperrt jede `/api/`-Route außer `PUBLIC` (vor dem Einlesen des Inhalts), verlangt bei Änderungen den Header `X-WaidLabel: 1` (CSRF), begrenzt Größen, setzt CSP. **Neuer externer Dienst im Browser → `CSP` ergänzen.** Dependencies `current_login`, `require_admin` (auch für **alle Änderungen an gemeinsamen Daten**: Stammdaten, Rezepte, Templates, Assets; im Frontend `auth.isAdmin`, sonst nur lesen), `require_fresh` (Bestätigung ≤ 15 min alt; Frontend fragt automatisch über `core/api.ts` + `ConfirmLogin`). **Neuer Router → `APIRouter(route_class=SafeRoute)`** (`web/safejson.py`: lehnt NaN, zu große Zahlen und einzelne Surrogate ab, sonst wären Listen dauerhaft kaputt). `tests/test_auth.py` ruft alle Routen ohne Anmeldung auf, `tests/test_hardening.py` prüft Angriffe angemeldeter Benutzer | |
 | Frontend | Svelte 5 + Vite + Bootstrap; **niimblue-Quellcode vendored** unter `frontend/src` (MIT) | Designer/Druckdialog wiederverwenden |
 | Templates | niimblue-Format `ExportedLabelTemplate` (`canvas` = Fabric-JSON, `label` = Größe/Druckrichtung) | Import/Export mit niim.blue |
-| Build | Frontend wird **im Container** gebaut (`deploy/build-frontend.sh`, portables Node in `.node/`, node_modules danach gelöscht); Ausgabe `waidlabel/web/dist` (nicht im Git) | keine Release-Pipeline nötig |
+| Build | Frontend wird **im Container** gebaut (`deploy/build-frontend.sh`, portables Node in `.node/` mit fester Prüfsumme; als root läuft der Build als Benutzer `waidlabel-build` in `/var/tmp`, ohne Paketskripte und ohne Zugriff auf `data`); Ausgabe `waidlabel/web/dist` (nicht im Git) | keine Release-Pipeline nötig |
 | Assets | Schriften/Icons (niimblue-Stores `userFonts`/`userIcons`) + Piktogramme in `settings` (`assets_*`), Sync in `core/assetSync.ts` (Server gewinnt) | auf allen Geräten gleich |
 | Schrift | **Josefin Sans** (`@fontsource-variable/josefin-sans`, Familie `Josefin Sans Variable`) für Labels/Logos, Standard für neue Textfelder (`defaults.ts` `BUNDLED_FONTS`); wird in `index.ts` vor dem Mount geladen (Canvas braucht geladene Schriften) | Wunsch Nutzer |
 | Logos | `tools/logos.py` erzeugt SVGs mit Josefin Sans als Pfaden (fonttools, nur Werkzeug): Produktlogos `waidlabel/logos/` (Rehbock-Kopf `tools/roe-head.txt` + „WAID“ dünn/Produkt fett, clean, ohne Rahmen/Unterzeile), App-Schriftzug `frontend/src/app/components/wordmark.svg`, `docs/logo*.svg` | einfarbig für Thermodruck |
@@ -140,6 +140,11 @@ docs/                 INSTALL.md, Logos
 Version in `waidlabel/__init__.py`, `pyproject.toml`, `frontend/package.json` (alle gleich halten); Anzeige in der
 Fußzeile (`__WAIDLABEL_VERSION__` aus package.json, Hinweis bei abweichender Server-Version). Änderungen in
 `CHANGELOG.md`, Release = Git-Tag `vX.Y.Z`.
+
+Installiert werden nur die Python-Versionen aus `requirements.lock` (mit Prüfsummen, nur Wheels). Nach Änderungen an den
+Abhängigkeiten in `pyproject.toml` und vor jedem Release neu erzeugen (`-U` = neueste Versionen), dann Tests:
+`echo 'setuptools>=77' | uv pip compile pyproject.toml - -U --universal --python-version 3.11 --generate-hashes --no-annotate --custom-compile-command "siehe CLAUDE.md, Version & Release" -o requirements.lock`.
+Lücken prüfen: `pip-audit -r requirements.lock --disable-pip`, `npm audit --omit=dev`. Node-Version samt Prüfsummen in `deploy/build-frontend.sh`.
 
 ## Tests
 
