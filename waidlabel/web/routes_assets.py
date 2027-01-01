@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import Setting
+from .security import require_admin
 
 router = APIRouter(prefix="/api/assets", tags=["Schriften & Icons"])
 
@@ -44,7 +45,7 @@ def put_assets(
     return items
 
 
-@router.post("/pictograms/restore-defaults")
+@router.post("/pictograms/restore-defaults", dependencies=[Depends(require_admin)])
 def restore_pictograms(db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     from ..seed import pictogram_assets
 

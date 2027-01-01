@@ -31,6 +31,8 @@ def run_backup(note: str = "") -> Path:
     while target.exists():
         n += 1
         target = target_dir / f"{base}-{n}.db"
+    # enthält auch Zugangsdaten: nur für den Dienst lesbar
+    target.touch(mode=0o600)
     with sqlite3.connect(src) as s, sqlite3.connect(target) as t:
         s.backup(t)
     return target

@@ -1,3 +1,4 @@
+import json
 from datetime import date, datetime, timezone
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -10,6 +11,16 @@ UTCDateTime = Annotated[datetime, AfterValidator(lambda v: v if v.tzinfo else v.
 MasterKind = Literal["species", "cut", "sausage_type", "sausage_style", "household_item", "animal_type"]
 LabelKind = Literal["meat", "sausage", "household"]
 TemplateKind = Literal["meat", "sausage", "household", "any"]
+
+
+def _small(v: dict[str, Any]) -> dict[str, Any]:
+    if len(json.dumps(v)) > 200_000:
+        raise ValueError("Zu viele Daten")
+    return v
+
+
+# frei aufgebaute Wizard-Daten, in der Größe begrenzt
+JsonData = Annotated[dict[str, Any], AfterValidator(_small)]
 
 
 class ORM(BaseModel):
@@ -32,7 +43,7 @@ class MasterItemIn(BaseModel):
     sort: int | None = None
     active: bool = True
     group: str | None = Field(default=None, max_length=100)
-    recipe: list[RecipeRow] | None = None
+    recipe: Annotated[list[RecipeRow], Field(max_length=200)] | None = None
 
     @field_validator("name")
     @classmethod
@@ -54,7 +65,7 @@ class MasterItemOut(ORM):
 
 
 class IdsIn(BaseModel):
-    ids: list[int]
+    ids: list[int] = Field(max_length=5000)
 
 
 class TemplateIn(BaseModel):
@@ -104,11 +115,11 @@ class TemplateOut(TemplateSummary):
 
 class PrintJobIn(BaseModel):
     kind: LabelKind
-    title: str = ""
+    title: str = Field(default="", max_length=300)
     template_id: int | None = None
     production_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
-    data: dict[str, Any]
-    label_count: int = Field(ge=0)
+    data: JsonData
+    label_count: int = Field(ge=0, le=100_000)
     reprint_of: int | None = None
 
 
@@ -235,11 +246,11 @@ class StockItemIn(BaseModel):
     code: StockCode
     kind: Literal["meat", "sausage"]
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
-    data: dict[str, Any]
+    data: JsonData
     produced_on: IsoDate
     animal_id: int | None = None
     batch_id: int | None = None
-    placements: list[PlacementIn] = Field(min_length=1)
+    placements: list[PlacementIn] = Field(min_length=1, max_length=200)
 
 
 class StockBookIn(BaseModel):
@@ -307,7 +318,7 @@ class InventoryIn(BaseModel):
     """Gezählte Mengen an einem Lagerort; nicht genannte Codes gelten dort als fehlend."""
 
     location_id: int
-    counts: dict[StockCode, Annotated[int, Field(ge=0, le=10_000)]]
+    counts: dict[StockCode, Annotated[int, Field(ge=0, le=10_000)]] = Field(max_length=20_000)
 
 
 class InventoryOut(BaseModel):
@@ -329,8 +340,8 @@ def _public_url(v: str) -> str:
 
 class BusinessField(BaseModel):
     key: str = Field(pattern=r"^[a-z][a-z0-9_]{0,31}$")
-    label: str = ""
-    value: str = ""
+    label: str = Field(default="", max_length=200)
+    value: str = Field(default="", max_length=2000)
 
 
 def _unique(value: list[str]) -> list[str]:
@@ -355,8 +366,8 @@ class SettingsOut(BaseModel):
 
 
 class SettingsIn(BaseModel):
-    business_fields: list[BusinessField] | None = None
-    print_defaults: dict[str, Any] | None = None
+    business_fields: Annotated[list[BusinessField], Field(max_length=100)] | None = None
+    print_defaults: JsonData | None = None
     public_url: Annotated[str, Field(max_length=200), AfterValidator(_public_url)] | None = None
     batch_start: int | None = Field(default=None, ge=1, le=1_000_000)
     map_layers: Annotated[list[MapLayer], Field(min_length=1), AfterValidator(_unique)] | None = None
@@ -386,3 +397,186 @@ class MovementCounts(BaseModel):
 
 class ClearIn(BaseModel):
     areas: Annotated[list[Literal["stock", "animals", "batches", "history"]], Field(min_length=1)]
+
+
+# ------------------------------------------------------------------ Benutzer und Anmeldung
+
+Username = Annotated[
+    str,
+    BeforeValidator(lambda v: v.strip().lower() if isinstance(v, str) else v),
+    StringConstraints(pattern=r"^[a-z0-9][a-z0-9._-]{1,39}$"),
+]
+DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+Token = Annotated[str, StringConstraints(min_length=20, max_length=100)]
+Role = Literal["admin", "user"]
+
+
+def _password(v: str) -> str:
+    if len(v) < 12:
+        raise ValueError("Das Passwort braucht mindestens 12 Zeichen")
+    if len(set(v)) < 5:
+        raise ValueError("Das Passwort ist zu einfach")
+    return v
+
+
+NewPassword = Annotated[str, StringConstraints(max_length=200), AfterValidator(_password)]
+
+
+class PasswordIn(BaseModel):
+    # absichtlich ohne weitere Regeln: falsche Angaben sollen alle dieselbe Meldung ergeben
+    username: str = Field(max_length=100)
+    password: str = Field(max_length=200)
+    code: str = Field(max_length=40)
+
+
+class ConfirmIn(BaseModel):
+    password: str = Field(max_length=200)
+    code: str = Field(max_length=40)
+
+
+class PasskeyAnswer(BaseModel):
+    """Antwort des Browsers (`PublicKeyCredential` als JSON) auf eine offene Anfrage"""
+
+    challenge: Token
+    credential: dict[str, Any]
+
+
+class PasskeyOptions(BaseModel):
+    challenge: str
+    options: dict[str, Any]
+
+
+class NewPasskey(PasskeyAnswer):
+    name: DisplayName = "Passkey"
+
+
+class NewPasswordIn(BaseModel):
+    password: NewPassword
+    # offene Einrichtung der Code-App und erster Code daraus
+    challenge: Token
+    code: str = Field(max_length=40)
+
+
+class LinkIn(BaseModel):
+    token: Token
+
+
+class LinkOut(BaseModel):
+    username: str
+    display_name: str
+    # noch nie angemeldet: Benutzername darf gewählt werden
+    first: bool
+
+
+class LinkProfile(LinkIn):
+    username: Username
+    display_name: DisplayName
+
+
+class LinkPassword(LinkProfile, NewPasswordIn):
+    pass
+
+
+class LinkPasskey(LinkProfile, NewPasskey):
+    pass
+
+
+class TotpOut(BaseModel):
+    challenge: str
+    secret: str
+    uri: str
+
+
+class RecoveryOut(BaseModel):
+    recovery_codes: list[str]
+
+
+class Me(BaseModel):
+    id: str
+    username: str
+    display_name: str
+    role: str
+
+
+class AuthState(BaseModel):
+    # noch kein Konto: Anleitung für den ersten Link zeigen
+    setup_needed: bool
+    # Adresse, unter der Passkeys gehen ("" = noch nicht festgelegt)
+    origin: str
+    user: Me | None
+    # für Administratoren: Proxy davor, dem nicht vertraut wird
+    untrusted_proxy: str | None = None
+    # Serverversion, nur für Angemeldete
+    version: str | None = None
+
+
+class PasskeyOut(ORM):
+    id: int
+    name: str
+    created_at: UTCDateTime
+    last_used: UTCDateTime | None
+
+
+class SessionOut(BaseModel):
+    id: int
+    user_agent: str
+    ip: str
+    created: UTCDateTime
+    seen: UTCDateTime
+    current: bool
+
+
+class AccountOut(BaseModel):
+    user: Me
+    has_password: bool
+    recovery_left: int
+    passkeys: list[PasskeyOut]
+    sessions: list[SessionOut]
+
+
+class ProfileIn(BaseModel):
+    display_name: DisplayName
+
+
+class UserIn(BaseModel):
+    username: Username
+    display_name: DisplayName
+    role: Role = "user"
+
+
+class UserPatch(BaseModel):
+    display_name: DisplayName | None = None
+    role: Role | None = None
+    active: bool | None = None
+
+
+class UserOut(BaseModel):
+    id: str
+    username: str
+    display_name: str
+    role: str
+    active: bool
+    last_login: UTCDateTime | None
+    has_password: bool
+    passkeys: int
+    # offener Einladungslink gültig bis
+    link_expires: UTCDateTime | None
+
+
+class NewLink(BaseModel):
+    token: str
+    expires: UTCDateTime
+
+
+class NewUser(BaseModel):
+    user: UserOut
+    link: NewLink
+
+
+class AuthEventOut(ORM):
+    id: int
+    at: UTCDateTime
+    name: str
+    action: str
+    detail: str
+    ip: str

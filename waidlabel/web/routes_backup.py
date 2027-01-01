@@ -16,6 +16,7 @@ from ..config import get_settings
 from ..db import get_db
 from ..models import Animal, AnimalPhoto, Batch, PrintJob, StockItem, StockMove, StockPlacement
 from ..schemas import BackupFile, ClearIn, MovementCounts, RestoreIn, RestoreOut
+from .security import require_admin, require_fresh
 
 
 def _sqlite_only() -> None:
@@ -23,7 +24,7 @@ def _sqlite_only() -> None:
         raise HTTPException(501, "Nur mit der eingebauten Datenbank (SQLite) möglich")
 
 
-router = APIRouter(prefix="/api/backup", tags=["Sicherung"], dependencies=[Depends(_sqlite_only)])
+router = APIRouter(prefix="/api/backup", tags=["Sicherung"], dependencies=[Depends(require_admin), Depends(_sqlite_only)])
 
 
 @router.get("", response_model=list[BackupFile])
@@ -34,7 +35,7 @@ def list_backups():
     ]
 
 
-@router.get("/download", response_class=FileResponse)
+@router.get("/download", response_class=FileResponse, dependencies=[Depends(require_fresh)])
 def download():
     work = archive.temp_dir()
     try:
@@ -56,7 +57,7 @@ def _restore(path) -> RestoreOut:
         raise HTTPException(422, str(e)) from e
 
 
-@router.post("/restore", response_model=RestoreOut)
+@router.post("/restore", response_model=RestoreOut, dependencies=[Depends(require_fresh)])
 def restore_from_server(body: RestoreIn):
     """eine der Sicherungen auf dem Server"""
     if not archive.BACKUP_RX.match(body.name) or not (backup_dir() / body.name).is_file():
@@ -64,7 +65,7 @@ def restore_from_server(body: RestoreIn):
     return _restore(backup_dir() / body.name)
 
 
-@router.post("/upload", response_model=RestoreOut)
+@router.post("/upload", response_model=RestoreOut, dependencies=[Depends(require_fresh)])
 async def restore_upload(request: Request):
     """Sicherungsdatei als Inhalt der Anfrage (.zip oder .db)"""
     # verhindert zugleich, dass eine fremde Webseite ungefragt etwas hochlädt (löst im Browser eine CORS-Prüfung aus)
@@ -96,7 +97,7 @@ def movement_counts(db: Session = Depends(get_db)):
     return _counts(db)
 
 
-@router.post("/movements/clear", response_model=RestoreOut)
+@router.post("/movements/clear", response_model=RestoreOut, dependencies=[Depends(require_fresh)])
 def clear_movements(body: ClearIn, db: Session = Depends(get_db)):
     """Bewegungsdaten löschen; Stammdaten, Rezepte, Templates, Lagerorte und Einstellungen bleiben"""
     with archive.lock:

@@ -7,6 +7,7 @@ from ..models import MasterItem
 from ..schemas import (
     IdsIn, MasterItemIn, MasterItemOut, MasterKind,
 )
+from .security import require_admin
 
 router = APIRouter(prefix="/api", tags=["Stammdaten"])
 
@@ -62,7 +63,7 @@ def delete_item(kind: MasterKind, item_id: int, db: Session = Depends(get_db)):
     db.commit()
 
 
-@router.post("/master/{kind}/restore-defaults", response_model=list[MasterItemOut])
+@router.post("/master/{kind}/restore-defaults", response_model=list[MasterItemOut], dependencies=[Depends(require_admin)])
 def restore_defaults(kind: MasterKind, db: Session = Depends(get_db)):
     """Alle Einträge dieses Bereichs durch die Startwerte ersetzen."""
     from ..seed import restore_master

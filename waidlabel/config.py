@@ -17,6 +17,11 @@ class Settings(BaseSettings):
     # Gebautes Frontend (Vite-Ausgabe). Leer = waidlabel/web/dist im Paket
     frontend_dir: Path | None = None
     backup_keep_days: int = 14
+    # Reverse Proxys (IP oder Netz, mit Komma getrennt), deren X-Forwarded-*-Angaben gelten.
+    # Nur die des eigenen Proxys eintragen: Wer hier steht, kann jede Absender-IP vorgeben.
+    trusted_proxies: str = "127.0.0.1"
+    # Obergrenze für hochgeladene Sicherungen
+    max_backup_mb: int = 2048
 
     @property
     def db_url(self) -> str:

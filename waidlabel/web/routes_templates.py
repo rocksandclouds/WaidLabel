@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import LABEL_KINDS, Template
 from ..schemas import TemplateIn, TemplateOut, TemplatePatch, TemplateSummary, ThumbnailIn
+from .security import require_admin
 
 router = APIRouter(prefix="/api/templates", tags=["Templates"])
 
@@ -41,7 +42,7 @@ def list_templates(kind: str | None = None, db: Session = Depends(get_db)):
     return db.scalars(q.order_by(Template.kind, Template.name)).all()
 
 
-@router.post("/restore-defaults")
+@router.post("/restore-defaults", dependencies=[Depends(require_admin)])
 def restore_defaults(db: Session = Depends(get_db)):
     from ..seed import restore_default_templates
 

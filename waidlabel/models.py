@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, LargeBinary, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 # Stammdaten-Arten (master_items.kind)
@@ -8,6 +8,9 @@ MASTER_KINDS = ("species", "cut", "sausage_type", "sausage_style", "household_it
 # Einsatzzweck eines Templates / Art eines Druckauftrags
 LABEL_KINDS = ("meat", "sausage", "household")
 TEMPLATE_KINDS = (*LABEL_KINDS, "any")
+
+
+USER_ROLES = ("admin", "user")
 
 
 def utcnow() -> datetime:
@@ -208,3 +211,98 @@ class Setting(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[dict | list | str | int | None] = mapped_column(JSON, nullable=True)
+
+
+# ------------------------------------------------------------------ Benutzer und Anmeldung
+# Zeiten hier als Unix-Zeit: werden nur verglichen
+
+
+class User(Base):
+    """Benutzerkonto. Zugangsdaten liegen getrennt (SECRET_TABLES), damit Sicherungsdateien ohne sie auskommen."""
+
+    __tablename__ = "users"
+
+    # zufällig statt fortlaufend: bleibt beim Zusammenführen mit einer Sicherung eindeutig
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    username: Mapped[str] = mapped_column(String(40), unique=True)
+    display_name: Mapped[str] = mapped_column(String(100))
+    role: Mapped[str] = mapped_column(String(16), default="user")
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_login: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    password: Mapped["PasswordLogin | None"] = relationship(cascade="all, delete-orphan", lazy="selectin")
+    passkeys: Mapped[list["Passkey"]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", order_by="Passkey.id"
+    )
+
+
+class PasswordLogin(Base):
+    """Passwort und Code-App (TOTP) gehören zusammen: ohne zweiten Faktor gibt es keinen Passwort-Login."""
+
+    __tablename__ = "password_logins"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    password_hash: Mapped[str] = mapped_column(String(200))
+    totp_secret: Mapped[str] = mapped_column(String(64))
+    # zuletzt verwendeter Zeitschritt: jeder Code gilt nur einmal
+    totp_last_step: Mapped[int] = mapped_column(Integer, default=0)
+    # Hashes der noch nicht verwendeten Wiederherstellungscodes
+    recovery: Mapped[list] = mapped_column(JSON, default=list)
+
+
+class Passkey(Base):
+    __tablename__ = "passkeys"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    credential_id: Mapped[str] = mapped_column(String(1400), unique=True)
+    public_key: Mapped[bytes] = mapped_column(LargeBinary)
+    sign_count: Mapped[int] = mapped_column(Integer, default=0)
+    name: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_used: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class LoginSession(Base):
+    """Angemeldetes Gerät; gespeichert wird nur der Hash des Cookies."""
+
+    __tablename__ = "login_sessions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created: Mapped[int] = mapped_column(Integer)
+    seen: Mapped[int] = mapped_column(Integer)
+    # letzte Anmeldung oder Bestätigung, Voraussetzung für heikle Aktionen
+    confirmed: Mapped[int] = mapped_column(Integer)
+    user_agent: Mapped[str] = mapped_column(String(300), default="")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+
+
+class LoginLink(Base):
+    """Einmal-Link zum Einrichten des Zugangs (Einladung oder Zurücksetzen)."""
+
+    __tablename__ = "login_links"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    expires: Mapped[int] = mapped_column(Integer)
+
+
+class AuthEvent(Base):
+    """Protokoll der Anmeldungen und Benutzerverwaltung."""
+
+    __tablename__ = "auth_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    at: Mapped[int] = mapped_column(Integer, index=True)
+    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    name: Mapped[str] = mapped_column(String(100), default="")
+    action: Mapped[str] = mapped_column(String(32))
+    detail: Mapped[str] = mapped_column(String(200), default="")
+    ip: Mapped[str] = mapped_column(String(64), default="")
+
+
+# nie in heruntergeladenen Sicherungen; beim Wiederherstellen gelten immer die der laufenden Installation
+SECRET_TABLES = ("password_logins", "passkeys", "login_sessions", "login_links", "auth_events")

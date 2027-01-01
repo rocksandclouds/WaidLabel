@@ -26,6 +26,39 @@ def run_seed() -> None:
     print("Startdaten:", ", ".join(f"{k}={v}" for k, v in added.items()) or "nichts zu tun")
 
 
+def login_link(username: str | None, only_first: bool) -> int:
+    """Link zum Einrichten eines Zugangs: erster Administrator oder Notfall"""
+    from sqlalchemy import select
+
+    from . import auth
+    from .db import session_scope
+    from .models import User
+
+    with session_scope() as db:
+        if auth.has_users(db):
+            if only_first:
+                return 0
+            if username is None:
+                print("Bitte mit --user NAME. Vorhanden:", ", ".join(db.scalars(select(User.username).order_by(User.username))))
+                return 1
+            user = db.scalar(select(User).where(User.username == username.lower()))
+            if user is None:
+                print(f"Benutzer {username} gibt es nicht")
+                return 1
+            user.active = True
+        else:
+            # noch niemand angemeldet: der Benutzername lässt sich auf der Seite ändern
+            user = db.scalar(select(User).where(User.role == "admin").limit(1))
+            user = user or auth.create_user(db, "admin", "Administrator", "admin")
+        token, _ = auth.create_link(db, user)
+        auth.record(db, "link_created", user=user, detail="Kommandozeile")
+        db.commit()
+        origin = auth.app_origin(db)
+    print("Link zum Einrichten des Zugangs (7 Tage gültig, einmal verwendbar):")
+    print(f"  {origin or 'https://<Adresse von WaidLabel>'}/#/einladung/{token}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="waidlabel", description="WaidLabel – Etiketten für Wild")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -39,6 +72,9 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("backup", help="Sicherung anlegen und alte löschen")
     rp = sub.add_parser("restore", help="Sicherung zurückspielen (Dienst vorher stoppen)")
     rp.add_argument("file", type=Path)
+    lp = sub.add_parser("login-link", help="Link für den ersten Administrator oder bei verlorenem Zugang")
+    lp.add_argument("--user", help="Benutzername (nicht nötig, solange es noch keinen Zugang gibt)")
+    lp.add_argument("--first", action="store_true", help="nichts tun, wenn es schon einen Zugang gibt")
     args = p.parse_args(argv)
 
     if args.cmd == "serve":
@@ -47,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         s = get_settings()
         uvicorn.run(
             "waidlabel.web.app:app", host=args.host or s.host, port=args.port or s.port,
-            reload=args.reload, proxy_headers=True, forwarded_allow_ips="*",
+            reload=args.reload, proxy_headers=True, forwarded_allow_ips=s.trusted_proxies, server_header=False,
         )
     elif args.cmd == "migrate":
         upgrade()
@@ -62,18 +98,23 @@ def main(argv: list[str] | None = None) -> int:
         print("Sicherung:", run_backup())
         for f in prune():
             print("gelöscht:", f)
-        from . import photos
+        from . import auth, photos
         from .db import session_scope
 
         with session_scope() as db:
             removed = photos.prune(db)
+            auth.prune(db)
         if removed:
             print(f"gelöschte Fotos entfernt: {len(removed)} Dateien")
     elif args.cmd == "restore":
         from .backup import restore
 
         restore(args.file)
+        # die Sicherung kann von einer älteren Version stammen
+        upgrade()
         print("zurückgespielt:", args.file)
+    elif args.cmd == "login-link":
+        return login_link(args.user, args.first)
     return 0
 
 

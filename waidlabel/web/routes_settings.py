@@ -5,6 +5,7 @@ from ..db import get_db
 from ..models import Setting
 from ..schemas import SettingsIn, SettingsOut
 from ..seed import BUSINESS_FIELDS, PRINT_DEFAULTS
+from .security import require_admin
 
 router = APIRouter(prefix="/api/settings", tags=["Einstellungen"])
 
@@ -36,7 +37,7 @@ def get_settings(db: Session = Depends(get_db)):
     return _read(db)
 
 
-@router.put("", response_model=SettingsOut)
+@router.put("", response_model=SettingsOut, dependencies=[Depends(require_admin)])
 def put_settings(body: SettingsIn, db: Session = Depends(get_db)):
     if body.business_fields is not None:
         keys = [f.key for f in body.business_fields]
