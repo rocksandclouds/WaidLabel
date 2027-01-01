@@ -131,7 +131,7 @@
           <div class="small text-secondary"><MdIcon icon="visibility" /> Dieses Lager kannst du nur ansehen.</div>
         {/if}
         {#if moving && moving.from === p.location_id}
-          <div class="d-flex gap-2 mt-2">
+          <div class="d-flex align-items-start gap-2 mt-2">
             <LocationSelect {locations} value={moving.to} label="Ziel" onPick={(id) => { if (moving) moving.to = id; }} />
             <button class="btn btn-success" disabled={busy || moving.to === moving.from} onclick={() => move(p)}>OK</button>
           </div>

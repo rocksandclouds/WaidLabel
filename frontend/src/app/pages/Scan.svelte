@@ -219,7 +219,7 @@
           <button class="btn btn-outline-secondary btn-lg flex-fill" disabled={busy} aria-expanded={moving} onclick={() => (moving = !moving)}><MdIcon icon="swap_horiz" /> {(from ?? -1) < 0 ? "Einlagern" : "Umlagern"}</button>
         </div>
         {#if moving}
-          <div class="d-flex gap-2 mt-2">
+          <div class="d-flex align-items-start gap-2 mt-2">
             <LocationSelect {locations} value={target} label="Ziel" onPick={(id) => (target = id)} />
             <button class="btn btn-success" disabled={busy || target === from} onclick={() => act("move")}>OK</button>
           </div>

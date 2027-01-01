@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.0.1 – in Arbeit
+
+- Lagerort-Auswahl: Unter dem gewählten Ort steht, zu welchem Lager er gehört („Lager Anna“), auch bei Externen und beim
+  Übergeben an andere
+
 ## v2.0.0 – 2027-01-01
 
 Enthält auch alles aus den Vorabversionen 1.3.0-beta.1 und beta.2 (Lagerverwaltung, siehe unten).
