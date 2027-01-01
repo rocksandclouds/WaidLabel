@@ -1,6 +1,17 @@
 # Changelog
 
-## v2.0.0-alpha.3 – in Arbeit
+## v2.0.0-alpha.4 – in Arbeit
+
+### Sicherheitsprüfung
+- Ein angemeldeter Benutzer konnte mit präparierten Werten (NaN, riesige Zahlen, kaputte Zeichen) Listen wie Templates
+  oder Logos für alle dauerhaft unbrauchbar machen; solche Daten werden jetzt überall abgelehnt
+- Über HTTPS gilt nur noch das geschützte Sitzungs-Cookie, eine andere Subdomain kann keine Anmeldung unterschieben
+- Browser rufen WaidLabel nach dem ersten Besuch nur noch über HTTPS auf (HSTS)
+- Die Adresse für QR-Codes und Passkeys zu ändern verlangt eine Bestätigung
+- Höchstens 30 Fotos je Stück, und keine neuen, wenn der Speicherplatz knapp wird
+- Dienst stärker abgeschottet (systemd), Build-Werkzeuge aktualisiert
+
+## v2.0.0-alpha.3
 
 ### Mehrere Benutzer, Schritt 3: Aufteilen
 - Ein Stück oder eine Charge beim Drucken auf mehrere Personen verteilen: Als Lagerort steht jeder Benutzer unter

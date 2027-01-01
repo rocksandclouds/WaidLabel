@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 
 from ..db import get_db
 from ..models import Setting
+from .safejson import SafeRoute
 from .security import require_admin
 
-router = APIRouter(prefix="/api/assets", tags=["Schriften & Icons"])
+router = APIRouter(route_class=SafeRoute, prefix="/api/assets", tags=["Schriften & Icons"])
 
 AssetKind = Literal["fonts", "icons", "pictograms"]
 # Pflichtfelder je Eintrag (niimblue UserFont / UserIcon)

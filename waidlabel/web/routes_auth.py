@@ -26,9 +26,10 @@ from ..schemas import (
     NewPasskey, NewPasswordIn, NewUser, PasskeyAnswer, PasskeyOptions, PasswordIn, ProfileIn, RecoveryOut, SessionOut,
     TotpOut, UserIn, UserOut, UserPatch,
 )
+from .safejson import SafeRoute
 from .security import COOKIE_PLAIN, COOKIE_SECURE, current_login, load_login, require_admin, require_fresh
 
-router = APIRouter(prefix="/api", tags=["Anmeldung"])
+router = APIRouter(route_class=SafeRoute, prefix="/api", tags=["Anmeldung"])
 
 WRONG = "Benutzername, Passwort oder Code stimmt nicht"
 WRONG_PASSKEY = "Der Passkey wurde nicht akzeptiert"
@@ -220,7 +221,7 @@ def _totp(username: str, purpose: str) -> TotpOut:
 
 @router.get("/auth/state", response_model=AuthState)
 def state(request: Request, db: Session = Depends(get_db)):
-    login = load_login(request.headers)
+    login = load_login(request.headers, request.url.scheme)
     user = db.get(User, login.user_id) if login else None
     untrusted = None
     if login and login.is_admin and "x-forwarded-for" in request.headers:

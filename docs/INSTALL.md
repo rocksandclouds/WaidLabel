@@ -63,6 +63,14 @@ waidlabel login-link              # zeigt einen Link, im Browser öffnen und Zug
 Was es vor Version 2 schon gab (Bestand, Lagerorte, Strecke, Historie), gehört danach dem ersten Administrator. Privates in
 der Strecke sehen auch Administratoren nicht in der App, es steht aber in jeder Sicherung.
 
+### Bevor die Installation im Internet steht
+
+- Nur den Reverse Proxy freigeben, nie Port 8080. Im Heimnetz Port 8080 per Firewall auf den Proxy beschränken.
+- `WAIDLABEL_TRUSTED_PROXIES` setzen (siehe unten). Steht vor dem Proxy noch ein weiterer oder ein NAT, erscheinen alle
+  Benutzer mit derselben Adresse; dann teilen sie sich auch die Sperre nach Fehlversuchen.
+- Debian im Container aktuell halten: `apt-get update && apt-get upgrade`, am besten automatisch mit `unattended-upgrades`.
+- SSH nur mit Schlüssel: `PasswordAuthentication no`.
+
 Weitere Benutzer lädt ein Administrator unter *Verwaltung → Benutzer* per Link ein. Zugang verloren: Dort einen neuen
 Link erstellen, oder als letzter Administrator auf dem Server `waidlabel login-link --user NAME`.
 

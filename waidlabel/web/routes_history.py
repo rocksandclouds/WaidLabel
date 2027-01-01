@@ -6,9 +6,10 @@ from ..auth import Login
 from ..db import get_db
 from ..models import PrintJob, Template
 from ..schemas import LabelKind, PrintJobIn, PrintJobOut, PrintJobPage
+from .safejson import SafeRoute
 from .security import current_login
 
-router = APIRouter(prefix="/api/history", tags=["Historie"])
+router = APIRouter(route_class=SafeRoute, prefix="/api/history", tags=["Historie"])
 
 
 @router.get("", response_model=PrintJobPage)

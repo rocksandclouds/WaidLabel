@@ -7,9 +7,10 @@ from ..models import MasterItem
 from ..schemas import (
     IdsIn, MasterItemIn, MasterItemOut, MasterKind,
 )
+from .safejson import SafeRoute
 from .security import require_admin
 
-router = APIRouter(prefix="/api", tags=["Stammdaten"])
+router = APIRouter(route_class=SafeRoute, prefix="/api", tags=["Stammdaten"])
 
 
 def _recipe(body: MasterItemIn) -> list[dict] | None:

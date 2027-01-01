@@ -5,9 +5,10 @@ from sqlalchemy.orm import Session
 from ..db import get_db
 from ..models import LABEL_KINDS, Template
 from ..schemas import TemplateIn, TemplateOut, TemplatePatch, TemplateSummary, ThumbnailIn
+from .safejson import SafeRoute
 from .security import require_admin
 
-router = APIRouter(prefix="/api/templates", tags=["Templates"])
+router = APIRouter(route_class=SafeRoute, prefix="/api/templates", tags=["Templates"])
 
 DEFAULT_DPMM = 8  # 203 dpi, wenn das Label keine Auflösung angibt
 

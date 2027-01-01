@@ -64,13 +64,14 @@ HEADERS = {
 }
 
 
-def session_token(headers: Headers) -> str | None:
+def session_token(headers: Headers, scheme: str) -> str | None:
     cookies = cookie_parser(headers.get("cookie", ""))
-    return cookies.get(COOKIE_SECURE) or cookies.get(COOKIE_PLAIN)
+    # Über HTTPS nur das geschützte: Das einfache könnte eine andere Subdomain untergeschoben haben
+    return cookies.get(COOKIE_SECURE) or (cookies.get(COOKIE_PLAIN) if scheme != "https" else None)
 
 
-def load_login(headers: Headers) -> Login | None:
-    token = session_token(headers)
+def load_login(headers: Headers, scheme: str) -> Login | None:
+    token = session_token(headers, scheme)
     if not token:
         return None
     with session_scope() as db:
@@ -95,6 +96,9 @@ class SecurityMiddleware:
                 out = MutableHeaders(scope=message)
                 for key, value in HEADERS.items():
                     out.setdefault(key, value)
+                if scope["scheme"] == "https":
+                    # Browser kommen ein halbes Jahr lang nur noch über HTTPS; gilt nur für diesen Namen
+                    out.setdefault("strict-transport-security", "max-age=15552000")
                 if is_api:
                     out.setdefault("cache-control", "no-store")
             await send(message)
@@ -119,7 +123,7 @@ class SecurityMiddleware:
 
         login = None
         if path not in PUBLIC:
-            login = await run_in_threadpool(load_login, headers)
+            login = await run_in_threadpool(load_login, headers, scope["scheme"])
             if login is None:
                 await refuse(401, "Bitte anmelden")
                 return

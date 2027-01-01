@@ -18,6 +18,7 @@ from ..config import get_settings
 from ..db import get_db, session_scope
 from ..models import Animal, AnimalPhoto, Batch, PrintJob, StockItem, StockMove, StockPlacement, User
 from ..schemas import BackupFile, ClearIn, MovementCounts, RestoreIn, RestoreOut
+from .safejson import SafeRoute
 from .security import current_login, require_admin, require_fresh
 
 
@@ -26,7 +27,7 @@ def _sqlite_only() -> None:
         raise HTTPException(501, "Nur mit der eingebauten Datenbank (SQLite) möglich")
 
 
-router = APIRouter(prefix="/api/backup", tags=["Sicherung"], dependencies=[Depends(require_admin), Depends(_sqlite_only)])
+router = APIRouter(route_class=SafeRoute, prefix="/api/backup", tags=["Sicherung"], dependencies=[Depends(require_admin), Depends(_sqlite_only)])
 
 
 @router.get("", response_model=list[BackupFile])

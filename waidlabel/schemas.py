@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import date, datetime, timezone
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
@@ -68,6 +69,14 @@ class IdsIn(BaseModel):
     ids: list[int] = Field(max_length=5000)
 
 
+THUMBNAIL = r"^data:image/(png|jpeg|webp);base64,"
+MAX_THUMBNAIL = 2_000_000
+
+
+def _between(v: Any, low: float, high: float) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and low <= v <= high
+
+
 class TemplateIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     kind: TemplateKind = "any"
@@ -82,8 +91,13 @@ class TemplateIn(BaseModel):
         if not isinstance(canvas, dict) or not isinstance(canvas.get("objects"), list):
             raise ValueError("label.canvas.objects fehlt – kein niimblue-Label?")
         size = label.get("size") if isinstance(label, dict) else None
-        if not isinstance(size, dict) or not size.get("width") or not size.get("height"):
+        if not isinstance(size, dict) or not all(_between(size.get(k), 1, 20_000) for k in ("width", "height")):
             raise ValueError("label.label.size fehlt – kein niimblue-Label?")
+        if label.get("dpmm") is not None and not _between(label["dpmm"], 1, 100):
+            raise ValueError("Auflösung des Labels ist ungültig")
+        thumb = v.get("thumbnailBase64")
+        if thumb and not (isinstance(thumb, str) and len(thumb) <= MAX_THUMBNAIL and re.match(THUMBNAIL, thumb)):
+            raise ValueError("Vorschaubild ist ungültig")
         return v
 
 
@@ -94,7 +108,7 @@ class TemplatePatch(BaseModel):
 
 
 class ThumbnailIn(BaseModel):
-    thumbnail: str = Field(pattern=r"^data:image/(png|jpeg|webp);base64,", max_length=2_000_000)
+    thumbnail: str = Field(pattern=THUMBNAIL, max_length=MAX_THUMBNAIL)
 
 
 class TemplateSummary(ORM):

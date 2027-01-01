@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm.exc import StaleDataError
 
 from .. import __version__
@@ -26,6 +27,16 @@ def create_app() -> FastAPI:
     @app.exception_handler(StaleDataError)
     def stale(_request, _error):
         return JSONResponse({"detail": "Gerade hat jemand anderes dort gebucht. Bitte noch einmal versuchen."}, status_code=409)
+
+    @app.exception_handler(IntegrityError)
+    def dangling(_request, _error):
+        # z. B. ein Template, das inzwischen gelöscht ist
+        return JSONResponse({"detail": "Passt nicht zu den gespeicherten Daten. Bitte neu laden."}, status_code=409)
+
+    @app.exception_handler(OverflowError)
+    def too_big(_request, _error):
+        # Zahlen in der Adresse, die nicht in die Datenbank passen
+        return JSONResponse({"detail": "Ungültige Zahl"}, status_code=422)
 
     @app.get("/api/health")
     def health():

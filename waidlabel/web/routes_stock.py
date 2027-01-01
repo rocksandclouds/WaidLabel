@@ -20,9 +20,10 @@ from ..schemas import (
     StockItemDetail, StockItemIn, StockItemOut, StockMoveOut, StoreIn, StoreOut, TakeIn,
 )
 from .routes_history import add_job
+from .safejson import SafeRoute
 from .security import current_login, get_access
 
-router = APIRouter(prefix="/api", tags=["Lager"])
+router = APIRouter(route_class=SafeRoute, prefix="/api", tags=["Lager"])
 
 
 def _get(db: Session, model, item_id: int):
@@ -104,6 +105,9 @@ def delete_animal(animal_id: int, access: Access = Depends(get_access)):
         photos.discard(name)
 
 
+MAX_PHOTOS = 30
+
+
 @router.post("/animals/{animal_id}/photos", response_model=PhotoOut, status_code=201)
 def add_photo(animal_id: int, body: PhotoIn, access: Access = Depends(get_access)):
     _animal(access, animal_id, edit=True)
@@ -111,6 +115,10 @@ def add_photo(animal_id: int, body: PhotoIn, access: Access = Depends(get_access
         image, thumb = photos.decode_jpeg(body.image), photos.decode_jpeg(body.thumb)
     except ValueError as e:
         raise HTTPException(422, str(e)) from e
+    if access.db.scalar(select(func.count()).select_from(AnimalPhoto).where(AnimalPhoto.animal_id == animal_id)) >= MAX_PHOTOS:
+        raise HTTPException(409, f"Höchstens {MAX_PHOTOS} Fotos je Stück")
+    if not photos.has_space():
+        raise HTTPException(507, "Auf dem Server ist kaum noch Speicherplatz frei")
     photo = AnimalPhoto(animal_id=animal_id, name=photos.save(image, thumb), private=body.private)
     access.db.add(photo)
     access.db.commit()

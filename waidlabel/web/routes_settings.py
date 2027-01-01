@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from ..access import PERSONAL, main_store
@@ -7,9 +7,10 @@ from ..db import get_db
 from ..models import Setting, User, UserSetting
 from ..schemas import SettingsIn, SettingsOut
 from ..seed import BUSINESS_FIELDS, PRINT_DEFAULTS
-from .security import current_login
+from .safejson import SafeRoute
+from .security import current_login, require_fresh
 
-router = APIRouter(prefix="/api/settings", tags=["Einstellungen"])
+router = APIRouter(route_class=SafeRoute, prefix="/api/settings", tags=["Einstellungen"])
 
 # Diese Platzhalter belegt der Wizard selbst; Betriebsfelder dürfen sie nicht überschreiben
 RESERVED_KEYS = {
@@ -52,10 +53,13 @@ def get_settings(login: Login = Depends(current_login), db: Session = Depends(ge
 
 
 @router.put("", response_model=SettingsOut)
-def put_settings(body: SettingsIn, login: Login = Depends(current_login), db: Session = Depends(get_db)):
+def put_settings(body: SettingsIn, request: Request, login: Login = Depends(current_login), db: Session = Depends(get_db)):
     # persönlich sind nur Betriebsfelder und Druckvorgaben, der Rest gilt für alle
     if not login.is_admin and body.model_fields_set - set(PERSONAL):
         raise HTTPException(403, "Das dürfen nur Administratoren")
+    if body.public_url is not None and body.public_url != _value(db, "public_url", ""):
+        # an ihr hängen die Passkeys aller Benutzer und die QR-Codes
+        require_fresh(request)
     if body.business_fields is not None:
         keys = [f.key for f in body.business_fields]
         if len(keys) != len(set(keys)):

@@ -7,6 +7,7 @@ nach dem Löschen bleiben sie so lange liegen wie die Sicherungen, damit eine zu
 import base64
 import binascii
 import secrets
+import shutil
 import time
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 from .config import get_settings
 from .models import AnimalPhoto
 
+MIN_FREE = 300 * 1024 * 1024
 _PREFIX = "data:image/jpeg;base64,"
 
 
@@ -38,6 +40,12 @@ def decode_jpeg(data_url: str) -> bytes:
     if not data.startswith(b"\xff\xd8\xff"):
         raise ValueError("Nur JPEG-Bilder")
     return data
+
+
+def has_space() -> bool:
+    """Reserve für Datenbank und Sicherungen: Fotos dürfen die Platte nicht füllen"""
+    photo_dir().mkdir(parents=True, exist_ok=True)
+    return shutil.disk_usage(photo_dir()).free > MIN_FREE
 
 
 def save(image: bytes, thumb: bytes) -> str:
