@@ -2,7 +2,6 @@
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import { appConfirm } from "$/stores/confirm";
   import { Toasts } from "$/utils/toasts";
-  import { auth } from "../core/auth.svelte";
   import { store } from "../core/datastore";
   import PictogramManager from "../components/PictogramManager.svelte";
   import type { MasterItem, MasterKind } from "../core/types";
@@ -151,7 +150,7 @@
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
   <h2 class="h4 mb-0 me-auto"><MdIcon icon="category" /> Stammdaten</h2>
   {#if tab !== "pictograms"}
-    {#if auth.isAdmin}<button class="btn btn-outline-secondary" onclick={restoreDefaults}><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>{/if}
+    <button class="btn btn-outline-secondary" onclick={restoreDefaults}><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>
   {/if}
 </div>
 

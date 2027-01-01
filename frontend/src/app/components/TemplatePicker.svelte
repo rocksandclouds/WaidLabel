@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { auth } from "../core/auth.svelte";
   import type { TemplateSummary } from "../core/types";
 
   interface Props {
@@ -11,7 +12,8 @@
 
 {#if templates.length === 0}
   <div class="alert alert-warning">
-    Keine passenden Templates vorhanden. <a href="#/templates">Template anlegen</a>
+    Keine passenden Templates vorhanden.
+    {#if auth.isAdmin}<a href="#/templates">Template anlegen</a>{:else}Ein Administrator kann welche anlegen.{/if}
   </div>
 {/if}
 

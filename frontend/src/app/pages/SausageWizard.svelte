@@ -8,6 +8,7 @@
   import BookStep, { type BookSession } from "../components/BookStep.svelte";
   import Stepper from "../components/Stepper.svelte";
   import TemplatePicker from "../components/TemplatePicker.svelte";
+  import { auth } from "../core/auth.svelte";
   import { store } from "../core/datastore";
   import { formatDate, formatWeight, sausagePages, sausagePictograms, sausageTitle, todayIso } from "../core/placeholders";
   import {
@@ -355,7 +356,7 @@
       </ul>
       <div class="d-flex flex-wrap gap-2 mb-3">
         <button class="btn btn-outline-secondary" onclick={() => rows.push({ name: "", amount: "" })}><MdIcon icon="add" /> Zutat</button>
-        {#if currentStyle}
+        {#if currentStyle && auth.isAdmin}
           <button class="btn btn-outline-success" onclick={saveRecipe} title="Mengen auf 1 kg umrechnen und als Rezept der Zubereitung speichern">
             <MdIcon icon="save" /> Als Rezept speichern
           </button>

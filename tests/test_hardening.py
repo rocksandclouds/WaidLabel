@@ -15,7 +15,8 @@ LABEL = {"canvas": {"objects": []}, "label": {"size": {"width": 400, "height": 2
 def evil(app):
     # Fehler als Antwort 500 statt als Ausnahme
     with TestClient(app, base_url=ORIGIN, raise_server_exceptions=False) as c:
-        add_login(c, "eve")
+        # als Administrator, sonst endet das Schreiben gemeinsamer Daten schon an der Berechtigung
+        add_login(c, "eve", "admin")
         yield c
 
 

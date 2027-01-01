@@ -248,20 +248,24 @@
 {:else}
   <div class="row g-3">
     <div class="col-lg-3">
+      {#if auth.isAdmin}
       <form class="input-group input-group-sm mb-2" onsubmit={add}>
         <input class="form-control" placeholder="Neue Zubereitung" bind:value={newName} aria-label="Neue Zubereitung" />
         <button class="btn btn-success" disabled={!newName.trim()} title="hinzufügen"><MdIcon icon="add" /></button>
       </form>
+      {/if}
       <div class="list-group">
         {#each styles as item, idx (item.id)}
           <div class="list-group-item list-group-item-action d-flex align-items-center gap-1 p-0 {item.id === selectedId ? 'active' : ''} {item.active ? '' : 'opacity-50'}">
             <button class="btn btn-link text-start text-decoration-none flex-grow-1 py-2 px-3 wl-pick" onclick={() => select(item)}>
               {item.name}
             </button>
+            {#if auth.isAdmin}
             <div class="btn-group btn-group-sm me-1 wl-move">
               <button class="btn btn-sm" onclick={() => move(idx, -1)} title="nach oben"><MdIcon icon="arrow_upward" /></button>
               <button class="btn btn-sm" onclick={() => move(idx, 1)} title="nach unten"><MdIcon icon="arrow_downward" /></button>
             </div>
+            {/if}
           </div>
         {:else}
           <div class="list-group-item text-secondary">Keine Rezepte</div>
@@ -272,15 +276,18 @@
     <div class="col-lg-9">
       {#if selected}
         <div class="card mb-3">
-          <div class="card-body">
+          <!-- Rezepte gelten für alle: ohne Verwaltungsrechte nur ansehen -->
+          <fieldset class="card-body" disabled={!auth.isAdmin}>
             <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
               <input class="form-control form-control-lg" style="flex: 1 1 14rem" bind:value={editName} aria-label="Name" />
               <div class="form-check form-switch mb-0" title="im Bratwurst-Wizard anbieten">
                 <input class="form-check-input" type="checkbox" id="style-active" bind:checked={editActive} />
                 <label class="form-check-label" for="style-active">aktiv</label>
               </div>
+              {#if auth.isAdmin}
               <button class="btn btn-outline-danger" onclick={remove} title="löschen"><MdIcon icon="delete" /></button>
               <button class="btn btn-success" disabled={!dirty || !editName.trim()} onclick={save}><MdIcon icon="save" /> Speichern</button>
+              {/if}
             </div>
 
             <div class="table-responsive">
@@ -350,7 +357,7 @@
               <div class="small text-secondary">Zutatenliste auf dem Label ({sortName}):</div>
               {ingredientsFromAmounts(perKg) || "–"}
             </div>
-          </div>
+          </fieldset>
         </div>
 
         <div class="card">
@@ -412,7 +419,7 @@
           </div>
         </div>
       {:else}
-        <p class="text-secondary">Links eine Zubereitung wählen oder neu anlegen.</p>
+        <p class="text-secondary">Links eine Zubereitung wählen{auth.isAdmin ? " oder neu anlegen" : ""}.</p>
       {/if}
     </div>
   </div>

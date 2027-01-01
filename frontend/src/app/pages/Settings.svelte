@@ -42,12 +42,12 @@
 
 <h2 class="h4 mb-3"><MdIcon icon="settings" /> Einstellungen</h2>
 
+{#if auth.isAdmin}
 <SettingsSection id="assets" title="Schriftarten & Logos">
   <p class="small text-secondary">Werden zentral auf dem Server gespeichert und stehen auf allen Geräten zur Verfügung.</p>
   <AssetsManager />
 </SettingsSection>
 
-{#if auth.isAdmin}
 <StockSettings />
 
 <MapSettings />

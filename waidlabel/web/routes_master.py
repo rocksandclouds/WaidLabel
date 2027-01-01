@@ -25,7 +25,7 @@ def list_items(kind: MasterKind, include_inactive: bool = False, db: Session = D
     return db.scalars(q.order_by(MasterItem.sort, MasterItem.name)).all()
 
 
-@router.post("/master/{kind}", response_model=MasterItemOut, status_code=201)
+@router.post("/master/{kind}", response_model=MasterItemOut, status_code=201, dependencies=[Depends(require_admin)])
 def create_item(kind: MasterKind, body: MasterItemIn, db: Session = Depends(get_db)):
     sort = body.sort
     if sort is None:
@@ -45,7 +45,7 @@ def _get_item(db: Session, kind: str, item_id: int) -> MasterItem:
     return item
 
 
-@router.put("/master/{kind}/{item_id}", response_model=MasterItemOut)
+@router.put("/master/{kind}/{item_id}", response_model=MasterItemOut, dependencies=[Depends(require_admin)])
 def update_item(kind: MasterKind, item_id: int, body: MasterItemIn, db: Session = Depends(get_db)):
     item = _get_item(db, kind, item_id)
     item.name = body.name
@@ -58,7 +58,7 @@ def update_item(kind: MasterKind, item_id: int, body: MasterItemIn, db: Session 
     return item
 
 
-@router.delete("/master/{kind}/{item_id}", status_code=204)
+@router.delete("/master/{kind}/{item_id}", status_code=204, dependencies=[Depends(require_admin)])
 def delete_item(kind: MasterKind, item_id: int, db: Session = Depends(get_db)):
     db.delete(_get_item(db, kind, item_id))
     db.commit()
@@ -73,7 +73,7 @@ def restore_defaults(kind: MasterKind, db: Session = Depends(get_db)):
     return db.scalars(select(MasterItem).where(MasterItem.kind == kind).order_by(MasterItem.sort)).all()
 
 
-@router.post("/master/{kind}/delete", status_code=204)
+@router.post("/master/{kind}/delete", status_code=204, dependencies=[Depends(require_admin)])
 def delete_many(kind: MasterKind, body: IdsIn, db: Session = Depends(get_db)):
     """Mehrere Einträge auf einmal löschen (z. B. nicht benötigte Musterdaten)."""
     for item in db.scalars(select(MasterItem).where(MasterItem.kind == kind, MasterItem.id.in_(body.ids))):
@@ -81,7 +81,7 @@ def delete_many(kind: MasterKind, body: IdsIn, db: Session = Depends(get_db)):
     db.commit()
 
 
-@router.post("/master/{kind}/reorder", status_code=204)
+@router.post("/master/{kind}/reorder", status_code=204, dependencies=[Depends(require_admin)])
 def reorder(kind: MasterKind, body: IdsIn, db: Session = Depends(get_db)):
     for pos, item_id in enumerate(body.ids):
         item = _get_item(db, kind, item_id)

@@ -1,0 +1,9 @@
+[Unit]
+Description=WaidLabel – install Debian updates and restart the container
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/waidlabel/deploy/os-update.sh
+TimeoutStartSec=1h

@@ -68,8 +68,15 @@ der Strecke sehen auch Administratoren nicht in der App, es steht aber in jeder 
 - Nur den Reverse Proxy freigeben, nie Port 8080. Im Heimnetz Port 8080 per Firewall auf den Proxy beschränken.
 - `WAIDLABEL_TRUSTED_PROXIES` setzen (siehe unten). Steht vor dem Proxy noch ein weiterer oder ein NAT, erscheinen alle
   Benutzer mit derselben Adresse; dann teilen sie sich auch die Sperre nach Fehlversuchen.
-- Debian im Container aktuell halten: `apt-get update && apt-get upgrade`, am besten automatisch mit `unattended-upgrades`.
-- SSH nur mit Schlüssel: `PasswordAuthentication no`.
+- Debian im Container aktuell halten, am besten automatisch: `systemctl enable --now waidlabel-os-update.timer`. Jede Nacht
+  um 2 Uhr (deutsche Zeit) werden die Datenbank gesichert, die Debian-Updates installiert und der Container neu gestartet.
+  Geht dabei etwas schief, bleibt er ohne Neustart an: `journalctl -u waidlabel-os-update`. Andere Uhrzeit:
+  `systemctl edit waidlabel-os-update.timer` mit `[Timer]`, einer leeren Zeile `OnCalendar=` und der neuen Zeit darunter.
+  WaidLabel selbst wird dabei nicht aktualisiert.
+- SSH nur mit Schlüssel (`PasswordAuthentication no`) oder ganz aus: `systemctl disable --now ssh`. Die Konsole in Proxmox
+  und `pct enter` gehen weiterhin.
+- Container **unprivilegiert** lassen (macht der Installer so) und keine Host-Ordner oder Geräte hineinreichen. Den
+  Proxmox-Host selbst aktuell halten, denn alle Container teilen sich seinen Kernel.
 
 Weitere Benutzer lädt ein Administrator unter *Verwaltung → Benutzer* per Link ein. Zugang verloren: Dort einen neuen
 Link erstellen, oder als letzter Administrator auf dem Server `waidlabel login-link --user NAME`.

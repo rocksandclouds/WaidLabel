@@ -3,7 +3,6 @@
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import { appConfirm } from "$/stores/confirm";
   import { Toasts } from "$/utils/toasts";
-  import { auth } from "../core/auth.svelte";
   import { store } from "../core/datastore";
   import { matchPictograms, normalizeSvgDataUrl, pictogramKinds, pictogramsFor, type Pictogram, type PictogramSource } from "../core/pictograms";
   import PictogramSearch from "./PictogramSearch.svelte";
@@ -191,7 +190,7 @@
 <div class="d-flex flex-wrap gap-2">
   <button class="btn btn-success" onclick={() => pick(null)}><MdIcon icon="add" /> Piktogramm hochladen</button>
   <button class="btn btn-outline-success" onclick={openSearch}><MdIcon icon="travel_explore" /> Online suchen</button>
-  {#if auth.isAdmin}<button class="btn btn-outline-secondary" onclick={restoreDefaults}><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>{/if}
+  <button class="btn btn-outline-secondary" onclick={restoreDefaults}><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>
 </div>
 <input type="file" accept="image/svg+xml,image/png,image/webp" multiple class="d-none" bind:this={fileInput} onchange={onFiles} />
 

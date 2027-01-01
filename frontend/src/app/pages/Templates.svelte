@@ -23,7 +23,7 @@
   let newW = $state(50);
   let newH = $state(30);
   let newDpmm = $state(8);
-  let fileInput: HTMLInputElement;
+  let fileInput = $state<HTMLInputElement>()!;
 
   let generating = $state<Set<number>>(new Set());
 
@@ -43,7 +43,7 @@
       try {
         const full = await store.getTemplate(t.id);
         const thumb = await renderThumbnail(full.label, vars);
-        await store.setTemplateThumbnail(t.id, thumb);
+        if (auth.isAdmin) await store.setTemplateThumbnail(t.id, thumb);
         templates = templates.map((x) => (x.id === t.id ? { ...x, thumbnail: thumb } : x));
       } catch (e) {
         console.warn("Vorschau für", t.name, "nicht erzeugt:", e);
@@ -154,11 +154,14 @@
 
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
   <h2 class="h4 mb-0 me-auto"><MdIcon icon="label" /> Templates</h2>
-  {#if auth.isAdmin}<button class="btn btn-outline-secondary" onclick={restoreDefaults} title="Mitgelieferte Templates zurücksetzen"><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>{/if}
+  {#if auth.isAdmin}
+  <button class="btn btn-outline-secondary" onclick={restoreDefaults} title="Mitgelieferte Templates zurücksetzen"><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>
   <button class="btn btn-outline-secondary" onclick={() => fileInput.click()}><MdIcon icon="upload_file" /> Importieren (niimblue JSON)</button>
   <button class="btn btn-success" onclick={() => (showNew = true)}><MdIcon icon="add" /> Neues Template</button>
   <input type="file" accept=".json,application/json" multiple class="d-none" bind:this={fileInput} onchange={importFiles} />
+  {/if}
 </div>
+{#if !auth.isAdmin}<p class="small text-secondary">Templates gelten für alle und werden von Administratoren gepflegt.</p>{/if}
 
 {#each groups as [kind, list] (kind)}
 <section class="mb-4">
@@ -170,7 +173,7 @@
   {#each list as t (t.id)}
     <div class="col-sm-6 col-lg-4 col-xl-3">
       <div class="card h-100">
-        <a class="thumb" href="#/templates/{t.id}">
+        <a class="thumb" href={auth.isAdmin ? `#/templates/${t.id}` : undefined}>
           {#if t.thumbnail}
             <img src={t.thumbnail} alt={t.name} />
           {:else if generating.has(t.id)}
@@ -187,10 +190,12 @@
           </div>
         </div>
         <div class="card-footer d-flex gap-1">
+          {#if auth.isAdmin}
           <a class="btn btn-sm btn-primary me-auto" href="#/templates/{t.id}"><MdIcon icon="edit" /> Bearbeiten</a>
           <button class="btn btn-sm btn-outline-secondary" title="duplizieren" onclick={() => duplicate(t)}><MdIcon icon="content_copy" /></button>
+          {/if}
           <button class="btn btn-sm btn-outline-secondary" title="exportieren" onclick={() => exportTpl(t)}><MdIcon icon="download" /></button>
-          <button class="btn btn-sm btn-outline-danger" title="löschen" onclick={() => remove(t)}><MdIcon icon="delete" /></button>
+          {#if auth.isAdmin}<button class="btn btn-sm btn-outline-danger" title="löschen" onclick={() => remove(t)}><MdIcon icon="delete" /></button>{/if}
         </div>
       </div>
     </div>

@@ -55,7 +55,7 @@ def get_template(template_id: int, db: Session = Depends(get_db)):
     return _get(db, template_id)
 
 
-@router.post("", response_model=TemplateOut, status_code=201)
+@router.post("", response_model=TemplateOut, status_code=201, dependencies=[Depends(require_admin)])
 def create_template(body: TemplateIn, db: Session = Depends(get_db)):
     tpl = Template(name=body.name.strip(), kind=body.kind)
     _apply_label(tpl, body.label)
@@ -64,7 +64,7 @@ def create_template(body: TemplateIn, db: Session = Depends(get_db)):
     return tpl
 
 
-@router.patch("/{template_id}", response_model=TemplateOut)
+@router.patch("/{template_id}", response_model=TemplateOut, dependencies=[Depends(require_admin)])
 def update_template(template_id: int, body: TemplatePatch, db: Session = Depends(get_db)):
     tpl = _get(db, template_id)
     if body.name is not None:
@@ -79,7 +79,7 @@ def update_template(template_id: int, body: TemplatePatch, db: Session = Depends
     return tpl
 
 
-@router.put("/{template_id}/thumbnail", status_code=204)
+@router.put("/{template_id}/thumbnail", status_code=204, dependencies=[Depends(require_admin)])
 def set_thumbnail(template_id: int, body: ThumbnailIn, db: Session = Depends(get_db)):
     """Vorschaubild setzen (z. B. automatisch erzeugt); markiert das Template nicht als bearbeitet."""
     tpl = _get(db, template_id)
@@ -87,7 +87,7 @@ def set_thumbnail(template_id: int, body: ThumbnailIn, db: Session = Depends(get
     db.commit()
 
 
-@router.post("/{template_id}/duplicate", response_model=TemplateOut, status_code=201)
+@router.post("/{template_id}/duplicate", response_model=TemplateOut, status_code=201, dependencies=[Depends(require_admin)])
 def duplicate_template(template_id: int, db: Session = Depends(get_db)):
     src = _get(db, template_id)
     tpl = Template(
@@ -99,7 +99,7 @@ def duplicate_template(template_id: int, db: Session = Depends(get_db)):
     return tpl
 
 
-@router.delete("/{template_id}", status_code=204)
+@router.delete("/{template_id}", status_code=204, dependencies=[Depends(require_admin)])
 def delete_template(template_id: int, db: Session = Depends(get_db)):
     db.delete(_get(db, template_id))
     db.commit()

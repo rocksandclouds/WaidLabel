@@ -103,10 +103,8 @@ PUBLIC = {
     "/api/health", "/api/auth/state", "/api/auth/login", "/api/auth/passkey/options", "/api/auth/passkey", "/api/auth/link",
     "/api/auth/link/totp", "/api/auth/link/password", "/api/auth/link/passkey/options", "/api/auth/link/passkey",
 }
-ADMIN = {
-    ("POST", "/api/assets/pictograms/restore-defaults"),
-    ("POST", "/api/master/{kind}/restore-defaults"), ("POST", "/api/templates/restore-defaults"),
-}
+# gemeinsame Daten: lesen dürfen alle, ändern nur Administratoren
+SHARED = ("/api/master", "/api/templates", "/api/assets")
 
 
 def _routes(app):
@@ -133,17 +131,45 @@ def test_every_route_needs_login(app, anon):
 def test_admin_routes(app, member):
     seen = 0
     for method, path in _routes(app):
-        if path.startswith(("/api/backup", "/api/users")) or (method, path) in ADMIN:
+        if path.startswith(("/api/backup", "/api/users")) or (path.startswith(SHARED) and method != "GET"):
             body = {"json": {}} if method in ("PUT", "POST", "PATCH") and "upload" not in path else {}
             r = member.request(method, _url(path), **body)
             # 422: Inhalt wird vor der Berechtigung geprüft, ausgeführt wird nichts
             assert r.status_code in (403, 422), (method, path, r.status_code)
             seen += 1
-    assert seen >= 15
+    assert seen >= 25
     assert member.get("/api/users").status_code == 403 and member.get("/api/backup/download").status_code == 403
     assert member.put("/api/settings", json={"batch_start": 3}).status_code == 403
     assert member.post("/api/backup/movements/clear", json={"areas": ["history"]}).status_code == 403
     assert member.get("/api/settings").status_code == 200 and member.get("/api/stock").status_code == 200
+
+
+def test_shared_data_is_admin_only(client, member):
+    label = {"canvas": {"objects": []}, "label": {"size": {"width": 400, "height": 240}}}
+    item = client.get("/api/master/species").json()[0]
+    tpl = client.get("/api/templates").json()[0]
+    paths = ("master/species", "master/sausage_style", "templates", f"templates/{tpl['id']}", "assets/icons", "assets/pictograms")
+    before = [client.get(f"/api/{p}").json() for p in paths]
+    for method, path, body in (
+        ("POST", "master/species", {"name": "x"}),
+        ("PUT", f"master/species/{item['id']}", {"name": "x"}),
+        ("DELETE", f"master/species/{item['id']}", None),
+        ("POST", "master/species/delete", {"ids": [item["id"]]}),
+        ("POST", "master/species/reorder", {"ids": [item["id"]]}),
+        ("POST", "master/species/restore-defaults", None),
+        ("POST", "templates", {"name": "x", "label": label}),
+        ("PATCH", f"templates/{tpl['id']}", {"name": "x"}),
+        ("PUT", f"templates/{tpl['id']}/thumbnail", {"thumbnail": "data:image/png;base64,AAAA"}),
+        ("POST", f"templates/{tpl['id']}/duplicate", None),
+        ("DELETE", f"templates/{tpl['id']}", None),
+        ("POST", "templates/restore-defaults", None),
+        ("PUT", "assets/icons", []),
+        ("PUT", "assets/pictograms", []),
+        ("PUT", "assets/fonts", []),
+        ("POST", "assets/pictograms/restore-defaults", None),
+    ):
+        assert member.request(method, f"/api/{path}", json=body).status_code == 403, (method, path)
+    assert [member.get(f"/api/{p}").json() for p in paths] == before
 
 
 def test_no_api_docs(anon):

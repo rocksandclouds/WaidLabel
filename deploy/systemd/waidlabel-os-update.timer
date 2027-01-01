@@ -1,0 +1,11 @@
+[Unit]
+Description=WaidLabel – nightly Debian updates (opt-in)
+
+[Timer]
+OnCalendar=*-*-* 02:00:00 Europe/Berlin
+AccuracySec=1min
+# verpasste Läufe nicht nachholen, sonst startet der Container tagsüber neu
+Persistent=false
+
+[Install]
+WantedBy=timers.target

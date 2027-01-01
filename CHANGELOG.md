@@ -1,6 +1,13 @@
 # Changelog
 
-## v2.0.0-alpha.4 – in Arbeit
+## v2.0.0-alpha.5 – in Arbeit
+
+- **Stammdaten, Rezepte, Templates, Schriften, Logos und Piktogramme** ändern nur noch Administratoren. Andere Benutzer
+  sehen Templates und Rezepte samt Rechner und drucken damit wie bisher
+- **Nächtliche Debian-Updates** im Container um 2 Uhr mit anschließendem Neustart, einzuschalten mit
+  `systemctl enable --now waidlabel-os-update.timer`
+
+## v2.0.0-alpha.4
 
 ### Sicherheitsprüfung
 - Ein angemeldeter Benutzer konnte mit präparierten Werten (NaN, riesige Zahlen, kaputte Zeichen) Listen wie Templates

@@ -29,7 +29,7 @@ def get_assets(kind: AssetKind, db: Session = Depends(get_db)) -> list[dict[str,
     return row.value if row is not None and isinstance(row.value, list) else []
 
 
-@router.put("/{kind}")
+@router.put("/{kind}", dependencies=[Depends(require_admin)])
 def put_assets(
     kind: AssetKind, items: list[dict[str, Any]] = Body(...), db: Session = Depends(get_db)
 ) -> list[dict[str, Any]]:

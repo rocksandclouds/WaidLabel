@@ -6,10 +6,15 @@ import { store } from "./datastore";
 /**
  * niimblue speichert eigene Schriften/Icons im localStorage. WaidLabel gleicht sie mit dem
  * Server ab, damit sie auf allen Geräten verfügbar sind (Server gewinnt; Gerätedaten werden
- * nur hochgeladen, wenn der Server noch nichts hat).
+ * nur hochgeladen, wenn der Server noch nichts hat). Ändern dürfen sie nur Administratoren, bei
+ * anderen Benutzern gilt immer der Stand des Servers.
  */
-const syncOne = async <T>(kind: "fonts" | "icons", st: Writable<T[]>) => {
+const syncOne = async <T>(kind: "fonts" | "icons", st: Writable<T[]>, canWrite: boolean) => {
   const remote = await store.getAssets<T>(kind);
+  if (!canWrite) {
+    st.set(remote);
+    return;
+  }
   const local = get(st);
   let lastJson: string;
 
@@ -29,9 +34,9 @@ const syncOne = async <T>(kind: "fonts" | "icons", st: Writable<T[]>) => {
   });
 };
 
-export const syncAssets = async () => {
+export const syncAssets = async (canWrite: boolean) => {
   try {
-    await Promise.all([syncOne("fonts", userFonts), syncOne("icons", userIcons)]);
+    await Promise.all([syncOne("fonts", userFonts, canWrite), syncOne("icons", userIcons, canWrite)]);
   } catch (e) {
     Toasts.error(`Schriften/Icons nicht geladen: ${e}`);
   }

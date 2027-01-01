@@ -18,7 +18,7 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Datenschicht | Interface `DataStore` (`core/datastore.ts`), aktuell `HttpDataStore` | austauschbar (z. B. lokale DB in einer App) |
 | Backend | Python ≥ 3.11, FastAPI, SQLAlchemy 2, Alembic (`waidlabel/migrations`), **SQLite** | einfach zu sichern; `WAIDLABEL_DATABASE_URL` erlaubt anderes |
 | Anmeldung | `waidlabel/auth.py` (Argon2, TOTP, Sitzungen, Sperren), `web/routes_auth.py`, Passkeys per `webauthn`. Passkey (mit Benutzerprüfung) **oder** Passwort + TOTP, nie Passwort allein. Keine Registrierung: Einladungs-/Rücksetz-Link (`login_links`), erster Administrator nur per `waidlabel login-link`. Sitzung = Cookie `__Host-waidlabel`, in der DB nur Hashes. Offene Passkey-Anfragen und Sperren im Arbeitsspeicher → **ein** Prozess. Passkeys hängen am Setting `public_url` | Instanz im Internet, ein Revier je Installation |
-| Zugriffsschutz | `web/security.py`: Middleware sperrt jede `/api/`-Route außer `PUBLIC` (vor dem Einlesen des Inhalts), verlangt bei Änderungen den Header `X-WaidLabel: 1` (CSRF), begrenzt Größen, setzt CSP. **Neuer externer Dienst im Browser → `CSP` ergänzen.** Dependencies `current_login`, `require_admin`, `require_fresh` (Bestätigung ≤ 15 min alt; Frontend fragt automatisch über `core/api.ts` + `ConfirmLogin`). **Neuer Router → `APIRouter(route_class=SafeRoute)`** (`web/safejson.py`: lehnt NaN, zu große Zahlen und einzelne Surrogate ab, sonst wären Listen dauerhaft kaputt). `tests/test_auth.py` ruft alle Routen ohne Anmeldung auf, `tests/test_hardening.py` prüft Angriffe angemeldeter Benutzer | |
+| Zugriffsschutz | `web/security.py`: Middleware sperrt jede `/api/`-Route außer `PUBLIC` (vor dem Einlesen des Inhalts), verlangt bei Änderungen den Header `X-WaidLabel: 1` (CSRF), begrenzt Größen, setzt CSP. **Neuer externer Dienst im Browser → `CSP` ergänzen.** Dependencies `current_login`, `require_admin` (auch für **alle Änderungen an gemeinsamen Daten**: Stammdaten, Rezepte, Templates, Assets; im Frontend `auth.isAdmin`, sonst nur lesen), `require_fresh` (Bestätigung ≤ 15 min alt; Frontend fragt automatisch über `core/api.ts` + `ConfirmLogin`). **Neuer Router → `APIRouter(route_class=SafeRoute)`** (`web/safejson.py`: lehnt NaN, zu große Zahlen und einzelne Surrogate ab, sonst wären Listen dauerhaft kaputt). `tests/test_auth.py` ruft alle Routen ohne Anmeldung auf, `tests/test_hardening.py` prüft Angriffe angemeldeter Benutzer | |
 | Frontend | Svelte 5 + Vite + Bootstrap; **niimblue-Quellcode vendored** unter `frontend/src` (MIT) | Designer/Druckdialog wiederverwenden |
 | Templates | niimblue-Format `ExportedLabelTemplate` (`canvas` = Fabric-JSON, `label` = Größe/Druckrichtung) | Import/Export mit niim.blue |
 | Build | Frontend wird **im Container** gebaut (`deploy/build-frontend.sh`, portables Node in `.node/`, node_modules danach gelöscht); Ausgabe `waidlabel/web/dist` (nicht im Git) | keine Release-Pipeline nötig |
@@ -45,7 +45,7 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Inventur | `#/inventur` (`pages/Inventory.svelte`), Zählstand in localStorage `waidlabel.inventory`; `POST /api/stock/inventory` setzt einen Ort auf die gezählten Mengen: Fehlendes `take` an „Inventur“, Überzähliges erst von anderen Orten umgelagert (Wurst nie von Externen), Rest `add` von „Inventur“ | |
 | Druckerstatus | `components/PrinterStatus.svelte`: RFID-Verbrauch (`usedPaper/allPaper`) und Papierformat aus `rfidInfo` (Navigation ab xl + Karte auf der Startseite), nach Druck neu gelesen | |
 | Zeiten | DB speichert UTC; SQLite liefert sie ohne Zeitzone → `schemas.UTCDateTime` hängt UTC an | sonst falsche Ortszeit im Browser |
-| Deployment | `deploy/pve/waidlabel-lxc.sh` (Host, Community-Scripts-Stil, aus exaMaru übernommen), `deploy/install.sh` (idempotent = Update), `update.sh`, `backup.sh`, systemd-Units | |
+| Deployment | `deploy/pve/waidlabel-lxc.sh` (Host, Community-Scripts-Stil, aus exaMaru übernommen), `deploy/install.sh` (idempotent = Update), `update.sh`, `backup.sh`, systemd-Units; `os-update.sh` + `waidlabel-os-update.timer` (nachts 2 Uhr Debian-Updates + Neustart, wird installiert, aber nicht eingeschaltet) | |
 
 ## Änderungen am vendored niimblue-Code (bei niimblue-Updates nachziehen!)
 
@@ -129,7 +129,7 @@ einsortiert). `fatContent` = Σ Gramm·Fett%/100 (nur Zeilen mit `fat_percent`, 
 waidlabel/            config, db, models, schemas, auth, access, seed, backup, archive, photos, cli, migrations/, pictograms/
   web/                app.py (SPA + /api), security.py, safejson.py, routes_{auth,master,templates,history,settings,assets,stock,backup}.py
 frontend/src/         niimblue (vendored) + app/ (WaidLabel: core/, pages/, components/, app.scss)
-deploy/               install.sh, build-frontend.sh, update.sh (git oder GitHub-Archiv), backup.sh, waidlabel-cli.sh, systemd/, pve/
+deploy/               install.sh, build-frontend.sh, update.sh (git oder GitHub-Archiv), backup.sh, os-update.sh, waidlabel-cli.sh, systemd/, pve/
 tools/                logos.py, textpath.py, fonts/ (Josefin Sans TTF), Pfad-Bausteine (Gehörn, Rehkopf)
 tests/                pytest (API); frontend: vitest (*.test.ts), svelte-check
 docs/                 INSTALL.md, Logos

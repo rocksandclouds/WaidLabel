@@ -70,7 +70,7 @@
       items: [
         { href: "/rezepte", label: "Rezepte", icon: "menu_book" },
         { href: "/templates", label: "Templates", icon: "label" },
-        { href: "/stammdaten", label: "Stammdaten", icon: "category" },
+        { href: "/stammdaten", label: "Stammdaten", icon: "category", admin: true },
         { href: "/einstellungen", label: "Einstellungen", icon: "settings" },
         { href: "/benutzer", label: "Benutzer", icon: "group", admin: true },
       ],
@@ -101,7 +101,7 @@
   $effect(() => {
     if (auth.status === "in" && !synced) {
       synced = true;
-      void syncAssets();
+      void syncAssets(auth.isAdmin);
     }
   });
 
@@ -203,9 +203,9 @@
       <History />
     {:else if path === "/templates"}
       <Templates />
-    {:else if editId}
+    {:else if editId && auth.isAdmin}
       <TemplateEditor id={Number(editId)} />
-    {:else if path === "/stammdaten"}
+    {:else if path === "/stammdaten" && auth.isAdmin}
       <MasterData />
     {:else if path === "/einstellungen"}
       <Settings />
