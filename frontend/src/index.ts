@@ -8,14 +8,14 @@ import "bootstrap/js/dist/collapse";
 import App from "$/App.svelte";
 import { mount } from "svelte";
 import { configureFabric } from "$/defaults";
-import { syncAssets } from "$/app/core/assetSync";
+import { auth } from "$/app/core/auth.svelte";
 
 configureFabric();
 
 // Hell/Dunkel (System oder vom Nutzer gewählt)
 import "$/app/core/theme.svelte";
 
-syncAssets();
+void auth.load();
 
 // Canvas zeichnet nur mit bereits geladenen Schriften – Josefin Sans (Labels/Logos) vorab laden
 try {

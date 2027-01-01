@@ -42,7 +42,7 @@ CSP = "; ".join([
     "style-src 'self' 'unsafe-inline'",
     "font-src 'self' data: blob:",
     "img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.opentopomap.org"
-    " https://*.bayernwolke.de https://server.arcgisonline.com https://upload.wikimedia.org https://api.iconify.design",
+    " https://*.bayernwolke.de https://server.arcgisonline.com https://upload.wikimedia.org https://thumb.wikimedia.org https://api.iconify.design",
     "connect-src 'self' data: blob: https://api.iconify.design https://commons.wikimedia.org https://upload.wikimedia.org"
     " https://api.labelary.com",
     "worker-src 'self' blob:",

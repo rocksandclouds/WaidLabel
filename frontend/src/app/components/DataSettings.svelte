@@ -6,6 +6,7 @@
   import { appConfirm } from "$/stores/confirm";
   import { appPrompt } from "$/stores/prompt";
   import { Toasts } from "$/utils/toasts";
+  import { auth } from "../core/auth.svelte";
   import { store } from "../core/datastore";
   import type { BackupFile, MovementArea } from "../core/types";
 
@@ -58,6 +59,15 @@
     }
   };
 
+  const download = async () => {
+    try {
+      await auth.ensureFresh();
+      location.assign(store.backupUrl());
+    } catch (e) {
+      Toasts.error(e);
+    }
+  };
+
   const upload = () => {
     const file = input.files?.[0];
     input.value = "";
@@ -106,11 +116,11 @@
 
 <SettingsSection id="backup" title="Datenbank sichern und wiederherstellen">
   <h3 class="h6">Sichern</h3>
-  <p class="small text-secondary">Eine Datei mit allen Daten samt Erlegerfotos. Sie enthält auch Erleger und Erlegeorte, also gut aufbewahren.</p>
-  <a class="btn btn-success" href={store.backupUrl()} download><MdIcon icon="download" /> Sicherung herunterladen</a>
+  <p class="small text-secondary">Eine Datei mit allen Daten samt Erlegerfotos. Sie enthält auch Erleger und Erlegeorte, also gut aufbewahren. Passwörter und Passkeys sind nicht dabei.</p>
+  <button class="btn btn-success" onclick={download}><MdIcon icon="download" /> Sicherung herunterladen</button>
 
   <h3 class="h6 mt-4">Wiederherstellen</h3>
-  <p class="small text-secondary">Ersetzt alle aktuellen Daten. Der jetzige Stand wird vorher automatisch gesichert.</p>
+  <p class="small text-secondary">Ersetzt alle aktuellen Daten, die Zugänge der Benutzer bleiben. Der jetzige Stand wird vorher automatisch gesichert.</p>
   <input type="file" accept=".zip,.db,application/zip,application/octet-stream" hidden bind:this={input} onchange={upload} />
   <button class="btn btn-outline-secondary" disabled={!!busy} onclick={() => input.click()}><MdIcon icon="upload_file" /> Aus Datei wiederherstellen</button>
   {#if backups.length}

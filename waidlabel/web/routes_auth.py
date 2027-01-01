@@ -91,7 +91,7 @@ def _site(db: Session, request: Request, first: bool = False) -> str:
     except ValueError:
         is_ip = False
     if not origin or is_ip or not (origin.startswith("https://") or host == "localhost"):
-        raise HTTPException(422, "Passkeys brauchen eine feste https-Adresse (Einstellungen → Adresse für QR-Codes)")
+        raise HTTPException(422, "Passkeys brauchen eine feste https-Adresse (Einstellungen → Adresse für QR-Codes und Passkeys)")
     if here and here != origin:
         raise HTTPException(422, f"Passkeys gehen nur unter {origin}")
     return origin

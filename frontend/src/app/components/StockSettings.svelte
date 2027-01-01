@@ -38,9 +38,9 @@
   <SettingsSection id="stock" title="Lagerverwaltung">
     <div class="row g-3">
       <div class="col-md-8">
-        <label class="form-label" for="st-url">Adresse für QR-Codes</label>
+        <label class="form-label" for="st-url">Adresse für QR-Codes und Passkeys</label>
         <input id="st-url" class="form-control" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="200" placeholder={location.origin} bind:value={url} oninput={() => (dirty = true)} />
-        <div class="form-text">Leer = die Adresse, unter der WaidLabel beim Drucken geöffnet ist.</div>
+        <div class="form-text">Leer = die Adresse, unter der WaidLabel beim Drucken geöffnet ist. Passkeys gelten nur unter dieser Adresse; nach einer Änderung müssen alle ihre Passkeys neu anlegen.</div>
       </div>
       <div class="col-md-4">
         <label class="form-label" for="st-batch">Erste Chargennummer</label>

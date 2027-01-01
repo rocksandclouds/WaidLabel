@@ -4,7 +4,14 @@
   import PrinterConnector from "$/components/PrinterConnector.svelte";
   import AppConfirm from "$/components/dialogs/AppConfirm.svelte";
   import AppPrompt from "$/components/dialogs/AppPrompt.svelte";
+  import { syncAssets } from "$/app/core/assetSync";
+  import { auth } from "$/app/core/auth.svelte";
   import { router } from "$/app/core/router.svelte";
+  import Account from "$/app/pages/Account.svelte";
+  import Invite from "$/app/pages/Invite.svelte";
+  import Login from "$/app/pages/Login.svelte";
+  import Users from "$/app/pages/Users.svelte";
+  import ConfirmLogin from "$/app/components/ConfirmLogin.svelte";
   import History from "$/app/pages/History.svelte";
   import HouseholdWizard from "$/app/pages/HouseholdWizard.svelte";
   import Home from "$/app/pages/Home.svelte";
@@ -34,6 +41,7 @@
     href: string;
     label: string;
     icon: MaterialIcon | LabelKind;
+    admin?: boolean;
   }
   const NAV: { title: string; icon: MaterialIcon; items: NavItem[] }[] = [
     {
@@ -64,6 +72,7 @@
         { href: "/templates", label: "Templates", icon: "label" },
         { href: "/stammdaten", label: "Stammdaten", icon: "category" },
         { href: "/einstellungen", label: "Einstellungen", icon: "settings" },
+        { href: "/benutzer", label: "Benutzer", icon: "group", admin: true },
       ],
     },
   ];
@@ -85,6 +94,17 @@
       : (NAV.flatMap((g) => g.items).find(({ href }) => path === href || path.startsWith(`${href}/`))?.href ?? ""),
   );
 
+  const inviteToken = $derived(/^\/einladung\/([\w-]+)$/.exec(path)?.[1]);
+
+  // Schriften und Logos sind erst nach der Anmeldung abrufbar; einmal je Seitenaufruf
+  let synced = false;
+  $effect(() => {
+    if (auth.status === "in" && !synced) {
+      synced = true;
+      void syncAssets();
+    }
+  });
+
   const closeNav = () => {
     navOpen = false;
     openGroup = "";
@@ -103,6 +123,17 @@
     if (e.key === "Escape") openGroup = "";
   }} />
 
+{#if inviteToken}
+  {#key inviteToken}<Invite token={inviteToken} />{/key}
+{:else if auth.status === "loading"}
+  <div class="text-center py-5"><span class="spinner-border" role="status" aria-label="Wird geladen"></span></div>
+{:else if auth.status === "error"}
+  <div class="container py-5"><div class="alert alert-danger">
+    WaidLabel ist nicht erreichbar. <button class="btn btn-sm btn-outline-secondary ms-2" onclick={() => auth.load()}>Erneut versuchen</button>
+  </div></div>
+{:else if auth.status === "out"}
+  <Login />
+{:else}
 <nav class="navbar navbar-expand-lg sticky-top wl-navbar">
   <div class="container-fluid">
     <a class="navbar-brand" href="#/" aria-label="WaidLabel – Start"><Logo size={34} /></a>
@@ -116,6 +147,7 @@
         onclick={() => theme.toggle()}>
         <MdIcon icon={theme.current === "dark" ? "light_mode" : "dark_mode"} />
       </button>
+      <a class="btn btn-sm btn-outline-secondary" href="#/konto" title={auth.user?.display_name} aria-label="Mein Konto"><MdIcon icon="account_circle" /></a>
     </div>
     <button class="navbar-toggler" aria-label="Menü" onclick={() => (navOpen = !navOpen)}>
       <span class="navbar-toggler-icon"></span>
@@ -131,7 +163,7 @@
             </button>
             <div class="wl-nav-heading">{group.title}</div>
             <div class="wl-nav-items" class:open={isOpen}>
-              {#each group.items as { href, label, icon } (href)}
+              {#each group.items.filter((i) => !i.admin || auth.isAdmin) as { href, label, icon } (href)}
                 <a class="nav-link" class:active={href === activeHref} aria-current={href === activeHref ? "page" : undefined} href="#{href}" onclick={closeNav}
                   >{#if FOOD_ICONS.includes(icon)}<FoodIcon kind={icon as LabelKind} />{:else}<MdIcon icon={icon as MaterialIcon} />{/if}
                   <span>{label}</span></a>
@@ -177,6 +209,10 @@
       <MasterData />
     {:else if path === "/einstellungen"}
       <Settings />
+    {:else if path === "/konto"}
+      <Account />
+    {:else if path === "/benutzer" && auth.isAdmin}
+      <Users />
     {:else}
       <div class="alert alert-warning">Seite nicht gefunden. <a href="#/">Zur Startseite</a></div>
     {/if}
@@ -184,6 +220,8 @@
 </main>
 
 <AppFooter />
+{/if}
 
 <AppPrompt />
 <AppConfirm />
+<ConfirmLogin />

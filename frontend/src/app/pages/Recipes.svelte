@@ -3,6 +3,7 @@
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import { appConfirm } from "$/stores/confirm";
   import { Toasts } from "$/utils/toasts";
+  import { auth } from "../core/auth.svelte";
   import { store } from "../core/datastore";
   import { formatWeight, parseWeight } from "../core/placeholders";
   import {
@@ -239,7 +240,7 @@
 
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
   <h2 class="h4 mb-0 me-auto"><MdIcon icon="menu_book" /> Rezepte</h2>
-  <button class="btn btn-outline-secondary" onclick={restoreDefaults}><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>
+  {#if auth.isAdmin}<button class="btn btn-outline-secondary" onclick={restoreDefaults}><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>{/if}
 </div>
 
 {#if loading}

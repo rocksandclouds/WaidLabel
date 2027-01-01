@@ -46,6 +46,34 @@ waidlabel.example.lan {
 **Nur zum Testen** ohne Proxy: in Chrome `chrome://flags/#unsafely-treat-insecure-origin-as-secure`
 öffnen, `http://<container-ip>:8080` eintragen und Chrome neu starten.
 
+## Anmeldung
+
+Ohne Anmeldung ist nichts erreichbar. Den ersten Zugang legst du auf dem Server an (auch nach dem Update von 1.x,
+vorhandene Daten bleiben):
+
+```bash
+waidlabel login-link              # zeigt einen Link, im Browser öffnen und Zugang einrichten
+```
+
+- **Passkey** (empfohlen): Fingerabdruck, Gesicht oder PIN. Passkeys gelten nur unter der festen https-Adresse
+  (*Einstellungen → Lagerverwaltung → Adresse für QR-Codes und Passkeys*). Wird sie geändert, müssen alle ihre Passkeys
+  neu anlegen.
+- **Passwort + Code-App** (TOTP) für Geräte ohne Passkey, mit Wiederherstellungscodes.
+
+Weitere Benutzer lädt ein Administrator unter *Verwaltung → Benutzer* per Link ein. Zugang verloren: Dort einen neuen
+Link erstellen, oder als letzter Administrator auf dem Server `waidlabel login-link --user NAME`.
+
+**Reverse Proxy eintragen:** Damit die Sperre nach Fehlversuchen den richtigen Absender trifft, in
+`/opt/waidlabel/.env` die IP des Proxys angeben und den Dienst neu starten (`systemctl restart waidlabel`):
+
+```
+WAIDLABEL_TRUSTED_PROXIES=192.168.1.10
+```
+
+Der Proxy muss `X-Forwarded-For` und `X-Forwarded-Proto` setzen. Fehlt der Eintrag, steht unter *Benutzer* ein Hinweis
+mit der passenden IP. Fehlgeschlagene Anmeldungen stehen im Log als `Anmeldung fehlgeschlagen ip=… name=…` (z. B. für
+fail2ban).
+
 ## Befehle
 
 ```bash
@@ -56,8 +84,9 @@ journalctl -u waidlabel -f                          # Log
 ```
 
 Sichern, Wiederherstellen und das Löschen der Bewegungsdaten (Bestand, Strecke, Chargen, Historie) geht auch in der
-App unter **Einstellungen**. Vor dem Wiederherstellen und Löschen wird automatisch eine Sicherung angelegt. Da es
-keinen Login gibt, kann das jeder, der die App erreicht.
+App unter **Einstellungen** (nur Administratoren). Vor dem Wiederherstellen und Löschen wird automatisch eine Sicherung
+angelegt. Die heruntergeladene Datei enthält keine Zugangsdaten; die Sicherungen auf dem Server schon. Beim
+Wiederherstellen in der App bleiben die Zugänge der laufenden Installation erhalten, `waidlabel restore` ersetzt auch sie.
 
 ## Drucken
 

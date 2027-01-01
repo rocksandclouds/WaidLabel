@@ -1,3 +1,4 @@
+import { ApiError, request } from "./api";
 import type { PreparedPhoto } from "./photo";
 import type { ExportedLabelTemplate } from "$/types";
 import { setPublicUrl } from "./stock";
@@ -97,39 +98,13 @@ export interface DataStore {
 
 export type AssetKind = "fonts" | "icons" | "pictograms";
 
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { ApiError };
 
 /** DataStore über die REST-API des WaidLabel-Servers */
 export class HttpDataStore implements DataStore {
   constructor(private base = "/api") {}
 
-  private async req<T>(method: string, path: string, body?: unknown): Promise<T> {
-    const raw = body instanceof Blob;
-    const res = await fetch(this.base + path, {
-      method,
-      headers: body !== undefined ? { "Content-Type": raw ? "application/octet-stream" : "application/json" } : undefined,
-      body: raw ? body : body !== undefined ? JSON.stringify(body) : undefined,
-    });
-    if (!res.ok) {
-      let msg = `${res.status} ${res.statusText}`;
-      try {
-        const data = await res.json();
-        if (typeof data.detail === "string") msg = data.detail;
-        else if (Array.isArray(data.detail)) msg = data.detail.map((d: { msg: string }) => d.msg).join("; ");
-      } catch {
-        /* keine JSON-Antwort */
-      }
-      throw new ApiError(res.status, msg);
-    }
-    return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
-  }
+  private req = <T>(method: string, path: string, body?: unknown) => request<T>(method, this.base + path, body);
 
   listMaster = (kind: MasterKind, includeInactive = false) =>
     this.req<MasterItem[]>("GET", `/master/${kind}${includeInactive ? "?include_inactive=true" : ""}`);

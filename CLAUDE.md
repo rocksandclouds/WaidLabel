@@ -17,7 +17,8 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Fachlogik | Im Frontend (`frontend/src/app/core`): Platzhalter, Formatierung, Rendering; Server = Ablage | spätere Standalone-App (Capacitor/iOS) möglich |
 | Datenschicht | Interface `DataStore` (`core/datastore.ts`), aktuell `HttpDataStore` | austauschbar (z. B. lokale DB in einer App) |
 | Backend | Python ≥ 3.11, FastAPI, SQLAlchemy 2, Alembic (`waidlabel/migrations`), **SQLite** | einfach zu sichern; `WAIDLABEL_DATABASE_URL` erlaubt anderes |
-| Benutzer | **kein Login** (Heimnetz, Wunsch Nutzer) | |
+| Anmeldung | `waidlabel/auth.py` (Argon2, TOTP, Sitzungen, Sperren), `web/routes_auth.py`, Passkeys per `webauthn`. Passkey (mit Benutzerprüfung) **oder** Passwort + TOTP, nie Passwort allein. Keine Registrierung: Einladungs-/Rücksetz-Link (`login_links`), erster Administrator nur per `waidlabel login-link`. Sitzung = Cookie `__Host-waidlabel`, in der DB nur Hashes. Offene Passkey-Anfragen und Sperren im Arbeitsspeicher → **ein** Prozess. Passkeys hängen am Setting `public_url` | Instanz im Internet, ein Revier je Installation |
+| Zugriffsschutz | `web/security.py`: Middleware sperrt jede `/api/`-Route außer `PUBLIC` (vor dem Einlesen des Inhalts), verlangt bei Änderungen den Header `X-WaidLabel: 1` (CSRF), begrenzt Größen, setzt CSP. **Neuer externer Dienst im Browser → `CSP` ergänzen.** Dependencies `current_login`, `require_admin`, `require_fresh` (Bestätigung ≤ 15 min alt; Frontend fragt automatisch über `core/api.ts` + `ConfirmLogin`). `tests/test_auth.py` ruft alle Routen ohne Anmeldung auf | |
 | Frontend | Svelte 5 + Vite + Bootstrap; **niimblue-Quellcode vendored** unter `frontend/src` (MIT) | Designer/Druckdialog wiederverwenden |
 | Templates | niimblue-Format `ExportedLabelTemplate` (`canvas` = Fabric-JSON, `label` = Größe/Druckrichtung) | Import/Export mit niim.blue |
 | Build | Frontend wird **im Container** gebaut (`deploy/build-frontend.sh`, portables Node in `.node/`, node_modules danach gelöscht); Ausgabe `waidlabel/web/dist` (nicht im Git) | keine Release-Pipeline nötig |
@@ -37,7 +38,7 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Navigation | Gruppen in `App.svelte` `NAV`; ab lg Aufklappmenüs, darunter zweispaltig mit Überschriften | |
 | Druckdatei | `core/printFile.ts` (`format: "waidlabel-print"`, Template + ausgefüllte Seiten samt Codes, gerendert erst beim Druck). „In Datei speichern“ in `PrintStep` zählt wie ein Druck (erst buchen/Historie, dann Download); `#/druckdatei` (`pages/PrintFromFile.svelte`) druckt ohne Buchung | Test ohne Drucker |
 | Einstellungen | Jeder Bereich in `components/SettingsSection.svelte` (`<details>`, anfangs zu, offene in localStorage `waidlabel.settingsOpen`) | Wunsch Nutzer |
-| Sicherung in der App | Einstellungen (`components/DataSettings.svelte`, `web/routes_backup.py`, `waidlabel/archive.py`): ZIP aus DB + verwendeten Fotos; Wiederherstellen aus ZIP/DB oder Server-Sicherung im laufenden Betrieb (Kopie prüfen und migrieren, erst dann einspielen). Bewegungsdaten löschen: Bestand, Strecke, Chargen, Historie; **neue Bewegungstabellen dort ergänzen**. Vorher immer `run_backup("vor-…")` | Wunsch Nutzer |
+| Sicherung in der App | Einstellungen (`components/DataSettings.svelte`, `web/routes_backup.py`, `waidlabel/archive.py`): ZIP aus DB + verwendeten Fotos; Wiederherstellen aus ZIP/DB oder Server-Sicherung im laufenden Betrieb (Kopie prüfen und migrieren, erst dann einspielen). Bewegungsdaten löschen: Bestand, Strecke, Chargen, Historie; **neue Bewegungstabellen dort ergänzen**. Vorher immer `run_backup("vor-…")`. Zugangsdaten (`models.SECRET_TABLES`) stehen nie im ZIP, beim Wiederherstellen gelten die der laufenden Installation (`_keep_logins`); **neue Tabellen mit Geheimnissen dort eintragen** | Wunsch Nutzer |
 | Scanner | `#/scan` (`pages/Scan.svelte`), `components/Scanner.svelte` (Kamera via getUserMedia, nur HTTPS/localhost; sonst Code eintippen), `core/scanner.ts` (`parseCode`: nur der Code zählt, nicht die Adresse; `ScanGate`: gleicher Code erst nach 1,5 s außer Sicht erneut). `jsqr` wird erst beim Scannen geladen. Serie („Für weitere Scans merken“) bucht sofort, endet nach 2 min ohne Scan | funktioniert auch in iOS Safari (kein BarcodeDetector) |
 | Inventur | `#/inventur` (`pages/Inventory.svelte`), Zählstand in localStorage `waidlabel.inventory`; `POST /api/stock/inventory` setzt einen Ort auf die gezählten Mengen: Fehlendes `take` an „Inventur“, Überzähliges erst von anderen Orten umgelagert (Wurst nie von Externen), Rest `add` von „Inventur“ | |
 | Druckerstatus | `components/PrinterStatus.svelte`: RFID-Verbrauch (`usedPaper/allPaper`) und Papierformat aus `rfidInfo` (Navigation ab xl + Karte auf der Startseite), nach Druck neu gelesen | |
@@ -81,6 +82,7 @@ Markiert mit `WaidLabel` im Code:
 * `stock_items` – code (6 Zeichen ohne 0/O/1/I/L, eindeutig), kind (`meat`/`sausage`), title, data (`{species, cut, weight_g}` bzw. SausageJobData ohne quantity/amounts), produced_on, animal_id | batch_id (verwendete Stücke/Chargen/Orte lassen sich nicht löschen → 409)
 * `stock_placements` – Menge je Ort (location_id NULL = nicht eingelagert), `since` = liegt dort seit (erstes Einlagern: Produktionsdatum, Umlagern: heute)
 * `stock_moves` – Buchungen `add`/`take`/`move`, Ortsnamen als Text; `undo` löscht die Buchung und stellt `since` wieder her
+* `users` – id (zufällig, 32 Hex), username, display_name, role (`admin`/`user`), active, last_login; Zugangsdaten getrennt: `password_logins` (Hash, TOTP, Wiederherstellungscodes), `passkeys`, `login_sessions`, `login_links`; `auth_events` = Protokoll (180 Tage). Zeiten dort als Unix-Zeit
 * `settings` – key/JSON: `public_url` (Adresse für QR-Codes, leer = aktuelle), `batch_start`, `map_layers`, `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data, kinds?}]`,
   `kinds` fehlt = Wild, `["household"]` = Haushalt), `seeded` (nachgetragene Funktionen, s. u.)
 
@@ -120,8 +122,8 @@ einsortiert). `fatContent` = Σ Gramm·Fett%/100 (nur Zeilen mit `fat_percent`, 
 ## Projektstruktur
 
 ```
-waidlabel/            config, db, models, schemas, seed, backup, archive, photos, cli, migrations/, pictograms/
-  web/                app.py (SPA + /api), routes_{master,templates,history,settings,assets,stock,backup}.py
+waidlabel/            config, db, models, schemas, auth, seed, backup, archive, photos, cli, migrations/, pictograms/
+  web/                app.py (SPA + /api), security.py, routes_{auth,master,templates,history,settings,assets,stock,backup}.py
 frontend/src/         niimblue (vendored) + app/ (WaidLabel: core/, pages/, components/, app.scss)
 deploy/               install.sh, build-frontend.sh, update.sh (git oder GitHub-Archiv), backup.sh, waidlabel-cli.sh, systemd/, pve/
 tools/                logos.py, textpath.py, fonts/ (Josefin Sans TTF), Pfad-Bausteine (Gehörn, Rehkopf)

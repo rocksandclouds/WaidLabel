@@ -7,6 +7,7 @@
   import MapSettings from "../components/MapSettings.svelte";
   import AssetsManager from "../components/AssetsManager.svelte";
   import { Toasts } from "$/utils/toasts";
+  import { auth } from "../core/auth.svelte";
   import { store } from "../core/datastore";
   import { KINDS } from "../core/kinds";
   import { PLACEHOLDERS } from "../core/placeholders";
@@ -46,6 +47,7 @@
   <AssetsManager />
 </SettingsSection>
 
+{#if auth.isAdmin}
 <StockSettings />
 
 <MapSettings />
@@ -76,6 +78,7 @@
     <button class="btn btn-success btn-sm" disabled={!dirty} onclick={save}><MdIcon icon="save" /> Speichern</button>
   </div>
 </SettingsSection>
+{/if}
 
 <SettingsSection id="placeholders" title="Platzhalter">
   <div class="table-responsive">
@@ -96,7 +99,7 @@
   </div>
 </SettingsSection>
 
-<DataSettings />
+{#if auth.isAdmin}<DataSettings />{/if}
 
 <div class="small text-secondary">
   WaidLabel basiert auf <a href="https://github.com/MultiMote/niimblue" target="_blank" rel="noreferrer">niimblue</a>

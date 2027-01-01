@@ -1,5 +1,23 @@
 # Changelog
 
+## v2.0.0-alpha.1 – in Arbeit
+
+### Mehrere Benutzer, Schritt 1: Anmeldung
+- **Nach dem Update** einmalig `waidlabel login-link` im Container ausführen und den Link im Browser öffnen: So entsteht
+  der erste Administrator. Vorhandene Daten bleiben erhalten
+- Anmelden mit **Passkey** oder **Passwort und Code-App** (TOTP) samt Wiederherstellungscodes; ein zweiter Faktor ist Pflicht
+- Benutzer per **Einladungslink**, sperren, Zugang zurücksetzen; Protokoll der Anmeldungen
+- **Mein Konto**: Passkeys, Passwort, angemeldete Geräte
+- Einstellungen, Sicherungen und „Standard wiederherstellen“ nur für Administratoren; Herunterladen, Wiederherstellen,
+  Löschen und Benutzer ändern verlangen nach 15 Minuten eine erneute Bestätigung
+
+### Sicherheit
+- Die gesamte API ist ohne Anmeldung gesperrt; Schutz vor fremden Webseiten (CSRF), Content-Security-Policy, Obergrenzen
+  für Eingaben und Uploads, Sperre nach Fehlversuchen
+- Neu: `WAIDLABEL_TRUSTED_PROXIES` – Absender-Angaben gelten nur noch von eingetragenen Reverse Proxys
+- Heruntergeladene Sicherungen enthalten keine Zugangsdaten; Wiederherstellen ändert keine Zugänge
+- Die API-Dokumentation (`/api/docs`) ist entfallen
+
 ## v1.3.0-beta.2 – 2026-12-30 (Vorabversion zum Testen)
 
 - **In Datei speichern** im Druckschritt: Etiketten ohne Drucker sichern (zählt wie ein Druck, bucht also ein) und

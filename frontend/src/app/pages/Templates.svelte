@@ -5,6 +5,7 @@
   import { appConfirm } from "$/stores/confirm";
   import { ExportedLabelTemplateSchema } from "$/types";
   import { Toasts } from "$/utils/toasts";
+  import { auth } from "../core/auth.svelte";
   import { store } from "../core/datastore";
   import { blankLabel, renderThumbnail } from "../core/render";
   import { sampleVariables } from "../core/placeholders";
@@ -153,7 +154,7 @@
 
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
   <h2 class="h4 mb-0 me-auto"><MdIcon icon="label" /> Templates</h2>
-  <button class="btn btn-outline-secondary" onclick={restoreDefaults} title="Mitgelieferte Templates zurücksetzen"><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>
+  {#if auth.isAdmin}<button class="btn btn-outline-secondary" onclick={restoreDefaults} title="Mitgelieferte Templates zurücksetzen"><MdIcon icon="restart_alt" /> Standard wiederherstellen</button>{/if}
   <button class="btn btn-outline-secondary" onclick={() => fileInput.click()}><MdIcon icon="upload_file" /> Importieren (niimblue JSON)</button>
   <button class="btn btn-success" onclick={() => (showNew = true)}><MdIcon icon="add" /> Neues Template</button>
   <input type="file" accept=".json,application/json" multiple class="d-none" bind:this={fileInput} onchange={importFiles} />

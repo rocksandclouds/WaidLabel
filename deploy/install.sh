@@ -72,12 +72,16 @@ WAIDLABEL_DATA_DIR=${APP_DIR}/data
 WAIDLABEL_HOST=0.0.0.0
 WAIDLABEL_PORT=${PORT}
 WAIDLABEL_BACKUP_KEEP_DAYS=14
+# IP des Reverse Proxys (mehrere mit Komma): nur dann sieht WaidLabel die echten Absender-Adressen
+#WAIDLABEL_TRUSTED_PROXIES=192.168.1.10
 ENV
 fi
 chown root:"$APP_USER" "$APP_DIR/.env"
 chmod 640 "$APP_DIR/.env"
 mkdir -p "$APP_DIR/data"
 chown -R "$APP_USER:$APP_USER" "$APP_DIR/data"
+# Datenbank und Sicherungen enthalten Zugangsdaten
+chmod 700 "$APP_DIR/data"
 
 bash "$APP_DIR/deploy/build-frontend.sh"
 
@@ -107,5 +111,7 @@ ok "Dienst waidlabel und tägliches Backup aktiv"
 IP="$(hostname -I 2>/dev/null | awk '{print $1}')"
 ok "Fertig! WaidLabel läuft auf http://${IP:-<container-ip>}:${PORT}"
 echo "   Wichtig: Drucken per Bluetooth/USB geht nur über HTTPS (Reverse Proxy) oder localhost."
+# solange es noch keinen Zugang gibt: Link für den ersten Administrator
+/usr/local/bin/waidlabel login-link --first
 echo "   Update:        bash $APP_DIR/deploy/update.sh"
 echo "   Backup sofort: systemctl start waidlabel-backup.service"

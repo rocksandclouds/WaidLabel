@@ -16,7 +16,7 @@ WaidLabel ist eine selbst gehostete Web-App für Jäger und Hobby-Wurster: Teils
 Zerwirken, Bratwurst-Chargen und Vorratsdosen in wenigen Klicks beschriften. Gedruckt wird auf
 NIIMBOT-Etikettendruckern (B1, B1 Pro, B21, B3S …) per **Bluetooth oder USB direkt aus dem Browser** –
 auf Basis von [niimblue](https://github.com/MultiMote/niimblue). Der Server speichert nur Templates,
-Stammdaten und die Historie, ein Login gibt es nicht (gedacht fürs Heimnetz).
+Stammdaten, Lager und die Historie. Zugang nur mit Anmeldung: Passkey oder Passwort mit Code-App, Einladung per Link.
 
 <p align="center"><img src="docs/screenshots/start.png" alt="Startseite" width="800"></p>
 
