@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  ageRange, ageText, animalTitle, groupStock, huntingYear, isGone, isOverdue, kgText, parseKg, sameProduct, setPublicUrl, sexOfType, splitPlacements,
+  ageRange, ageText, animalTitle, groupStock, huntingYear, isGone, isOverdue, kgText, parseKg, placeGroups, placementText, sameProduct, setPublicUrl, sexOfType, splitPlacements,
   suggestions, withCodes, type StockRow,
 } from "./stock";
-import type { StorageLocation } from "./types";
+import type { StorageLocation, StoreLevel } from "./types";
 
 describe("stock", () => {
   it("liest das Gewicht immer als kg", () => {
@@ -54,7 +54,7 @@ describe("Codes und Bestand", () => {
   });
 
   it("warnt erst nach Ablauf der Frist und nie bei Externen", () => {
-    const loc = { id: 1, name: "Kühlschrank", external: false, max_age_days: 5, sort: 0, active: true };
+    const loc = { id: 1, name: "Kühlschrank", external: false, max_age_days: 5, sort: 0, active: true, store_id: 1, store_name: "", level: "own" as const, can_put: true };
     const p = { location_id: 1, quantity: 1, since: "2026-12-25" };
     expect(isOverdue(p, loc, "2026-12-30")).toBe(false);
     expect(isOverdue(p, loc, "2026-12-31")).toBe(true);
@@ -118,5 +118,37 @@ describe("groupStock", () => {
     const s = groupStock(rows, "location", locs);
     expect(s.map((x) => [x.title, x.count])).toEqual([["Truhe", 11], ["Kühlschrank", 1], ["Nicht eingelagert", 1]]);
     expect(new Set(s.flatMap((x) => x.tiles.map((t) => t.key))).size).toBe(5);
+  });
+});
+
+describe("mehrere Lager", () => {
+  const loc = (id: number, name: string, store_id = 1, store_name = "", level: StoreLevel = "own", more = {}): StorageLocation => ({
+    id, name, store_id, store_name, level, can_put: level !== "view", external: false, max_age_days: null, sort: 0, active: true, ...more,
+  });
+  const locs = [
+    loc(1, "Truhe"), loc(2, "Alt", 1, "", "own", { active: false }), loc(3, "Haken", 5, "Wildkammer", "take"),
+    loc(4, "Keller", 6, "Lager Max", "view"), loc(9, "Freund", 1, "", "own", { external: true }),
+    loc(-5, "nicht eingelagert", 5, "Wildkammer", "take"), loc(-6, "nicht eingelagert", 6, "Lager Max", "view", { can_put: true }),
+    loc(-7, "nicht eingelagert", 7, "Lager Anna", "give"),
+  ];
+
+  it("gliedert die Ziele und lässt aus, wo nichts hin darf", () => {
+    expect(placeGroups(locs).map((g) => [g.kind, g.label, g.places.map((p) => p.name)])).toEqual([
+      ["main", "", ["Truhe"]], ["store", "Wildkammer", ["Haken", "nicht eingelagert"]], ["external", "Extern", ["Freund"]],
+      ["give", "An andere übergeben", ["Lager Max", "Lager Anna"]],
+    ]);
+    expect(placeGroups(locs, 2)[0].places.map((p) => p.id)).toEqual([1, 2]);
+  });
+
+  it("nennt fremde Lager und was dort nicht einsehbar ist", () => {
+    const placements = [1, 3, -6, null].map((location_id) => ({ location_id, quantity: 1, since: "2026-12-30" }));
+    expect(placementText({ placements, elsewhere: 2 }, locs)).toBe(
+      "1 × Truhe, 1 × Wildkammer: Haken, 1 × Lager Max: nicht eingelagert, 1 × nicht eingelagert, 2 × bei anderen",
+    );
+    expect(placementText({ placements: [], elsewhere: 0 }, locs)).toBe("alles entnommen");
+  });
+
+  it("verteilt auch an andere (negative Nummer)", () => {
+    expect(splitPlacements(5, { [-7]: 2 })).toEqual([{ location_id: -7, quantity: 2 }, { location_id: null, quantity: 3 }]);
   });
 });

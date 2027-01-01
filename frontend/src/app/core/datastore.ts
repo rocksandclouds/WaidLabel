@@ -3,9 +3,9 @@ import type { PreparedPhoto } from "./photo";
 import type { ExportedLabelTemplate } from "$/types";
 import { setPublicUrl } from "./stock";
 import type {
-  Animal, AnimalInput, AppSettings, BackupFile, Batch, BatchInput, InventoryResult, LabelKind, MasterItem, MasterItemInput, MasterKind, MovementArea, Photo, PrintJob, PlacementInput, PrintJobInput, StockItem,
+  Animal, AnimalInput, AppSettings, BackupFile, Batch, BatchInput, InventoryResult, LabelKind, Member, MasterItem, MasterItemInput, MasterKind, MovementArea, Photo, PrintJob, PlacementInput, PrintJobInput, StockItem,
   StockItemDetail, StockItemInput, StorageLocation,
-  StorageLocationInput, TemplateFull, TemplateKind, TemplateSummary,
+  StorageLocationInput, Store, StoreInput, TemplateFull, TemplateKind, TemplateSummary,
 } from "./types";
 
 /**
@@ -56,6 +56,7 @@ export interface DataStore {
   updateAnimal(id: number, animal: AnimalInput): Promise<Animal>;
   deleteAnimal(id: number): Promise<void>;
   addAnimalPhoto(animalId: number, photo: PreparedPhoto): Promise<Photo>;
+  updateAnimalPhoto(photoId: number, patch: { private: boolean }): Promise<Photo>;
   deleteAnimalPhoto(photoId: number): Promise<void>;
   photoUrl(photo: Photo, thumb?: boolean): string;
 
@@ -66,9 +67,17 @@ export interface DataStore {
   updateBatch(id: number, batch: BatchInput): Promise<Batch>;
   deleteBatch(id: number): Promise<void>;
 
-  /** Lagerorte, danach externe Empfänger */
+  /** eigene, freigegebene und solche, an deren Besitzer man etwas übergeben kann */
+  listStores(): Promise<Store[]>;
+  createStore(data: StoreInput): Promise<Store>;
+  updateStore(id: number, data: StoreInput): Promise<Store>;
+  deleteStore(id: number): Promise<void>;
+  /** alle Benutzer, zum Freigeben */
+  listMembers(): Promise<Member[]>;
+
+  /** Lagerorte, danach externe Empfänger, danach „nicht eingelagert“ weiterer Lager (negative id) */
   listLocations(): Promise<StorageLocation[]>;
-  createLocation(location: StorageLocationInput): Promise<StorageLocation>;
+  createLocation(location: StorageLocationInput & { store_id: number }): Promise<StorageLocation>;
   updateLocation(id: number, location: StorageLocationInput): Promise<StorageLocation>;
   deleteLocation(id: number): Promise<void>;
   reorderLocations(ids: number[]): Promise<void>;
@@ -156,6 +165,8 @@ export class HttpDataStore implements DataStore {
   deleteAnimal = (id: number) => this.req<void>("DELETE", `/animals/${id}`);
   addAnimalPhoto = (animalId: number, { image, thumb }: PreparedPhoto) =>
     this.req<Photo>("POST", `/animals/${animalId}/photos`, { image, thumb });
+  updateAnimalPhoto = (photoId: number, patch: { private: boolean }) =>
+    this.req<Photo>("PATCH", `/photos/${photoId}`, patch);
   deleteAnimalPhoto = (photoId: number) => this.req<void>("DELETE", `/photos/${photoId}`);
   photoUrl = (photo: Photo, thumb = false) => `${this.base}/photos/${photo.name}.jpg${thumb ? "?thumb=true" : ""}`;
 
@@ -165,8 +176,14 @@ export class HttpDataStore implements DataStore {
   updateBatch = (id: number, batch: BatchInput) => this.req<Batch>("PUT", `/batches/${id}`, batch);
   deleteBatch = (id: number) => this.req<void>("DELETE", `/batches/${id}`);
 
+  listStores = () => this.req<Store[]>("GET", "/stores");
+  createStore = (data: StoreInput) => this.req<Store>("POST", "/stores", data);
+  updateStore = (id: number, data: StoreInput) => this.req<Store>("PUT", `/stores/${id}`, data);
+  deleteStore = (id: number) => this.req<void>("DELETE", `/stores/${id}`);
+  listMembers = () => this.req<Member[]>("GET", "/members");
+
   listLocations = () => this.req<StorageLocation[]>("GET", "/locations");
-  createLocation = (location: StorageLocationInput) => this.req<StorageLocation>("POST", "/locations", location);
+  createLocation = (location: StorageLocationInput & { store_id: number }) => this.req<StorageLocation>("POST", "/locations", location);
   updateLocation = (id: number, location: StorageLocationInput) =>
     this.req<StorageLocation>("PUT", `/locations/${id}`, location);
   deleteLocation = (id: number) => this.req<void>("DELETE", `/locations/${id}`);

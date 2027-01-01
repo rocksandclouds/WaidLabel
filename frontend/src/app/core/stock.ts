@@ -1,6 +1,6 @@
 import type { PrintPage } from "$/types";
 import type {
-  AnimalInput, MeatPackData, Placement, PlacementInput, SausagePackData, Sex, StockItem, StockKind, StorageLocation,
+  Animal, AnimalInput, MeatPackData, Placement, PlacementInput, SausagePackData, Sex, StockItem, StockKind, StorageLocation,
 } from "./types";
 
 /** "12,5", "12.5 kg" → 12500 g; Gewicht aufgebrochen wird immer in kg eingegeben. Ungültig/leer → null */
@@ -28,6 +28,12 @@ export const sexOfType = (type: string): Sex | null =>
 export const animalTitle = (a: Pick<AnimalInput, "species" | "animal_type" | "sex">): string => {
   const sex = a.sex && a.sex !== sexOfType(a.animal_type) ? ` (${SEX_LABEL[a.sex]})` : "";
   return `${a.species}${a.animal_type ? ` · ${a.animal_type}` : ""}${sex}`;
+};
+
+/** nur die Eingaben eines Stücks, ohne Fotos und Rechte */
+export const animalInput = (a: Animal): AnimalInput => {
+  const { species, sex, animal_type, harvested_on, hunter, place, dressed_weight_g, lat, lon, private: priv, place_private } = a;
+  return { species, sex, animal_type, harvested_on, hunter, place, dressed_weight_g, lat, lon, private: priv, place_private };
 };
 
 /** Jagdjahr (1. April bis 31. März): "2026-03-31" → "2025/26" */
@@ -105,16 +111,55 @@ export const splitPlacements = (total: number, byLocation: Record<number, number
 export const sameProduct = (a: SausagePackData, b: SausagePackData): boolean =>
   (["sausage_type", "sausage_style", "title", "weight"] as const).every((k) => (a[k] ?? "") === (b[k] ?? ""));
 
+const findPlace = (id: number | null, locations: StorageLocation[]) => locations.find((l) => l.id === id);
+
+/** "Gefriertruhe", in anderen Lagern "Lager Anna: Gefriertruhe", beim Übergeben nur "Lager Anna" */
+export const placeName = (id: number | null, locations: StorageLocation[]): string => {
+  if (id === null) return "nicht eingelagert";
+  const loc = findPlace(id, locations);
+  if (!loc) return "?";
+  if (!loc.store_name) return loc.name;
+  return loc.level === "give" ? loc.store_name : `${loc.store_name}: ${loc.name}`;
+};
+
+/** Darf ich dort entnehmen, umlagern und zählen? */
+export const canTake = (id: number | null, locations: StorageLocation[]): boolean =>
+  id === null || ["own", "take"].includes(findPlace(id, locations)?.level ?? "");
+
+export interface PlaceGroup {
+  kind: "main" | "store" | "external" | "give";
+  label: string;
+  places: { id: number; name: string }[];
+}
+
+/** Mögliche Ziele, gegliedert: eigenes Lager, weitere Lager, Externe, andere Benutzer. `value` bleibt auch deaktiviert wählbar. */
+export const placeGroups = (locations: StorageLocation[], value: number | null = null): PlaceGroup[] => {
+  const usable = locations.filter((l) => l.can_put && (l.active || l.id === value));
+  const names = (list: StorageLocation[]) => list.map(({ id, name }) => ({ id, name }));
+  const main = usable.filter((l) => !l.store_name);
+  const stores = groupBy(usable.filter((l) => l.store_name && canTake(l.id, locations)), (l) => String(l.store_id));
+  const groups: PlaceGroup[] = [
+    { kind: "main", label: "", places: names(main.filter((l) => !l.external)) },
+    ...[...stores.values()].map((list): PlaceGroup => ({ kind: "store", label: list[0].store_name, places: names(list) })),
+    { kind: "external", label: "Extern", places: names(main.filter((l) => l.external)) },
+    {
+      kind: "give", label: "An andere übergeben",
+      places: usable.filter((l) => !canTake(l.id, locations)).map((l) => ({ id: l.id, name: l.store_name })),
+    },
+  ];
+  return groups.filter((g) => g.places.length);
+};
+
 /** "9 × Gefriertruhe, 11 × Freund"; leer → "alles entnommen" */
-export const placementText = (placements: Placement[], locations: StorageLocation[]): string =>
-  placements
-    .map((p) => {
-      const name = p.location_id === null ? "nicht eingelagert" : (locations.find((l) => l.id === p.location_id)?.name ?? "?");
-      return `${p.quantity} × ${name}`;
-    })
+export const placementText = (item: Pick<StockItem, "placements" | "elsewhere">, locations: StorageLocation[]): string =>
+  [
+    ...item.placements.map((p) => `${p.quantity} × ${placeName(p.location_id, locations)}`),
+    item.elsewhere ? `${item.elsewhere} × bei anderen` : "",
+  ]
+    .filter(Boolean)
     .join(", ") || "alles entnommen";
 
-/** Nichts mehr im eigenen Lager: alles entnommen oder an Externe gegeben */
+/** Nichts mehr in den einsehbaren Lagern: alles entnommen, an Externe oder andere gegeben */
 export const isGone = (placements: Placement[], locations: StorageLocation[]): boolean =>
   placements.every((p) => p.location_id !== null && !!locations.find((l) => l.id === p.location_id)?.external);
 
@@ -203,13 +248,16 @@ const toTiles = (rows: StockRow[], section: string): StockTile[] =>
  * Bestand für die Boxen-Ansicht gliedern: nach Wildart (alphabetisch, Wurst als eigener Abschnitt am Ende)
  * oder nach Lagerort (Reihenfolge wie unter „Orte“, nicht Eingelagertes am Ende).
  */
-export const groupStock = (rows: StockRow[], by: "species" | "location", locations: StorageLocation[]): StockSection[] => {
+export const groupStock = (
+  rows: StockRow[], by: "species" | "location", locations: StorageLocation[],
+  nameOf: (l: StorageLocation) => string = (l) => l.name,
+): StockSection[] => {
   const section = (kind: StockSection["kind"], key: string, title: string, group: StockRow[]): StockSection => ({
     key, kind, title, ...stockTotals(group), tiles: toTiles(group, key),
   });
   if (by === "location") {
     const groups = groupBy(rows, (r) => String(r.p.location_id ?? "none"));
-    return [...locations.map((l) => [String(l.id), l.name]), ["none", "Nicht eingelagert"]]
+    return [...locations.map((l) => [String(l.id), nameOf(l)]), ["none", "Nicht eingelagert"]]
       .filter(([key]) => groups.has(key))
       .map(([key, title]) => section("location", key, title, groups.get(key)!));
   }
@@ -221,11 +269,12 @@ export const groupStock = (rows: StockRow[], by: "species" | "location", locatio
   ];
 };
 
-/** zuletzt gewählter Lagerort je Art (nur dieses Gerät) */
+/** zuletzt gewählter Lagerort je Art (nur dieses Gerät); vorgeschlagen werden nur eigene, nichts geht aus Versehen an andere */
 export const lastLocation = {
-  get: (kind: StockKind): number | null => {
+  get: (kind: StockKind, locations: StorageLocation[]): number | null => {
     try {
-      return Number(localStorage.getItem(`waidlabel.lastLocation.${kind}`)) || null;
+      const id = Number(localStorage.getItem(`waidlabel.lastLocation.${kind}`));
+      return locations.find((l) => l.id === id && l.id > 0 && l.active && l.level === "own")?.id ?? null;
     } catch {
       return null;
     }

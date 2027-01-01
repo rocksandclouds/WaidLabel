@@ -53,8 +53,7 @@
   const setKind = (k: StockKind) => {
     kind = k;
     weight = "";
-    const last = lastLocation.get(k);
-    locationId = locations.some((l) => l.id === last && l.active) ? last : null;
+    locationId = lastLocation.get(k, locations);
   };
 
   const pickAnimal = (id: number | null) => {

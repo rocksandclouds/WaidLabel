@@ -60,8 +60,7 @@
         const codes = existing ? [existing.code] : await store.newCodes(kind === "meat" ? total : 1);
         session = { signature, codes, booked: false };
       }
-      const last = lastLocation.get(kind);
-      const home = locations.some((l) => l.id === last && l.active) ? last : null;
+      const home = lastLocation.get(kind, locations);
       targets = Array.from({ length: total }, () => home);
       split = home ? { [home]: total } : {};
     } catch (e) {

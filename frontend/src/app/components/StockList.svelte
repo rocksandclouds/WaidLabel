@@ -5,7 +5,7 @@
   import { store } from "../core/datastore";
   import { KINDS } from "../core/kinds";
   import { formatDate, formatWeight, todayIso } from "../core/placeholders";
-  import { ageRange, ageText, daysBetween, groupStock, isOverdue, packWeight, stockTotals, type StockRow, type StockTile } from "../core/stock";
+  import { ageRange, ageText, canTake, daysBetween, groupStock, isOverdue, packWeight, placeName, stockTotals, type StockRow, type StockTile } from "../core/stock";
   import { matchPictograms, pictogramsFor, type Pictogram } from "../core/pictograms";
   import FoodIcon from "./FoodIcon.svelte";
   import type { StockItem, StockKind, StorageLocation } from "../core/types";
@@ -24,7 +24,20 @@
     }
   };
 
+  const MAIN = "main";
+  const ALL = "all";
+  const STORE_KEY = "waidlabel.stockStore";
+  const savedStore = (): string => {
+    try {
+      return localStorage.getItem(STORE_KEY) ?? MAIN;
+    } catch {
+      return MAIN;
+    }
+  };
+
   let view = $state<View>(savedView());
+  /** gewähltes Lager: eigenes Hauptlager, alle oder die ID */
+  let pickedStore = $state(savedStore());
   /** aufgeklappte Box */
   let open = $state("");
   let pictograms = $state<Pictogram[]>([]);
@@ -66,6 +79,24 @@
     }
   };
 
+  const storeOf = (l: StorageLocation | undefined) => (l?.store_name ? String(l.store_id) : MAIN);
+  /** einsehbare Lager außer dem eigenen Hauptlager */
+  const others = $derived([...new Map(locations.filter((l) => l.store_name && l.level !== "give").map((l) => [String(l.store_id), l.store_name]))]);
+  // Freigabe kann inzwischen weg sein
+  const current = $derived(pickedStore === ALL || others.some(([id]) => id === pickedStore) ? (others.length ? pickedStore : MAIN) : MAIN);
+  const setStore = (id: string) => {
+    pickedStore = id;
+    place = open = "";
+    try {
+      localStorage.setItem(STORE_KEY, id);
+    } catch {
+      /* ignorieren */
+    }
+  };
+  /** innerhalb eines Lagers genügt der Ort */
+  const nameOf = (l: StorageLocation | undefined): string =>
+    !l ? "nicht eingelagert" : current === ALL ? placeName(l.id, locations) : l.name;
+
   /** eine Zeile je Artikel und Ort, am längsten gelagert zuerst; Externes zählt nicht zum Bestand */
   const rows = $derived.by<StockRow[]>(() =>
     items
@@ -75,24 +106,27 @@
           return { item, p, loc, days: daysBetween(p.since, today), overdue: isOverdue(p, loc, today) };
         }),
       )
-      .filter((r) => !r.loc?.external)
+      .filter((r) => !r.loc?.external && (current === ALL || storeOf(r.loc) === current))
       .sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.p.since.localeCompare(b.p.since)),
   );
   const overdueCount = $derived(rows.filter((r) => r.overdue).reduce((n, r) => n + r.p.quantity, 0));
-  const unplaced = $derived(rows.some((r) => r.p.location_id === null));
+  /** ohne festen Ort: null im Hauptlager, negativ in den anderen */
+  const placeKey = (id: number | null) => (id === null || id < 0 ? "none" : String(id));
+  const unplaced = $derived(rows.some((r) => placeKey(r.p.location_id) === "none"));
+  const places = $derived(locations.filter((l) => l.id > 0 && !l.external && (current === ALL || storeOf(l) === current)));
 
   const visible = $derived.by(() => {
     const needle = q.trim().toLowerCase();
     return rows.filter(({ item, p, overdue }) => {
       if (kind && item.kind !== kind) return false;
-      if (place && String(p.location_id ?? "none") !== place) return false;
+      if (place && placeKey(p.location_id) !== place) return false;
       if (onlyOverdue && !overdue) return false;
       const text = [item.title, item.code, item.batch ? `#${item.batch.number}` : "", item.animal?.animal_type, item.animal?.place].join(" ");
       return !needle || text.toLowerCase().includes(needle);
     });
   });
   const totals = $derived(stockTotals(visible));
-  const sections = $derived(view === "list" ? [] : groupStock(visible, view, locations));
+  const sections = $derived(view === "list" ? [] : groupStock(visible, view, locations, nameOf));
 
   const packs = (n: number) => `${n} Packung${n === 1 ? "" : "en"}`;
   const picsOf = (kind: StockKind, species: string) => matchPictograms(species, pictogramsFor(pictograms, kind));
@@ -105,7 +139,7 @@
   const placesOf = (t: StockTile): string => {
     const n = new Map<string, number>();
     for (const r of t.rows) {
-      const name = r.loc?.name ?? "nicht eingelagert";
+      const name = nameOf(r.loc);
       n.set(name, (n.get(name) ?? 0) + r.p.quantity);
     }
     return n.size === 1 ? [...n.keys()][0] : [...n].map(([name, q]) => `${q}\u00a0×\u00a0${name}`).join(" · ");
@@ -157,10 +191,17 @@
       <button class="btn {view === value ? 'btn-secondary' : 'btn-outline-secondary'}" aria-pressed={view === value} onclick={() => setView(value)}>{label}</button>
     {/each}
   </div>
+  {#if others.length}
+    <select class="form-select w-auto" aria-label="Lager" bind:value={() => current, setStore}>
+      <option value={MAIN}>Mein Lager</option>
+      {#each others as [id, name] (id)}<option value={id}>{name}</option>{/each}
+      <option value={ALL}>Alle Lager</option>
+    </select>
+  {/if}
   <select class="form-select w-auto" aria-label="Lagerort" bind:value={place}>
     <option value="">Alle Orte</option>
     {#if unplaced}<option value="none">nicht eingelagert</option>{/if}
-    {#each locations.filter((l) => !l.external) as l (l.id)}<option value={String(l.id)}>{l.name}</option>{/each}
+    {#each places as l (l.id)}<option value={String(l.id)}>{nameOf(l)}</option>{/each}
   </select>
 </div>
 
@@ -174,7 +215,7 @@
 {#if loading}
   <div class="spinner-border"></div>
 {:else if !rows.length}
-  <div class="text-secondary fst-italic">Das Lager ist leer. Gedruckte Wildfleisch- und Wurst-Etiketten werden hier automatisch eingebucht.</div>
+  <div class="text-secondary fst-italic">{current === MAIN ? "Das Lager ist leer. Gedruckte Wildfleisch- und Wurst-Etiketten werden hier automatisch eingebucht." : "Hier liegt gerade nichts."}</div>
 {:else}
   <div class="small text-secondary mb-2">
     {packs(totals.count)}{totals.grams ? ` · ${formatWeight(totals.grams)} Wildfleisch` : ""}
@@ -186,7 +227,7 @@
         <h3 class="wl-stock-head">
           <span class="wl-icon-box">
             {#if s.kind === "location"}
-              <MdIcon icon={s.key === "none" ? "help_outline" : "kitchen"} />
+              <MdIcon icon={s.key === "none" || s.key.startsWith("-") ? "help_outline" : "kitchen"} />
             {:else}
               {#each headPics as p (p.name)}<img class="wl-pic" src={p.data} alt="" />{:else}<FoodIcon kind={s.kind === "sausage" ? "sausage" : "meat"} />{/each}
             {/if}
@@ -223,12 +264,14 @@
                         <span class="font-monospace small text-secondary fw-normal ms-1">{r.item.code}</span>
                       </div>
                       <div class="small {r.overdue ? 'text-danger' : 'text-secondary'}">
-                        {[s.kind === "location" ? "" : (r.loc?.name ?? "nicht eingelagert"), `Lagerdauer: ${ageText(r.days)}`, r.item.batch ? `Charge #${r.item.batch.number}` : "", producedText(r)].filter(Boolean).join(" · ")}
+                        {[s.kind === "location" ? "" : nameOf(r.loc), `Lagerdauer: ${ageText(r.days)}`, r.item.batch ? `Charge #${r.item.batch.number}` : "", producedText(r)].filter(Boolean).join(" · ")}
                       </div>
                     </a>
+                    {#if canTake(r.p.location_id, locations)}
                     <button class="btn btn-sm btn-outline-secondary flex-shrink-0" disabled={busy} title="Eine Packung entnehmen" onclick={() => take(r)}>
                       <MdIcon icon="remove" /> Entnehmen
                     </button>
+                    {/if}
                   </div>
                 {/each}
               </div>
@@ -253,12 +296,14 @@
           </div>
           <div class="small {r.overdue ? 'text-danger' : 'text-secondary'}">
             {#if r.overdue}<MdIcon icon="warning" />{/if}
-            {r.loc?.name ?? "nicht eingelagert"} · {ageText(r.days)}
+            {nameOf(r.loc)} · {ageText(r.days)}
           </div>
         </a>
+        {#if canTake(r.p.location_id, locations)}
         <button class="btn btn-sm btn-outline-secondary flex-shrink-0" disabled={busy} title="Eine Packung entnehmen" onclick={() => take(r)}>
           <MdIcon icon="remove" /> Entnehmen
         </button>
+        {/if}
       </div>
     {:else}
       <div class="list-group-item text-secondary fst-italic">Nichts gefunden.</div>

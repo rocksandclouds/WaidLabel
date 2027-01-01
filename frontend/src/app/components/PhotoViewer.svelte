@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** Fotos bildschirmfüllend: blättern (Knöpfe, Pfeiltasten, Wischen), löschen */
+  /** Fotos bildschirmfüllend: blättern (Knöpfe, Pfeiltasten, Wischen), auf privat stellen, löschen */
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import { store } from "../core/datastore";
   import type { Photo } from "../core/types";
@@ -8,10 +8,13 @@
     photos: Photo[];
     index: number;
     title: string;
-    onDelete: (photo: Photo) => void;
+    /** fehlt = darf nicht löschen */
+    onDelete?: (photo: Photo) => void;
+    /** fehlt = darf Privates nicht festlegen */
+    onPrivate?: (photo: Photo) => void;
     onClose: () => void;
   }
-  let { photos, index = $bindable(), title, onDelete, onClose }: Props = $props();
+  let { photos, index = $bindable(), title, onDelete, onPrivate, onClose }: Props = $props();
 
   const photo = $derived(photos[Math.min(index, photos.length - 1)]);
   let startX = 0;
@@ -37,7 +40,12 @@
   <div class="viewer" role="dialog" aria-modal="true" aria-label="Erlegerfoto: {title}" ontouchstart={(e) => (startX = e.touches[0].clientX)} ontouchend={swipe} tabindex="-1" use:focus>
     <div class="d-flex align-items-center gap-2 p-2">
       <span class="me-auto ps-2 text-truncate">{title}{photos.length > 1 ? ` (${Math.min(index, photos.length - 1) + 1}/${photos.length})` : ""}</span>
-      <button class="btn btn-outline-light" title="Foto löschen" aria-label="Foto löschen" onclick={() => onDelete(photo)}><MdIcon icon="delete" /></button>
+      {#if onPrivate}
+        <button class="btn {photo.private ? 'btn-light' : 'btn-outline-light'} text-nowrap" aria-pressed={photo.private} title={photo.private ? "Nur du siehst dieses Foto" : "Alle sehen dieses Foto"} onclick={() => onPrivate(photo)}>
+          <MdIcon icon={photo.private ? "lock" : "lock_open"} /> Privat
+        </button>
+      {/if}
+      {#if onDelete}<button class="btn btn-outline-light" title="Foto löschen" aria-label="Foto löschen" onclick={() => onDelete(photo)}><MdIcon icon="delete" /></button>{/if}
       <button class="btn btn-outline-light" title="Schließen" aria-label="Schließen" onclick={onClose}><MdIcon icon="close" /></button>
     </div>
     <div class="stage">

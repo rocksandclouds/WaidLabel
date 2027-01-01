@@ -165,7 +165,7 @@ export const sausagePages = (
   productionDate: string,
   fields: BusinessField[],
   pictograms: Pictogram[] = [],
-  batch: Batch | null = null,
+  batch: Pick<Batch, "number"> | null = null,
 ): PrintPage[] => [
   {
     quantity: Math.max(1, data.quantity),

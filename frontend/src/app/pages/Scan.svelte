@@ -7,7 +7,7 @@
   import { store } from "../core/datastore";
   import { formatDate, formatWeight, todayIso } from "../core/placeholders";
   import { beep } from "../core/scanner";
-  import { ageText, animalTitle, daysBetween, isOverdue, packWeight, placementText } from "../core/stock";
+  import { ageText, animalTitle, canTake, daysBetween, isOverdue, packWeight, placementText, placeName } from "../core/stock";
   import type { Placement, StockItemDetail, StorageLocation } from "../core/types";
 
   /** Serie: jeder Scan bucht sofort eine Packung */
@@ -39,8 +39,9 @@
   let seriesTimer: ReturnType<typeof setTimeout> | undefined;
 
   const locOf = (id: number | null) => locations.find((l) => l.id === id);
-  const nameOf = (id: number | null) => (id === null ? "nicht eingelagert" : (locOf(id)?.name ?? "?"));
-  const own = (i: StockItemDetail) => i.placements.filter((p) => !locOf(p.location_id)?.external);
+  const nameOf = (id: number | null) => placeName(id, locations);
+  const takable = (i: StockItemDetail) => i.placements.filter((p) => canTake(p.location_id, locations));
+  const own = (i: StockItemDetail) => takable(i).filter((p) => !locOf(p.location_id)?.external);
   const source = $derived(item?.placements.find((p) => p.location_id === from) ?? null);
   const amount = $derived(Math.min(source?.quantity ?? 1, Math.max(1, Math.round(quantity || 1))));
 
@@ -69,7 +70,7 @@
   const show = (i: StockItemDetail) => {
     item = i;
     // am längsten gelagerte Packung zuerst; nur extern Vorhandenes lässt sich noch zurückholen
-    const candidates = own(i).length ? own(i) : i.placements;
+    const candidates = [own(i), takable(i), i.placements].find((l) => l.length) ?? [];
     from = [...candidates].sort((a, b) => a.since.localeCompare(b.since))[0]?.location_id ?? null;
     quantity = 1;
     moving = false;
@@ -107,7 +108,7 @@
         item = null;
         await book(found, s, src.location_id, 1);
       } else if (!own(found).length) {
-        note(false, `${found.title}: kein Bestand mehr (${placementText(found.placements, locations)})`);
+        note(false, `${found.title}: nichts zu entnehmen (${placementText(found, locations)})`);
       } else if (s.action === "move" && own(found).every((p) => p.location_id === s.to)) {
         note(false, `${found.title} liegt schon in ${nameOf(s.to)}`);
       } else {
@@ -201,6 +202,9 @@
           {#if overdue}<MdIcon icon="warning" />{/if}
           {source.quantity > 1 ? `${source.quantity} × ` : ""}{nameOf(from)} · {ageText(daysBetween(source.since, today))}
         </div>
+        {#if !canTake(from, locations)}
+          <div class="small text-secondary"><MdIcon icon="visibility" /> Dieses Lager kannst du nur ansehen.</div>
+        {:else}
         {#if source.quantity > 1}
           <div class="input-group mb-2" style="width: 10rem">
             <button class="btn btn-outline-secondary" aria-label="weniger" onclick={() => (quantity = Math.max(1, amount - 1))}>−</button>
@@ -212,7 +216,7 @@
           {#if !locOf(from)?.external}
             <button class="btn btn-success btn-lg flex-fill" disabled={busy} onclick={() => act("take")}><MdIcon icon="remove" /> Entnehmen</button>
           {/if}
-          <button class="btn btn-outline-secondary btn-lg flex-fill" disabled={busy} aria-expanded={moving} onclick={() => (moving = !moving)}><MdIcon icon="swap_horiz" /> {from === null ? "Einlagern" : "Umlagern"}</button>
+          <button class="btn btn-outline-secondary btn-lg flex-fill" disabled={busy} aria-expanded={moving} onclick={() => (moving = !moving)}><MdIcon icon="swap_horiz" /> {(from ?? -1) < 0 ? "Einlagern" : "Umlagern"}</button>
         </div>
         {#if moving}
           <div class="d-flex gap-2 mt-2">
@@ -226,8 +230,9 @@
             <label class="form-check-label" for="scan-remember">Für weitere Scans merken (je Scan 1 Packung)</label>
           </div>
         {/if}
+        {/if}
       {:else}
-        <div class="alert alert-info mt-3 mb-0">Alle Packungen sind entnommen.</div>
+        <div class="alert alert-info mt-3 mb-0">{item.elsewhere ? "Liegt in einem Lager, das nicht für dich freigegeben ist." : "Alle Packungen sind entnommen."}</div>
       {/if}
       <a class="d-inline-block mt-2" href="#/s/{item.code}">Alle Angaben und Buchungen</a>
     </div>

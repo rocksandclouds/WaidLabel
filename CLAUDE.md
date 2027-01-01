@@ -30,6 +30,8 @@ Betrieb im Heimnetz auf Proxmox in **einem** LXC (Debian 12/13), analog zu
 | Vorschaubilder | Werden im Browser gerendert (`core/render.ts#renderThumbnail`, Beispielwerte je Art aus `sampleVariables`): fehlende beim Öffnen der Template-Liste, sonst beim Speichern im Designer; `PUT /api/templates/{id}/thumbnail` lässt `is_default` unverändert | Server rendert nicht |
 | Icons | Menü-Icons Fleisch/Bratwurst/Haushalt: `components/FoodIcon.svelte` (game-icons.net, CC BY 3.0); sonst Material Icons (`MdIcon`) | |
 | Verwendungen | `meat`/`sausage`/`household` (+ `any` für Templates); Anzeige/Routen zentral in `core/kinds.ts`, Templates-Seite gruppiert danach | |
+| Lager je Benutzer | `waidlabel/access.py`: jede Abfrage von Bestand, Strecke und Orten läuft über `Access` (Dependency `get_access`), Stufen je Lager `own`/`take`/`view`/`give` (nicht einsehbar, aber Übergeben an das Hauptlager geht immer). Hauptlager entsteht mit der ersten Anfrage, der erste Administrator bekommt dabei die Daten aus 1.x (`claim`, auch nach dem Wiederherstellen). **Platz-Nummer** in der API: > 0 = Lagerort, `null` = im eigenen Hauptlager nicht eingelagert, negativ = im Lager mit dieser ID nicht eingelagert; `listLocations` liefert sie mit `store_name`, `level`, `can_put`, Gliederung in `core/stock.ts` (`placeGroups`, `placeName`, `canTake`). Was in nicht freigegebenen Lagern liegt, erscheint nur als Anzahl `elsewhere`. Gleichzeitige Buchungen: `stock_placements.version` → 409 | Besitz hängt am Platz, nicht an der Packung |
+| Privates | Ganzes Stück, Erlegeort oder einzelnes Foto: sieht nur der Erfasser, **auch Administratoren nicht** (nur über die Sicherung); `_animal_out` in `routes_stock.py` filtert, auch für das Stück an einer Packung. Bearbeiten: Erfasser + Administratoren. Historie, Betriebsfelder und Druckvorgaben hat jeder Benutzer für sich (`access.PERSONAL`) | Wunsch Nutzer |
 | Haushalt | Wizard `pages/HouseholdWizard.svelte` (`#/haushalt`): Liste `{name, extra, quantity, filled?, best_before?}` (Abfüllung/MHD je Label als `YYYY-MM`, Ausgabe Monat/Jahr, leer = nicht gedruckt), Schnellauswahl aus Stammdaten `household_item` (mit Gruppen) | Behälter/Dosen beschriften |
 | Lager | `#/lager/{bestand,strecke,chargen,orte,neu,druck}` (`pages/Stock.svelte`, Hilfen `core/stock.ts`, API `routes_stock.py`). Wildfleisch: Packung ↔ erlegtes Stück; Wurst: Charge = ein Wursttag mit mehreren Produkten, **kein** Bezug zum Stück; Haushalt nicht im Lager. Strecke gruppiert nach Jagdjahr (1.4.–31.3.). Ablauf: `BookStep` holt Codes **vor** dem Druck (`POST /api/stock/codes`), nach erfolgreichem Druck `POST /api/stock/book` (Bestand + Historie in einer Transaktion); `BookSession` im Wizard verhindert Doppelbuchung beim Zurückblättern/erneuten Druck. Fleisch: Code je Packung; Wurst: Code je Charge+Produkt (`sameProduct`: Sorte, Zubereitung, Bezeichnung, Packungsgröße), gleiche Produkte werden dazugebucht. QR = `{public_url}/#/s/CODE` (`pages/StockItemPage.svelte`). `StockPrint` = Ersatz-Etiketten mit gleichem Code, ohne Buchung/Historie | Wunsch Nutzer |
 | Bestandsansicht | `components/StockList.svelte`: Boxen je Teilstück/Produkt nach Wildart oder Lagerort (`groupStock` in `core/stock.ts`), sonst Liste nach Alter; Auswahl in localStorage `waidlabel.stockView` | Wunsch Nutzer |
@@ -70,20 +72,22 @@ Markiert mit `WaidLabel` im Code:
   **je 1 kg** Wurstmasse, `{sorte}` = Wurstsorte; gepflegt auf der Seite **Rezepte** (`pages/Recipes.svelte`, inkl. Rechner),
   nicht unter Stammdaten)
 * `templates` – name, kind (`meat`/`sausage`/`household`/`any`), width_mm/height_mm (aus px / 8), label (JSON), thumbnail, is_default
-* `print_jobs` – kind, title, template_id (SET NULL), template_name, production_date (YYYY-MM-DD), data (JSON), label_count, reprint_of
+* `print_jobs` – user_id, kind, title, template_id (SET NULL), template_name, production_date (YYYY-MM-DD), data (JSON), label_count, reprint_of
   * meat: `{species, items: [{cut, weight_g, quantity}]}`
   * sausage: `{sausage_type, sausage_style, title, ingredients, weight, quantity, amounts?}`
     (`amounts` = Mengen der Charge, Zeilen wie im Rezept, aus dem Mengen-Schritt)
   * household: `{items: [{name, extra, quantity, filled?, best_before?}]}` (production_date leer)
-* `animals` – erlegte Stücke: species, sex (`m`/`w`/NULL), animal_type (Text), harvested_on, hunter, place, dressed_weight_g (aufgebrochen; Eingabe immer in kg), lat/lon (Erlegeort, beide oder keine)
-* `animal_photos` – animal_id (CASCADE), name (Dateiname ohne Endung)
+* `animals` – erlegte Stücke: species, sex (`m`/`w`/NULL), animal_type (Text), harvested_on, hunter, place, dressed_weight_g (aufgebrochen; Eingabe immer in kg), lat/lon (Erlegeort, beide oder keine), created_by, private, place_private
+* `animal_photos` – animal_id (CASCADE), name (Dateiname ohne Endung), private
 * `batches` – Wurst-Chargen: number (eindeutig, fortlaufend ab Setting `batch_start`), produced_on, note
-* `locations` – Lagerorte (`external` = false, `max_age_days` = Alterswarnung) und externe Empfänger (`external` = true, ohne Bestandsführung)
+* `stores` – Lager: name, owner_id (NULL = aus 1.x, noch nicht übernommen), main (Hauptlager, genau eines je Benutzer), share_all (`view`/`take`/NULL); `store_shares` – Freigabe je Benutzer (level)
+* `user_settings` – Einstellungen je Benutzer (user_id, key, value)
+* `locations` – store_id; Lagerorte (`external` = false, `max_age_days` = Alterswarnung) und externe Empfänger (`external` = true, ohne Bestandsführung)
 * `stock_items` – code (6 Zeichen ohne 0/O/1/I/L, eindeutig), kind (`meat`/`sausage`), title, data (`{species, cut, weight_g}` bzw. SausageJobData ohne quantity/amounts), produced_on, animal_id | batch_id (verwendete Stücke/Chargen/Orte lassen sich nicht löschen → 409)
-* `stock_placements` – Menge je Ort (location_id NULL = nicht eingelagert), `since` = liegt dort seit (erstes Einlagern: Produktionsdatum, Umlagern: heute)
-* `stock_moves` – Buchungen `add`/`take`/`move`, Ortsnamen als Text; `undo` löscht die Buchung und stellt `since` wieder her
+* `stock_placements` – Menge je Lager und Ort (store_id; location_id NULL = nicht eingelagert), `since` = liegt dort seit (erstes Einlagern: Produktionsdatum, Umlagern: heute)
+* `stock_moves` – Buchungen `add`/`take`/`move`, Ortsnamen als Text, from_store/to_store, by_id/by_name (wer); `undo` löscht die Buchung und stellt `since` wieder her
 * `users` – id (zufällig, 32 Hex), username, display_name, role (`admin`/`user`), active, last_login; Zugangsdaten getrennt: `password_logins` (Hash, TOTP, Wiederherstellungscodes), `passkeys`, `login_sessions`, `login_links`; `auth_events` = Protokoll (180 Tage). Zeiten dort als Unix-Zeit
-* `settings` – key/JSON: `public_url` (Adresse für QR-Codes, leer = aktuelle), `batch_start`, `map_layers`, `business_fields` (`[{key,label,value}]`), `print_defaults`, `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data, kinds?}]`,
+* `settings` – key/JSON: `public_url` (Adresse für QR-Codes, leer = aktuelle), `batch_start`, `map_layers`, `business_fields` (`[{key,label,value}]`), `print_defaults` (beide nur noch Vorgabe bis zur Übernahme, sonst `user_settings`), `assets_fonts`, `assets_icons` (`[{name, data: SVG}]`, Start: Produktlogos), `assets_pictograms` (`[{name, keywords, data, kinds?}]`,
   `kinds` fehlt = Wild, `["household"]` = Haushalt), `seeded` (nachgetragene Funktionen, s. u.)
 
 Seeds (`waidlabel/seed.py`, `MASTER_DEFAULTS`, `DEFAULT_TEMPLATES`: 50×30 und 50×70 quer mit Druckrichtung `left`, Haushalt nur 50×30) nur in leere Bereiche;
@@ -122,7 +126,7 @@ einsortiert). `fatContent` = Σ Gramm·Fett%/100 (nur Zeilen mit `fat_percent`, 
 ## Projektstruktur
 
 ```
-waidlabel/            config, db, models, schemas, auth, seed, backup, archive, photos, cli, migrations/, pictograms/
+waidlabel/            config, db, models, schemas, auth, access, seed, backup, archive, photos, cli, migrations/, pictograms/
   web/                app.py (SPA + /api), security.py, routes_{auth,master,templates,history,settings,assets,stock,backup}.py
 frontend/src/         niimblue (vendored) + app/ (WaidLabel: core/, pages/, components/, app.scss)
 deploy/               install.sh, build-frontend.sh, update.sh (git oder GitHub-Archiv), backup.sh, waidlabel-cli.sh, systemd/, pve/

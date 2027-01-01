@@ -1,6 +1,18 @@
 # Changelog
 
-## v2.0.0-alpha.1 – in Arbeit
+## v2.0.0-alpha.2 – in Arbeit
+
+### Mehrere Benutzer, Schritt 2: eigene Lager
+- Jeder hat ein **eigenes Lager** mit eigenen Orten, anfangs privat. Unter *Lager → Orte* für alle oder einzelne Personen
+  freigeben: nur ansehen oder auch entnehmen und einlagern
+- **Weitere Lager**, z. B. eine gemeinsame Wildkammer
+- Packungen beim Drucken, Erfassen oder Umlagern **an andere übergeben**, auch ohne Freigabe; Buchungen zeigen, wer gebucht hat
+- **Strecke** sehen alle, bearbeiten können sie Erfasser und Administratoren. Ganzes Stück, Erlegeort oder einzelne Fotos
+  lassen sich auf **privat** stellen
+- Historie und individuelle Platzhalter (Betrieb, Adresse) hat jeder Benutzer für sich
+- Nach dem Update gehören Bestand, Lagerorte, Strecke und Historie dem ersten Administrator
+
+## v2.0.0-alpha.1
 
 ### Mehrere Benutzer, Schritt 1: Anmeldung
 - **Nach dem Update** einmalig `waidlabel login-link` im Container ausführen und den Link im Browser öffnen: So entsteht

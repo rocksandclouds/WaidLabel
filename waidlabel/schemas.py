@@ -242,7 +242,11 @@ class LocationOut(ORM):
     # negativ = kein Lagerort, sondern „in diesem Lager nicht eingelagert“ (access.py)
     id: int
     store_id: int
+    # leer = eigenes Hauptlager
+    store_name: str = ""
     level: str
+    # hier darf eingelagert bzw. hierhin übergeben werden
+    can_put: bool = True
     name: str
     external: bool
     max_age_days: int | None

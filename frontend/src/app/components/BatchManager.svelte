@@ -38,9 +38,9 @@
     }
   };
 
-  const openEdit = ({ id, ...data }: Batch) => {
+  const openEdit = ({ id, number, produced_on, note }: Batch) => {
     editId = id;
-    form = data;
+    form = { number, produced_on, note };
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -117,10 +117,12 @@
         {#if b.note}<div class="small text-secondary" style="white-space: pre-line; overflow-wrap: anywhere">{b.note}</div>{/if}
         <PackList items={packs.filter((p) => p.batch?.id === b.id)} {locations} />
       </div>
+      {#if b.can_edit}
       <div class="btn-group btn-group-sm flex-shrink-0">
         <button class="btn btn-outline-secondary" title="bearbeiten" aria-label="bearbeiten" onclick={() => openEdit(b)}><MdIcon icon="edit" /></button>
         <button class="btn btn-outline-danger" title="löschen" aria-label="löschen" onclick={() => remove(b)}><MdIcon icon="delete" /></button>
       </div>
+      {/if}
     </div>
   {/each}
 </div>

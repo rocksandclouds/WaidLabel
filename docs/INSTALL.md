@@ -60,6 +60,9 @@ waidlabel login-link              # zeigt einen Link, im Browser öffnen und Zug
   neu anlegen.
 - **Passwort + Code-App** (TOTP) für Geräte ohne Passkey, mit Wiederherstellungscodes.
 
+Was es vor Version 2 schon gab (Bestand, Lagerorte, Strecke, Historie), gehört danach dem ersten Administrator. Privates in
+der Strecke sehen auch Administratoren nicht in der App, es steht aber in jeder Sicherung.
+
 Weitere Benutzer lädt ein Administrator unter *Verwaltung → Benutzer* per Link ein. Zugang verloren: Dort einen neuen
 Link erstellen, oder als letzter Administrator auf dem Server `waidlabel login-link --user NAME`.
 

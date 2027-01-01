@@ -4,11 +4,12 @@
   import { Toasts } from "$/utils/toasts";
   import PhotoButton from "./PhotoButton.svelte";
   import PositionPicker from "./PositionPicker.svelte";
+  import { auth } from "../core/auth.svelte";
   import { store } from "../core/datastore";
   import { positionOf, type Position } from "../core/map";
   import type { PreparedPhoto } from "../core/photo";
   import { todayIso } from "../core/placeholders";
-  import { kgText, parseKg, SEX_LABEL, sexOfType, suggestions } from "../core/stock";
+  import { animalInput, kgText, parseKg, SEX_LABEL, sexOfType, suggestions } from "../core/stock";
   import type { Animal, AnimalInput, MasterItem, Sex } from "../core/types";
 
   interface Props {
@@ -24,13 +25,11 @@
   const SEXES: [Sex | null, string][] = [["m", SEX_LABEL.m], ["w", SEX_LABEL.w], [null, "unbekannt"]];
 
   const initial = (): AnimalInput => {
-    if (animal) {
-      const { species, sex, animal_type, harvested_on, hunter, place, dressed_weight_g, lat, lon } = animal;
-      return { species, sex, animal_type, harvested_on, hunter, place, dressed_weight_g, lat, lon };
-    }
+    if (animal) return animalInput(animal);
     return {
       species: "", sex: null, animal_type: "", harvested_on: todayIso(),
-      hunter: animals[0]?.hunter ?? "", place: "", dressed_weight_g: null, lat: null, lon: null,
+      hunter: animals.find((a) => a.mine)?.hunter ?? auth.user?.display_name ?? "", place: "", dressed_weight_g: null, lat: null, lon: null,
+      private: false, place_private: false,
     };
   };
   let form = $state(untrack(initial));
@@ -44,6 +43,8 @@
   let showMap = $state(untrack(() => !!animal && positionOf(animal) !== null));
   /** Aufnahmeort eines Fotos, wenn schon ein anderer Pin gesetzt ist */
   let photoPos = $state<Position | null>(null);
+  /** ein fremder privater Ort: nicht sichtbar, der Server lässt ihn beim Speichern unverändert */
+  const hiddenPlace = $derived(!!animal && !animal.mine && animal.place_private);
   const position = $derived(positionOf(form));
   const near = $derived(animals.map(positionOf).find((p) => p !== null) ?? null);
 
@@ -151,7 +152,7 @@
       </div>
       <div class="col-sm-4">
         <label class="form-label" for="an-place">Erlegeort</label>
-        <input id="an-place" class="form-control" maxlength="200" list="an-places" autocomplete="off" bind:value={form.place} />
+        <input id="an-place" class="form-control" maxlength="200" list="an-places" autocomplete="off" disabled={hiddenPlace} placeholder={hiddenPlace ? "privat" : ""} bind:value={form.place} />
         <datalist id="an-places">{#each places as p (p)}<option value={p}></option>{/each}</datalist>
       </div>
       <div class="col-sm-4">
@@ -173,6 +174,7 @@
           <PhotoButton label="Foto hinzufügen" onPhoto={addPhoto} />
         </div>
       </div>
+      {#if !hiddenPlace}
       <div class="col-12">
         <div class="form-label">Erlegeort auf der Karte</div>
         {#if photoPos}
@@ -188,6 +190,21 @@
           <button type="button" class="btn btn-outline-secondary" onclick={() => (showMap = true)}><MdIcon icon="add_location_alt" /> Auf der Karte setzen</button>
         {/if}
       </div>
+      {/if}
+      {#if !animal || animal.mine}
+        <div class="col-12">
+          <div class="form-label">Wer sieht das?</div>
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="an-private" bind:checked={form.private} />
+            <label class="form-check-label" for="an-private">Ganzes Stück privat</label>
+          </div>
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" id="an-place-private" disabled={form.private} bind:checked={() => form.private || form.place_private, (v) => (form.place_private = v)} />
+            <label class="form-check-label" for="an-place-private">Erlegeort privat (Name und Karte)</label>
+          </div>
+          <div class="form-text">Privates siehst nur du. Alles andere sehen alle Benutzer. Einzelne Fotos stellst du in der Großansicht auf privat.</div>
+        </div>
+      {/if}
     </div>
     <div class="d-flex gap-2 mt-3">
       <button class="btn btn-success" disabled={saving || weightInvalid}><MdIcon icon="save" /> Speichern</button>

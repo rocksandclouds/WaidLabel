@@ -116,7 +116,7 @@
 
 <SettingsSection id="backup" title="Datenbank sichern und wiederherstellen">
   <h3 class="h6">Sichern</h3>
-  <p class="small text-secondary">Eine Datei mit allen Daten samt Erlegerfotos. Sie enthält auch Erleger und Erlegeorte, also gut aufbewahren. Passwörter und Passkeys sind nicht dabei.</p>
+  <p class="small text-secondary">Eine Datei mit allen Daten aller Benutzer samt Erlegerfotos, auch den privaten. Sie enthält auch Erleger und Erlegeorte, also gut aufbewahren. Passwörter und Passkeys sind nicht dabei.</p>
   <button class="btn btn-success" onclick={download}><MdIcon icon="download" /> Sicherung herunterladen</button>
 
   <h3 class="h6 mt-4">Wiederherstellen</h3>
@@ -141,7 +141,7 @@
 
 <SettingsSection id="clear" title="Bewegungsdaten löschen">
   <p class="small text-secondary">
-    Zum Beispiel nach dem Testen. Stammdaten, Rezepte, Templates, Lagerorte und Einstellungen bleiben erhalten. Vorher wird automatisch gesichert.
+    Zum Beispiel nach dem Testen. Gilt für alle Benutzer. Stammdaten, Rezepte, Templates, Lagerorte und Einstellungen bleiben erhalten. Vorher wird automatisch gesichert.
   </p>
   {#each AREAS as [key, label, info] (key)}
     <div class="form-check mb-2">

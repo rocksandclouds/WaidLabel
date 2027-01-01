@@ -15,7 +15,7 @@
   import { positionOf } from "../core/map";
   import type { PreparedPhoto } from "../core/photo";
   import type { Pictogram } from "../core/pictograms";
-  import { animalTitle, huntingYear, kgText } from "../core/stock";
+  import { animalInput, animalTitle, huntingYear, kgText } from "../core/stock";
   import type { Animal, Photo, StockItem, StorageLocation } from "../core/types";
 
   let animals = $state<Animal[]>([]);
@@ -99,11 +99,20 @@
     const added = await store.addAnimalPhoto(id, photo);
     animals = animals.map((a) => (a.id === id ? { ...a, photos: [...a.photos, added] } : a));
     const animal = animals.find((a) => a.id === id);
-    if (!photo.position || !animal || positionOf(animal)) return;
-    const { photos: _photos, id: _id, ...input } = $state.snapshot(animal);
-    const updated = await store.updateAnimal(id, { ...input, ...photo.position });
+    // einen privaten Ort sieht hier nur der Erfasser
+    if (!photo.position || !animal || positionOf(animal) || (animal.place_private && !animal.mine)) return;
+    const updated = await store.updateAnimal(id, { ...animalInput(animal), ...photo.position });
     animals = animals.map((a) => (a.id === id ? updated : a));
     Toasts.message("Erlegeort aus dem Foto übernommen – bitte auf der Karte prüfen");
+  };
+
+  const togglePhoto = async (photo: Photo) => {
+    try {
+      const updated = await store.updateAnimalPhoto(photo.id, { private: !photo.private });
+      animals = animals.map((a) => ({ ...a, photos: a.photos.map((p) => (p.id === updated.id ? updated : p)) }));
+    } catch (e) {
+      Toasts.error(e);
+    }
   };
 
   const removePhoto = async (photo: Photo) => {
@@ -166,15 +175,20 @@
       <div id="animal-{a.id}" class:wl-linked={a.id === linkedId} class="list-group-item d-flex flex-wrap flex-sm-nowrap align-items-start column-gap-3 row-gap-1">
         <SpeciesIcon species={a.species} {pictograms} />
         <div class="wl-animal-text">
-          <div class="fw-semibold">{animalTitle(a)}</div>
+          <div class="fw-semibold">
+            {animalTitle(a)}
+            {#if a.private}<span class="badge text-bg-secondary ms-1" title="Nur du siehst dieses Stück"><MdIcon icon="lock" /> privat</span>
+            {:else if a.place_private}<span class="badge text-bg-secondary ms-1" title={a.mine ? "Nur du siehst den Erlegeort" : "Der Erlegeort ist privat"}><MdIcon icon="lock" /> Ort privat</span>{/if}
+          </div>
           <div class="small text-secondary">
-            {[formatDate(a.harvested_on), a.place, a.hunter, a.dressed_weight_g ? `${kgText(a.dressed_weight_g)} kg aufgebrochen` : ""].filter(Boolean).join(" · ")}
+            {[formatDate(a.harvested_on), a.place, a.hunter, a.dressed_weight_g ? `${kgText(a.dressed_weight_g)} kg aufgebrochen` : "", a.mine || !a.creator || a.creator === a.hunter ? "" : `eingetragen von ${a.creator}`].filter(Boolean).join(" · ")}
           </div>
           {#if a.photos.length}
             <div class="d-flex flex-wrap gap-2 my-2">
               {#each a.photos as p, i (p.id)}
-                <button class="btn p-0 border-0" aria-label="Erlegerfoto {i + 1} öffnen" onclick={() => { viewIndex = i; viewId = a.id; }}>
+                <button class="btn p-0 border-0 position-relative" aria-label="Erlegerfoto {i + 1} öffnen" onclick={() => { viewIndex = i; viewId = a.id; }}>
                   <img class="wl-photo-thumb" src={store.photoUrl(p, true)} alt="" loading="lazy" />
+                  {#if p.private}<span class="badge text-bg-dark position-absolute top-0 end-0 m-1" title="privat"><MdIcon icon="lock" /></span>{/if}
                 </button>
               {/each}
             </div>
@@ -190,9 +204,11 @@
           {#if positionOf(a)}
             <button class="btn btn-outline-secondary" title="auf der Karte zeigen" aria-label="auf der Karte zeigen" onclick={() => showOnMap(a.id)}><MdIcon icon="place" /></button>
           {/if}
+          {#if a.can_edit}
           <PhotoButton class="btn btn-outline-secondary" label="" onPhoto={(p) => addPhoto(a.id, p)} />
           <button class="btn btn-outline-secondary" title="bearbeiten" aria-label="bearbeiten" onclick={() => openEdit(a)}><MdIcon icon="edit" /></button>
           <button class="btn btn-outline-danger" title="löschen" aria-label="löschen" onclick={() => remove(a)}><MdIcon icon="delete" /></button>
+          {/if}
         </div>
       </div>
     {/each}
@@ -201,7 +217,7 @@
 {/if}
 
 {#if viewed}
-  <PhotoViewer photos={viewed.photos} bind:index={viewIndex} title="{animalTitle(viewed)}, {formatDate(viewed.harvested_on)}" onDelete={removePhoto} onClose={() => (viewId = null)} />
+  <PhotoViewer photos={viewed.photos} bind:index={viewIndex} title="{animalTitle(viewed)}, {formatDate(viewed.harvested_on)}" onDelete={viewed.can_edit ? removePhoto : undefined} onPrivate={viewed.mine ? togglePhoto : undefined} onClose={() => (viewId = null)} />
 {/if}
 
 <style>

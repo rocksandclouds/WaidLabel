@@ -7,7 +7,7 @@
   import { store } from "../core/datastore";
   import { formatDate, formatWeight } from "../core/placeholders";
   import { beep } from "../core/scanner";
-  import { packWeight, placementText } from "../core/stock";
+  import { canTake, packWeight, placementText, placeName } from "../core/stock";
   import type { InventoryResult, StockItem, StorageLocation } from "../core/types";
 
   /** Zählstand übersteht Neuladen oder Bildschirmsperre */
@@ -22,7 +22,9 @@
   let loading = $state(true);
   let saving = $state(false);
 
-  const place = $derived(locations.find((l) => l.id === locationId));
+  const countable = $derived(locations.filter((l) => l.id > 0 && !l.external && canTake(l.id, locations)));
+  const place = $derived(countable.find((l) => l.id === locationId));
+  const title = $derived(place ? placeName(place.id, locations) : "");
   const bookedAt = (i: StockItem) => i.placements.find((p) => p.location_id === locationId)?.quantity ?? 0;
   const byTitle = (a: StockItem, b: StockItem) => a.title.localeCompare(b.title, "de") || a.produced_on.localeCompare(b.produced_on);
   const expected = $derived(items.filter((i) => bookedAt(i) > 0).sort(byTitle));
@@ -42,7 +44,7 @@
     try {
       await load();
       const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as { location: number; counts: Record<string, number> } | null;
-      if (saved && locations.some((l) => l.id === saved.location && !l.external)) {
+      if (saved && countable.some((l) => l.id === saved.location)) {
         locationId = saved.location;
         // inzwischen gelöschte Packungen nicht mitzählen
         counts = Object.fromEntries(Object.entries(saved.counts).filter(([code]) => items.some((i) => i.code === code)));
@@ -83,12 +85,15 @@
 
   const onCode = (code: string) => {
     const i = items.find((x) => x.code === code);
-    if (!i) return say(false, `Code ${code} ist nicht im Lager bekannt`);
+    if (!i) return say(false, `Code ${code} ist nicht bekannt oder liegt in einem Lager, das nicht für dich freigegeben ist`);
+    // Fleisch liegt genau einmal irgendwo: aus einem nur einsehbaren Lager lässt es sich nicht hierher buchen
+    if (i.kind === "meat" && (i.elsewhere || i.placements.some((p) => !canTake(p.location_id, locations))))
+      return say(false, `${i.title} gehört laut Bestand nicht hierher (${placementText(i, locations)})`);
     const n = counts[code] ?? 0;
     if (i.kind === "meat" && n) return say(false, `${i.title} ist schon gezählt`);
     setCount(i, n + 1);
     const booked = bookedAt(i);
-    if (!booked) return say(false, `${i.title} gehört laut Bestand nicht hierher (${placementText(i.placements, locations)})`);
+    if (!booked) return say(false, `${i.title} gehört laut Bestand nicht hierher (${placementText(i, locations)})`);
     say(true, booked > 1 || n ? `${i.title}: ${n + 1} von ${booked}` : i.title);
   };
 
@@ -108,8 +113,8 @@
     const res = await appConfirm({
       title: "Bestand übernehmen?",
       message: lost
-        ? `${lost} nicht gezählte Packung${lost === 1 ? " wird" : "en werden"} aus „${place?.name}“ ausgebucht. Einzelne lassen sich danach auf der Seite der Packung zurückholen.`
-        : `Der Bestand in „${place?.name}“ wird auf die gezählten Mengen gesetzt.`,
+        ? `${lost} nicht gezählte Packung${lost === 1 ? " wird" : "en werden"} aus „${title}“ ausgebucht. Einzelne lassen sich danach auf der Seite der Packung zurückholen.`
+        : `Der Bestand in „${title}“ wird auf die gezählten Mengen gesetzt.`,
       buttons: ["yes", "no"],
     });
     if (res !== "yes") return;
@@ -129,7 +134,7 @@
   };
 </script>
 
-<h2 class="h4 mb-3"><MdIcon icon="fact_check" /> Inventur{place ? `: ${place.name}` : ""}</h2>
+<h2 class="h4 mb-3"><MdIcon icon="fact_check" /> Inventur{place ? `: ${title}` : ""}</h2>
 
 {#if loading}
   <div class="spinner-border"></div>
@@ -148,10 +153,10 @@
   {/if}
   <p class="text-secondary">Welcher Lagerort soll gezählt werden?</p>
   <div class="list-group">
-    {#each locations.filter((l) => l.active && !l.external) as l (l.id)}
+    {#each countable.filter((l) => l.active) as l (l.id)}
       {@const n = items.reduce((sum, i) => sum + (i.placements.find((p) => p.location_id === l.id)?.quantity ?? 0), 0)}
       <button class="list-group-item list-group-item-action d-flex" onclick={() => begin(l.id)}>
-        <span class="me-auto fw-semibold">{l.name}</span><span class="text-secondary">{n} Packung{n === 1 ? "" : "en"}</span>
+        <span class="me-auto fw-semibold">{placeName(l.id, locations)}</span><span class="text-secondary">{n} Packung{n === 1 ? "" : "en"}</span>
       </button>
     {/each}
   </div>

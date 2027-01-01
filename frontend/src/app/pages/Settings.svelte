@@ -51,11 +51,13 @@
 <StockSettings />
 
 <MapSettings />
+{/if}
 
 <SettingsSection id="fields" title="Individuelle Platzhalter">
   <p class="small text-secondary">
     Eigene Platzhalter mit festem Wert, z. B. Betrieb, Adresse oder Lagerhinweis. Im Template als
     <code>{"{platzhalter}"}</code> verwenden – geändert wird der Wert dann nur noch hier.
+    Die Werte gelten nur für deine Etiketten, jeder Benutzer hat eigene.
   </p>
   {#each fields as f, idx (idx)}
     <div class="row g-2 mb-2 align-items-center">
@@ -78,7 +80,6 @@
     <button class="btn btn-success btn-sm" disabled={!dirty} onclick={save}><MdIcon icon="save" /> Speichern</button>
   </div>
 </SettingsSection>
-{/if}
 
 <SettingsSection id="placeholders" title="Platzhalter">
   <div class="table-responsive">

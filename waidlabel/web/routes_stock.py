@@ -318,6 +318,8 @@ def _own_location(access: Access, location_id: int) -> Location:
 def _location_out(access: Access, loc: Location) -> LocationOut:
     return LocationOut(
         id=loc.id, store_id=loc.store_id, level=access.levels[loc.store_id], name=loc.name, external=loc.external,
+        store_name="" if loc.store_id == access.main_id else access.stores[loc.store_id].name,
+        can_put=access.can_write(loc.store_id),
         max_age_days=loc.max_age_days, sort=loc.sort, active=loc.active,
     )
 
@@ -329,7 +331,8 @@ def list_locations(access: Access = Depends(get_access)):
     stmt = select(Location).where(Location.store_id.in_(access.readable)).order_by(Location.external, Location.sort, Location.id)
     return [_location_out(access, loc) for loc in access.db.scalars(stmt)] + [
         LocationOut(
-            id=-i, store_id=i, level=level, name="nicht eingelagert", external=False, max_age_days=None, sort=0, active=True,
+            id=-i, store_id=i, store_name=access.stores[i].name, level=level, name="nicht eingelagert", external=False,
+            can_put=_may_put(access, Spot(access.stores[i], None)), max_age_days=None, sort=0, active=True,
         )
         for i, level in access.levels.items() if i != access.main_id
     ]
@@ -415,10 +418,14 @@ def _source(access: Access, spot: int | None) -> Spot:
     return src
 
 
-def _target(access: Access, spot: int | None) -> Spot:
+def _may_put(access: Access, dst: Spot) -> bool:
     """Einlagern mit Schreibrecht an jeden Ort; an andere übergeben geht immer, den Ort wählt dann der Empfänger"""
+    return access.can_write(dst.store.id) or (dst.location is None and dst.store.main)
+
+
+def _target(access: Access, spot: int | None) -> Spot:
     dst = _spot(access, spot)
-    if not access.can_write(dst.store.id) and not (dst.location is None and dst.store.main):
+    if not _may_put(access, dst):
         raise HTTPException(403, f"In „{dst.store.name}“ darfst du nichts einlagern")
     return dst
 
@@ -645,7 +652,8 @@ def inventory(body: InventoryIn, access: Access = Depends(get_access)):
                 if src.external or p.store_id != here.store.id:
                     continue
             elif not access.can_write(p.store_id):
-                raise HTTPException(409, f"{item.title} ({code}) liegt laut Bestand in „{src.store.name}“")
+                where = f"„{src.store.name}“" if p.store_id in access.levels else "einem anderen Lager"
+                raise HTTPException(409, f"{item.title} ({code}) liegt laut Bestand in {where}")
             n = min(extra, p.quantity)
             since = _take(item, src, n)
             db.flush()

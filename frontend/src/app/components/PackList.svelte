@@ -19,7 +19,7 @@
     {#each sorted as item (item.id)}
       <li class:gone={gone(item)}>
         <a href="#/s/{item.code}">{item.title}</a>
-        <span class="text-secondary">{[packWeight(item, formatWeight), placementText(item.placements, locations)].filter(Boolean).join(" · ")}</span>
+        <span class="text-secondary">{[packWeight(item, formatWeight), placementText(item, locations)].filter(Boolean).join(" · ")}</span>
       </li>
     {/each}
   </ul>

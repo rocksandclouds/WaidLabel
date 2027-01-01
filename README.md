@@ -17,6 +17,7 @@ Zerwirken, Bratwurst-Chargen und Vorratsdosen in wenigen Klicks beschriften. Ged
 NIIMBOT-Etikettendruckern (B1, B1 Pro, B21, B3S …) per **Bluetooth oder USB direkt aus dem Browser** –
 auf Basis von [niimblue](https://github.com/MultiMote/niimblue). Der Server speichert nur Templates,
 Stammdaten, Lager und die Historie. Zugang nur mit Anmeldung: Passkey oder Passwort mit Code-App, Einladung per Link.
+Jeder Benutzer hat sein eigenes Lager und gibt es auf Wunsch für andere frei.
 
 <p align="center"><img src="docs/screenshots/start.png" alt="Startseite" width="800"></p>
 

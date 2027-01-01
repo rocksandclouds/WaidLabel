@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { placeGroups } from "../core/stock";
   import type { StorageLocation } from "../core/types";
 
   interface Props {
@@ -10,15 +11,18 @@
   }
   let { locations, value, onPick, label = "Lagerort", small = false }: Props = $props();
 
-  const active = $derived(locations.filter((l) => l.active || l.id === value));
+  const groups = $derived(placeGroups(locations, value));
 </script>
 
 <select class="form-select {small ? 'form-select-sm' : ''}" aria-label={label} bind:value={() => value, onPick}>
   <option value={null}>noch nicht eingelagert</option>
-  {#each active.filter((l) => !l.external) as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
-  {#if active.some((l) => l.external)}
-    <optgroup label="Extern">
-      {#each active.filter((l) => l.external) as l (l.id)}<option value={l.id}>{l.name}</option>{/each}
-    </optgroup>
-  {/if}
+  {#each groups as g (`${g.kind}-${g.label}`)}
+    {#if g.label}
+      <optgroup label={g.label}>
+        {#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+      </optgroup>
+    {:else}
+      {#each g.places as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+    {/if}
+  {/each}
 </select>

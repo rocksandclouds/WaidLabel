@@ -86,17 +86,28 @@ export interface AnimalInput {
   /** Position des Erlegeorts in Grad (beide oder keine) */
   lat: number | null;
   lon: number | null;
+  /** nur für den Erfasser sichtbar: das ganze Stück bzw. der Erlegeort */
+  private: boolean;
+  place_private: boolean;
 }
 
 /** Erlegerfoto (Bild über `DataStore.photoUrl`) */
 export interface Photo {
   id: number;
   name: string;
+  /** nur für den Erfasser sichtbar */
+  private: boolean;
 }
 
 export interface Animal extends AnimalInput {
   id: number;
   photos: Photo[];
+  /** Name des Erfassers */
+  creator: string;
+  /** selbst erfasst: darf Privates festlegen */
+  mine: boolean;
+  /** Erfasser und Administratoren */
+  can_edit: boolean;
 }
 
 /** Wurst-Charge (ein Wursttag); number null = nächste freie Nummer */
@@ -109,6 +120,7 @@ export interface BatchInput {
 export interface Batch extends BatchInput {
   id: number;
   number: number;
+  can_edit: boolean;
 }
 
 /** Lagerort oder externer Empfänger (ohne Bestandsführung) */
@@ -120,9 +132,44 @@ export interface StorageLocationInput {
   active: boolean;
 }
 
+/**
+ * own = eigenes Lager, take = auch entnehmen und einlagern, view = nur ansehen,
+ * give = nicht einsehbar, man kann dem Besitzer aber etwas übergeben
+ */
+export type StoreLevel = "own" | "take" | "view" | "give";
+
+/** Platz, an dem etwas liegen kann; negative id = im Lager `store_id` nicht eingelagert */
 export interface StorageLocation extends StorageLocationInput {
   id: number;
   sort: number;
+  store_id: number;
+  /** leer = eigenes Hauptlager */
+  store_name: string;
+  level: StoreLevel;
+  /** hier darf eingelagert bzw. hierhin übergeben werden */
+  can_put: boolean;
+}
+
+export type ShareLevel = "view" | "take";
+
+export interface StoreInput {
+  name: string;
+  /** Freigabe für alle Benutzer */
+  share_all: ShareLevel | null;
+  shares: { user_id: string; level: ShareLevel }[];
+}
+
+/** Lager eines Benutzers; Freigaben sieht nur der Besitzer */
+export interface Store extends StoreInput {
+  id: number;
+  owner: string;
+  main: boolean;
+  level: StoreLevel;
+}
+
+export interface Member {
+  id: string;
+  display_name: string;
 }
 
 /** Eine Zeile im Wildfleisch-Wizard */
@@ -169,7 +216,7 @@ export type SausagePackData = Pick<
   SausageJobData, "sausage_type" | "sausage_style" | "title" | "ingredients" | "weight"
 >;
 
-/** Menge an einem Ort; location_id null = noch nicht eingelagert */
+/** Menge an einem Ort; location_id null = im eigenen Lager noch nicht eingelagert, negativ = in einem anderen Lager */
 export interface PlacementInput {
   location_id: number | null;
   quantity: number;
@@ -201,6 +248,9 @@ export interface StockItem {
   animal: Animal | null;
   batch: Batch | null;
   placements: Placement[];
+  /** Packungen in Lagern, die nicht für mich freigegeben sind */
+  elsewhere: number;
+  can_delete: boolean;
 }
 
 export interface StockMove {
@@ -209,6 +259,8 @@ export interface StockMove {
   quantity: number;
   from_name: string;
   to_name: string;
+  by_name: string;
+  can_undo: boolean;
   created_at: string;
 }
 
