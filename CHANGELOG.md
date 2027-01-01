@@ -1,60 +1,41 @@
 # Changelog
 
-## v2.0.0-alpha.5 – in Arbeit
+## v2.0.0 – 2027-01-01
 
-- **Stammdaten, Rezepte, Templates, Schriften, Logos und Piktogramme** ändern nur noch Administratoren. Andere Benutzer
-  sehen Templates und Rezepte samt Rechner und drucken damit wie bisher
-- **Nächtliche Debian-Updates** im Container um 2 Uhr mit anschließendem Neustart, einzuschalten mit
-  `systemctl enable --now waidlabel-os-update.timer`
+Enthält auch alles aus den Vorabversionen 1.3.0-beta.1 und beta.2 (Lagerverwaltung, siehe unten).
 
-## v2.0.0-alpha.4
+### Nach dem Update von 1.x
+- Einmalig `waidlabel login-link` auf dem Server ausführen und den Link im Browser öffnen: So entsteht der erste
+  Administrator. Vorhandene Daten bleiben erhalten, Bestand, Lagerorte, Strecke und Historie gehören danach ihm
+- Die feste https-Adresse unter *Einstellungen* oder mit `waidlabel set-url https://…` eintragen, daran hängen Passkeys und
+  QR-Codes
+- Hinter einem Reverse Proxy `WAIDLABEL_TRUSTED_PROXIES` setzen: Absender-Angaben gelten nur noch von eingetragenen Proxys
+- Die API-Dokumentation (`/api/docs`) ist entfallen
 
-### Sicherheitsprüfung
-- Ein angemeldeter Benutzer konnte mit präparierten Werten (NaN, riesige Zahlen, kaputte Zeichen) Listen wie Templates
-  oder Logos für alle dauerhaft unbrauchbar machen; solche Daten werden jetzt überall abgelehnt
-- Über HTTPS gilt nur noch das geschützte Sitzungs-Cookie, eine andere Subdomain kann keine Anmeldung unterschieben
-- Browser rufen WaidLabel nach dem ersten Besuch nur noch über HTTPS auf (HSTS)
-- Die Adresse für QR-Codes und Passkeys zu ändern verlangt eine Bestätigung
-- Höchstens 30 Fotos je Stück, und keine neuen, wenn der Speicherplatz knapp wird
-- Dienst stärker abgeschottet (systemd), Build-Werkzeuge aktualisiert
-
-## v2.0.0-alpha.3
-
-### Mehrere Benutzer, Schritt 3: Aufteilen
-- Ein Stück oder eine Charge beim Drucken auf mehrere Personen verteilen: Als Lagerort steht jeder Benutzer unter
-  „An andere übergeben“, je Packung (Fleisch) oder mit Menge (Wurst), ohne dass ein Ort gewählt werden muss
-- Wer etwas bekommt, sieht auf der Startseite und im Bestand einen Hinweis, bis es eingelagert ist. Zurückgeben geht
-  über „Einlagern“ genauso
-
-## v2.0.0-alpha.2
-
-### Mehrere Benutzer, Schritt 2: eigene Lager
-- Jeder hat ein **eigenes Lager** mit eigenen Orten, anfangs privat. Unter *Lager → Orte* für alle oder einzelne Personen
-  freigeben: nur ansehen oder auch entnehmen und einlagern
-- **Weitere Lager**, z. B. eine gemeinsame Wildkammer
-- Packungen beim Drucken, Erfassen oder Umlagern **an andere übergeben**, auch ohne Freigabe; Buchungen zeigen, wer gebucht hat
-- **Strecke** sehen alle, bearbeiten können sie Erfasser und Administratoren. Ganzes Stück, Erlegeort oder einzelne Fotos
-  lassen sich auf **privat** stellen
-- Historie und individuelle Platzhalter (Betrieb, Adresse) hat jeder Benutzer für sich
-- Nach dem Update gehören Bestand, Lagerorte, Strecke und Historie dem ersten Administrator
-
-## v2.0.0-alpha.1
-
-### Mehrere Benutzer, Schritt 1: Anmeldung
-- **Nach dem Update** einmalig `waidlabel login-link` im Container ausführen und den Link im Browser öffnen: So entsteht
-  der erste Administrator. Vorhandene Daten bleiben erhalten
+### Mehrere Benutzer
 - Anmelden mit **Passkey** oder **Passwort und Code-App** (TOTP) samt Wiederherstellungscodes; ein zweiter Faktor ist Pflicht
 - Benutzer per **Einladungslink**, sperren, Zugang zurücksetzen; Protokoll der Anmeldungen
 - **Mein Konto**: Passkeys, Passwort, angemeldete Geräte
-- Einstellungen, Sicherungen und „Standard wiederherstellen“ nur für Administratoren; Herunterladen, Wiederherstellen,
-  Löschen und Benutzer ändern verlangen nach 15 Minuten eine erneute Bestätigung
+- Einstellungen, Sicherungen, Stammdaten, Rezepte, Templates, Schriften, Logos und Piktogramme ändern nur Administratoren.
+  Andere Benutzer sehen Templates und Rezepte samt Rechner und drucken damit
+- Historie und individuelle Platzhalter (Betrieb, Adresse) hat jeder Benutzer für sich
 
-### Sicherheit
-- Die gesamte API ist ohne Anmeldung gesperrt; Schutz vor fremden Webseiten (CSRF), Content-Security-Policy, Obergrenzen
-  für Eingaben und Uploads, Sperre nach Fehlversuchen
-- Neu: `WAIDLABEL_TRUSTED_PROXIES` – Absender-Angaben gelten nur noch von eingetragenen Reverse Proxys
-- Heruntergeladene Sicherungen enthalten keine Zugangsdaten; Wiederherstellen ändert keine Zugänge
-- Die API-Dokumentation (`/api/docs`) ist entfallen
+### Lager je Benutzer
+- Jeder hat ein **eigenes Lager** mit eigenen Orten, anfangs privat. Unter *Lager → Orte* für alle oder einzelne Personen
+  freigeben: nur ansehen oder auch entnehmen und einlagern
+- **Weitere Lager**, z. B. eine gemeinsame Wildkammer
+- Ein Stück oder eine Charge beim Drucken, Erfassen oder Umlagern **an andere übergeben** und so aufteilen, auch ohne
+  Freigabe. Wer etwas bekommt, sieht einen Hinweis, bis es eingelagert ist; Buchungen zeigen, wer gebucht hat
+- **Strecke** sehen alle, bearbeiten können sie Erfasser und Administratoren. Ganzes Stück, Erlegeort oder einzelne Fotos
+  lassen sich auf **privat** stellen
+
+### Sicherheit und Betrieb
+- Ohne Anmeldung ist die gesamte API gesperrt; Schutz vor fremden Webseiten (CSRF), Content-Security-Policy, HSTS,
+  Obergrenzen für Eingaben und Uploads, Sperre nach Fehlversuchen
+- Heruntergeladene Sicherungen enthalten keine Zugangsdaten; Wiederherstellen ändert keine Zugänge. Heikle Aktionen
+  verlangen nach 15 Minuten eine erneute Bestätigung
+- **Nächtliche Debian-Updates** im Container um 2 Uhr mit anschließendem Neustart, einzuschalten mit
+  `systemctl enable --now waidlabel-os-update.timer`
 
 ## v1.3.0-beta.2 – 2026-12-30 (Vorabversion zum Testen)
 

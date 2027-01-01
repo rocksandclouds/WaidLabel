@@ -59,6 +59,23 @@ def login_link(username: str | None, only_first: bool) -> int:
     return 0
 
 
+def set_url(url: str) -> int:
+    """Adresse der Installation eintragen; Passkeys, QR-Codes und Einladungen hängen an ihr"""
+    from . import auth
+    from .db import session_scope
+    from .models import Setting
+
+    origin = auth.origin_of(url)
+    if not origin.startswith("https://"):
+        print(f"Keine https-Adresse: {url}")
+        return 1
+    with session_scope() as db:
+        db.merge(Setting(key="public_url", value=origin))
+        db.commit()
+    print("Adresse:", origin)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="waidlabel", description="WaidLabel – Etiketten für Wild")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -75,6 +92,8 @@ def main(argv: list[str] | None = None) -> int:
     lp = sub.add_parser("login-link", help="Link für den ersten Administrator oder bei verlorenem Zugang")
     lp.add_argument("--user", help="Benutzername (nicht nötig, solange es noch keinen Zugang gibt)")
     lp.add_argument("--first", action="store_true", help="nichts tun, wenn es schon einen Zugang gibt")
+    up = sub.add_parser("set-url", help="feste Adresse eintragen, z. B. https://label.example.com")
+    up.add_argument("url")
     args = p.parse_args(argv)
 
     if args.cmd == "serve":
@@ -115,6 +134,8 @@ def main(argv: list[str] | None = None) -> int:
         print("zurückgespielt:", args.file)
     elif args.cmd == "login-link":
         return login_link(args.user, args.first)
+    elif args.cmd == "set-url":
+        return set_url(args.url)
     return 0
 
 

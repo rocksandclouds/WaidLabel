@@ -496,3 +496,13 @@ def test_restore_before_users(client, tmp_path):
 def test_member_fixture_is_separate(client, member):
     assert add_login(TestClient(client.app), "dritter") != client.get("/api/auth/state").json()["user"]["id"]
     assert member.get("/api/auth/state").json()["user"]["role"] == "user"
+
+
+def test_set_url(app, client):
+    from waidlabel.cli import main
+
+    assert main(["set-url", "https://Label.example.com/#/x"]) == 0
+    assert client.get("/api/settings").json()["public_url"] == "https://label.example.com"
+    for bad in ("http://label.example.com", "label.example.com", ""):
+        assert main(["set-url", bad]) == 1
+    assert client.get("/api/settings").json()["public_url"] == "https://label.example.com"

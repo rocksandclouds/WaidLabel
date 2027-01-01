@@ -40,6 +40,17 @@ Jeder Benutzer hat sein eigenes Lager und gibt es auf Wunsch für andere frei.
   <img src="docs/screenshots/wildfleisch-druck.png" alt="Wildfleisch: Druckvorschau" width="49%">
 </p>
 
+### Lager & Strecke
+* **Bestand** mit QR-Code auf jedem Etikett: scannen, entnehmen, umlagern, Inventur. Gebucht wird beim Drucken.
+* **Strecke:** erlegte Stücke mit Fotos und Karte, nach Jagdjahr gruppiert und mit den Packungen verknüpft.
+* **Chargen** für Wursttage, Lagerorte mit Alterswarnung.
+
+### Mehrere Benutzer
+* Anmeldung mit **Passkey** oder Passwort und Code-App, Einladung per Link, Rollen für Administratoren und Benutzer.
+* Jeder hat ein **eigenes Lager** und gibt es auf Wunsch frei (ansehen oder auch entnehmen). Gemeinsame Lager sind möglich.
+* Ein Stück beim Drucken auf mehrere Personen **aufteilen**.
+* Stücke, Erlegeorte und einzelne Fotos lassen sich auf **privat** stellen.
+
 ### Rezepte & Rechner
 * Rezepte je **1 kg Wurstmasse**: Zutat, Gramm, Prozentangabe ja/nein, Label-Gruppe (z. B. alle
   Einzelgewürze → „Gewürze“) und Fettanteil.
@@ -127,12 +138,13 @@ Die Datenbank ist eine einzelne SQLite-Datei unter `/opt/waidlabel/data/waidlabe
 
 ## Erste Schritte
 
-1. **Einstellungen:** Betriebsdaten (Name, Adresse …) eintragen – sie stehen als Platzhalter in den
+1. **Zugang anlegen:** Auf dem Server `waidlabel login-link` ausführen und den Link im Browser öffnen.
+2. **Einstellungen:** Betriebsdaten (Name, Adresse …) eintragen – sie stehen als Platzhalter in den
    Templates zur Verfügung.
-2. **Drucker verbinden:** Oben rechts Bluetooth oder USB wählen und auf den Stecker klicken.
-3. **Wizard starten:** Auf der Startseite Wildfleisch, Wildbratwurst oder Haushalt wählen und den
+3. **Drucker verbinden:** Oben rechts Bluetooth oder USB wählen und auf den Stecker klicken.
+4. **Wizard starten:** Auf der Startseite Wildfleisch, Wildbratwurst oder Haushalt wählen und den
    Schritten folgen. Druckdichte und Etikettentyp stehen unter „Vorschau & Druckeinstellungen“.
-4. **Anpassen:** Templates im Designer ändern oder kopieren, Stammdaten und Rezepte nach eigenem
+5. **Anpassen:** Templates im Designer ändern oder kopieren, Stammdaten und Rezepte nach eigenem
    Bedarf pflegen.
 
 ### Platzhalter

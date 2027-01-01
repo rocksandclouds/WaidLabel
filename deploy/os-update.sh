@@ -5,7 +5,7 @@
 # Updates the system packages only; WaidLabel itself is updated with deploy/update.sh.
 # If anything fails, the container is not restarted: journalctl -u waidlabel-os-update
 set -Eeuo pipefail
-export LANG=C.UTF-8 LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a
+export LANG=C.UTF-8 LC_ALL=C.UTF-8 DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a TERM=dumb NO_COLOR=1
 cd /
 APP_DIR="${WAIDLABEL_DIR:-/opt/waidlabel}"
 trap 'echo "Abbruch in Zeile $LINENO: $BASH_COMMAND – kein Neustart" >&2' ERR
