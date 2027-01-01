@@ -17,9 +17,10 @@ from webauthn.helpers.structs import (
 )
 
 from .. import __version__, auth
+from ..access import user_data
 from ..auth import Login
 from ..db import get_db
-from ..models import AuthEvent, LoginLink, LoginSession, Passkey, PasswordLogin, Setting, User
+from ..models import AuthEvent, Location, LoginLink, LoginSession, Passkey, PasswordLogin, PrintJob, Setting, Store, User
 from ..schemas import (
     AccountOut, AuthEventOut, AuthState, ConfirmIn, LinkIn, LinkOut, LinkPasskey, LinkPassword, LinkProfile, Me, NewLink,
     NewPasskey, NewPasswordIn, NewUser, PasskeyAnswer, PasskeyOptions, PasswordIn, ProfileIn, RecoveryOut, SessionOut,
@@ -573,6 +574,12 @@ def delete_user(user_id: str, request: Request, login: Login = Depends(require_f
     user = _user(db, user_id)
     if user.id == login.user_id:
         raise HTTPException(409, "Das eigene Konto lässt sich nicht löschen")
+    if count := user_data(db, user.id):
+        raise HTTPException(409, f"{user.display_name} hat noch {count} Einträge in Lager oder Strecke. Bitte stattdessen sperren.")
+    own = select(Store.id).where(Store.owner_id == user.id)
+    db.execute(delete(Location).where(Location.store_id.in_(own)))
+    db.execute(delete(Store).where(Store.owner_id == user.id))
+    db.execute(delete(PrintJob).where(PrintJob.user_id == user.id))
     auth.record(db, "user_deleted", _ip(request), user, detail=f"von {login.username}")
     db.delete(user)
     db.commit()

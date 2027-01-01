@@ -2,9 +2,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from ..auth import Login
 from ..db import get_db
 from ..models import PrintJob, Template
 from ..schemas import LabelKind, PrintJobIn, PrintJobOut, PrintJobPage
+from .security import current_login
 
 router = APIRouter(prefix="/api/history", tags=["Historie"])
 
@@ -15,9 +17,10 @@ def list_jobs(
     q: str | None = None,
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
+    login: Login = Depends(current_login),
     db: Session = Depends(get_db),
 ):
-    stmt = select(PrintJob)
+    stmt = select(PrintJob).where(PrintJob.user_id == login.user_id)
     if kind:
         stmt = stmt.where(PrintJob.kind == kind)
     if q:
@@ -30,36 +33,38 @@ def list_jobs(
     return PrintJobPage(items=items, total=total)
 
 
-@router.get("/{job_id}", response_model=PrintJobOut)
-def get_job(job_id: int, db: Session = Depends(get_db)):
+def _job(db: Session, job_id: int, login: Login) -> PrintJob:
+    """nur eigene Aufträge"""
     job = db.get(PrintJob, job_id)
-    if job is None:
+    if job is None or job.user_id != login.user_id:
         raise HTTPException(404, "Eintrag nicht gefunden")
     return job
 
 
-def add_job(db: Session, body: PrintJobIn) -> PrintJob:
+@router.get("/{job_id}", response_model=PrintJobOut)
+def get_job(job_id: int, login: Login = Depends(current_login), db: Session = Depends(get_db)):
+    return _job(db, job_id, login)
+
+
+def add_job(db: Session, body: PrintJobIn, login: Login) -> PrintJob:
     """Historien-Eintrag anlegen (ohne Commit)"""
     template_name = ""
     if body.template_id is not None:
         tpl = db.get(Template, body.template_id)
         template_name = tpl.name if tpl else ""
-    job = PrintJob(**body.model_dump(), template_name=template_name)
+    job = PrintJob(**body.model_dump(), template_name=template_name, user_id=login.user_id)
     db.add(job)
     return job
 
 
 @router.post("", response_model=PrintJobOut, status_code=201)
-def create_job(body: PrintJobIn, db: Session = Depends(get_db)):
-    job = add_job(db, body)
+def create_job(body: PrintJobIn, login: Login = Depends(current_login), db: Session = Depends(get_db)):
+    job = add_job(db, body, login)
     db.commit()
     return job
 
 
 @router.delete("/{job_id}", status_code=204)
-def delete_job(job_id: int, db: Session = Depends(get_db)):
-    job = db.get(PrintJob, job_id)
-    if job is None:
-        raise HTTPException(404, "Eintrag nicht gefunden")
-    db.delete(job)
+def delete_job(job_id: int, login: Login = Depends(current_login), db: Session = Depends(get_db)):
+    db.delete(_job(db, job_id, login))
     db.commit()

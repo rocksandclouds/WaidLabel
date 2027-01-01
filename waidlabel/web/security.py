@@ -6,14 +6,16 @@ Dependency, weil FastAPI den Inhalt einer Anfrage schon vor den Dependencies ein
 
 import json
 
-from fastapi import HTTPException, Request
+from fastapi import Depends, HTTPException, Request
+from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import cookie_parser
 
+from ..access import Access
 from ..auth import Login, find_session
 from ..config import get_settings
-from ..db import session_scope
+from ..db import get_db, session_scope
 
 PUBLIC = {
     "/api/health",
@@ -155,6 +157,10 @@ def current_login(request: Request) -> Login:
     if login is None:
         raise HTTPException(401, "Bitte anmelden")
     return login
+
+
+def get_access(login: Login = Depends(current_login), db: Session = Depends(get_db)) -> Access:
+    return Access(db, login)
 
 
 def require_admin(request: Request) -> Login:

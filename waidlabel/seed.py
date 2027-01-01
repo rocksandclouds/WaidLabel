@@ -10,7 +10,7 @@ from pathlib import Path
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .models import Location, MasterItem, Setting, Template
+from .models import MasterItem, Setting, Template
 
 SPECIES = [
     "Reh", "Rotwild", "Damwild", "Sikawild", "Muffelwild", "Gamswild", "Wildschwein",
@@ -132,6 +132,7 @@ ANIMAL_TYPES = [
 ]
 
 # Lagerorte: (Name, Alterswarnung in Tagen)
+# für jedes neue Lager eines Benutzers (access.main_store)
 LOCATIONS = [("Kühlschrank", 5), ("Gefriertruhe", 365)]
 
 # Startwerte je Bereich: (Gruppe, Name, Rezept)
@@ -493,12 +494,6 @@ def seed(db: Session) -> dict[str, int]:
                 row.value = [*row.value, *extra]
                 added["pictograms"] = len(extra)
         done.append(feature)
-    if "locations" not in done:
-        if _empty(db, Location):
-            for i, (name, days) in enumerate(LOCATIONS):
-                db.add(Location(name=name, external=False, max_age_days=days, sort=i * 10, active=True))
-            added["locations"] = len(LOCATIONS)
-        done.append("locations")
     if seeded is None:
         db.add(Setting(key="seeded", value=done))
     else:

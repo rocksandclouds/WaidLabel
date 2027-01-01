@@ -8,7 +8,8 @@ def test_animals(client):
     a = client.post("/api/animals", json=ANIMAL)
     assert a.status_code == 201
     aid = a.json()["id"]
-    assert a.json() == {"id": aid, **ANIMAL, "lat": None, "lon": None, "photos": []}
+    assert a.json() == {"id": aid, **ANIMAL, "lat": None, "lon": None, "photos": [], "private": False, "place_private": False,
+                        "creator": "Chef", "mine": True, "can_edit": True}
     newer = client.post("/api/animals", json={"species": " Wildschwein ", "harvested_on": "2026-11-20"}).json()
     assert newer["species"] == "Wildschwein" and newer["sex"] is None and newer["dressed_weight_g"] is None
     assert [x["id"] for x in client.get("/api/animals").json()] == [newer["id"], aid]

@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm.exc import StaleDataError
 
 from .. import __version__
 from ..config import get_settings
@@ -21,6 +22,10 @@ def create_app() -> FastAPI:
         routes_auth, routes_master, routes_templates, routes_history, routes_settings, routes_assets, routes_stock, routes_backup,
     ):
         app.include_router(module.router)
+
+    @app.exception_handler(StaleDataError)
+    def stale(_request, _error):
+        return JSONResponse({"detail": "Gerade hat jemand anderes dort gebucht. Bitte noch einmal versuchen."}, status_code=409)
 
     @app.get("/api/health")
     def health():

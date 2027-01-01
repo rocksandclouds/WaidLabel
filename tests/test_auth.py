@@ -104,7 +104,7 @@ PUBLIC = {
     "/api/auth/link/totp", "/api/auth/link/password", "/api/auth/link/passkey/options", "/api/auth/link/passkey",
 }
 ADMIN = {
-    ("PUT", "/api/settings"), ("POST", "/api/assets/pictograms/restore-defaults"),
+    ("POST", "/api/assets/pictograms/restore-defaults"),
     ("POST", "/api/master/{kind}/restore-defaults"), ("POST", "/api/templates/restore-defaults"),
 }
 
@@ -139,7 +139,7 @@ def test_admin_routes(app, member):
             # 422: Inhalt wird vor der Berechtigung geprüft, ausgeführt wird nichts
             assert r.status_code in (403, 422), (method, path, r.status_code)
             seen += 1
-    assert seen >= 16
+    assert seen >= 15
     assert member.get("/api/users").status_code == 403 and member.get("/api/backup/download").status_code == 403
     assert member.put("/api/settings", json={"batch_start": 3}).status_code == 403
     assert member.post("/api/backup/movements/clear", json={"areas": ["history"]}).status_code == 403

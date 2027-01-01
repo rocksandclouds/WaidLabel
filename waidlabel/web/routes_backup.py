@@ -11,12 +11,14 @@ from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 
 from .. import archive
+from ..access import claim
+from ..auth import Login
 from ..backup import backup_dir, run_backup
 from ..config import get_settings
-from ..db import get_db
-from ..models import Animal, AnimalPhoto, Batch, PrintJob, StockItem, StockMove, StockPlacement
+from ..db import get_db, session_scope
+from ..models import Animal, AnimalPhoto, Batch, PrintJob, StockItem, StockMove, StockPlacement, User
 from ..schemas import BackupFile, ClearIn, MovementCounts, RestoreIn, RestoreOut
-from .security import require_admin, require_fresh
+from .security import current_login, require_admin, require_fresh
 
 
 def _sqlite_only() -> None:
@@ -50,23 +52,28 @@ def download():
     )
 
 
-def _restore(path) -> RestoreOut:
+def _restore(path, login: Login) -> RestoreOut:
     try:
-        return RestoreOut(previous=archive.restore_archive(path).name)
+        previous = archive.restore_archive(path).name
     except archive.ArchiveError as e:
         raise HTTPException(422, str(e)) from e
+    with session_scope() as db:
+        # Sicherungen aus 1.x kennen keine Besitzer; der Name ist eindeutig, die ID kann sich geändert haben
+        claim(db, db.scalars(select(User).where(User.username == login.username)).one())
+        db.commit()
+    return RestoreOut(previous=previous)
 
 
 @router.post("/restore", response_model=RestoreOut, dependencies=[Depends(require_fresh)])
-def restore_from_server(body: RestoreIn):
+def restore_from_server(body: RestoreIn, login: Login = Depends(current_login)):
     """eine der Sicherungen auf dem Server"""
     if not archive.BACKUP_RX.match(body.name) or not (backup_dir() / body.name).is_file():
         raise HTTPException(404, "Sicherung nicht gefunden")
-    return _restore(backup_dir() / body.name)
+    return _restore(backup_dir() / body.name, login)
 
 
 @router.post("/upload", response_model=RestoreOut, dependencies=[Depends(require_fresh)])
-async def restore_upload(request: Request):
+async def restore_upload(request: Request, login: Login = Depends(current_login)):
     """Sicherungsdatei als Inhalt der Anfrage (.zip oder .db)"""
     # verhindert zugleich, dass eine fremde Webseite ungefragt etwas hochlädt (löst im Browser eine CORS-Prüfung aus)
     if request.headers.get("content-type") != "application/octet-stream":
@@ -77,7 +84,7 @@ async def restore_upload(request: Request):
         with open(path, "wb") as f:
             async for chunk in request.stream():
                 f.write(chunk)
-        return await run_in_threadpool(_restore, path)
+        return await run_in_threadpool(_restore, path, login)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

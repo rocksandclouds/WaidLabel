@@ -82,6 +82,8 @@ class PrintJob(Base):
         ForeignKey("print_jobs.id", ondelete="SET NULL"), nullable=True
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    # wer gedruckt hat; jeder sieht nur seine eigenen Aufträge
+    user_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
 
 
 class Animal(Base):
@@ -104,6 +106,11 @@ class Animal(Base):
     lat: Mapped[float | None] = mapped_column(Float, nullable=True)
     lon: Mapped[float | None] = mapped_column(Float, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Erfasser: darf bearbeiten und sieht als Einziger, was privat ist
+    created_by: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    private: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Erlegeort (Text und Position) nur für den Erfasser
+    place_private: Mapped[bool] = mapped_column(Boolean, default=False)
 
     photos: Mapped[list["AnimalPhoto"]] = relationship(
         cascade="all, delete-orphan", lazy="selectin", order_by="AnimalPhoto.id"
@@ -119,6 +126,7 @@ class AnimalPhoto(Base):
     animal_id: Mapped[int] = mapped_column(ForeignKey("animals.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(32), unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    private: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class Batch(Base):
@@ -131,6 +139,34 @@ class Batch(Base):
     produced_on: Mapped[str] = mapped_column(String(10), index=True)
     note: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_by: Mapped[str | None] = mapped_column(String(32), nullable=True)
+
+
+class Store(Base):
+    """Lager: gehört einem Benutzer, enthält Lagerorte und lässt sich freigeben (Rechte: access.py)."""
+
+    __tablename__ = "stores"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    # NULL nur direkt nach der Migration von 1.x: der erste Administrator übernimmt es
+    owner_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
+    # Hauptlager des Benutzers (genau eines): Ziel für „nicht eingelagert“ und Übergaben
+    main: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Freigabe für alle: NULL, "view" oder "take"
+    share_all: Mapped[str | None] = mapped_column(String(8), nullable=True)
+
+    shares: Mapped[list["StoreShare"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+
+
+class StoreShare(Base):
+    """Freigabe eines Lagers für einen Benutzer: "view" (ansehen) oder "take" (auch entnehmen und einlagern)."""
+
+    __tablename__ = "store_shares"
+
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    level: Mapped[str] = mapped_column(String(8))
 
 
 class Location(Base):
@@ -139,6 +175,7 @@ class Location(Base):
     __tablename__ = "locations"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    store_id: Mapped[int] = mapped_column(Integer, index=True)
     name: Mapped[str] = mapped_column(String(100))
     external: Mapped[bool] = mapped_column(Boolean, default=False)
     # Alterswarnung nach so vielen Tagen (NULL = keine); bei externen Empfängern immer NULL
@@ -162,6 +199,7 @@ class StockItem(Base):
     animal_id: Mapped[int | None] = mapped_column(ForeignKey("animals.id"), nullable=True, index=True)
     batch_id: Mapped[int | None] = mapped_column(ForeignKey("batches.id"), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    created_by: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     animal: Mapped[Animal | None] = relationship(lazy="joined")
     batch: Mapped[Batch | None] = relationship(lazy="joined")
@@ -172,17 +210,21 @@ class StockItem(Base):
 
 
 class StockPlacement(Base):
-    """Menge eines Artikels an einem Ort (location_id NULL = noch nicht eingelagert)."""
+    """Menge eines Artikels an einem Ort eines Lagers (location_id NULL = dort noch nicht eingelagert)."""
 
     __tablename__ = "stock_placements"
-    __table_args__ = (UniqueConstraint("item_id", "location_id"),)
+    __table_args__ = (UniqueConstraint("item_id", "store_id", "location_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     item_id: Mapped[int] = mapped_column(ForeignKey("stock_items.id", ondelete="CASCADE"), index=True)
+    store_id: Mapped[int] = mapped_column(ForeignKey("stores.id"), index=True)
     location_id: Mapped[int | None] = mapped_column(ForeignKey("locations.id"), nullable=True)
     quantity: Mapped[int] = mapped_column(Integer)
     # liegt dort seit (YYYY-MM-DD), Grundlage der Alterswarnung
     since: Mapped[str] = mapped_column(String(10))
+    # erkennt gleichzeitige Buchungen (StaleDataError → 409), sonst ginge eine davon verloren
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    __mapper_args__ = {"version_id_col": version}
 
 
 class StockMove(Base):
@@ -199,6 +241,11 @@ class StockMove(Base):
     to_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     from_name: Mapped[str] = mapped_column(String(100), default="")
     to_name: Mapped[str] = mapped_column(String(100), default="")
+    from_store: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    to_store: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    # wer gebucht hat
+    by_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    by_name: Mapped[str] = mapped_column(String(100), default="")
     # "since" am Ausgangsort vor der Buchung
     since: Mapped[str] = mapped_column(String(10), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
@@ -209,6 +256,16 @@ class Setting(Base):
 
     __tablename__ = "settings"
 
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[dict | list | str | int | None] = mapped_column(JSON, nullable=True)
+
+
+class UserSetting(Base):
+    """Persönliche Einstellungen (`business_fields`, `print_defaults`), Vorrang vor `settings`"""
+
+    __tablename__ = "user_settings"
+
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[dict | list | str | int | None] = mapped_column(JSON, nullable=True)
 

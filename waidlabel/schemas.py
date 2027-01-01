@@ -163,6 +163,9 @@ class AnimalIn(BaseModel):
     # Position des Erlegeorts in Grad
     lat: float | None = Field(default=None, ge=-90, le=90)
     lon: float | None = Field(default=None, ge=-180, le=180)
+    # nur für den Erfasser sichtbar: das ganze Stück bzw. der Erlegeort
+    private: bool = False
+    place_private: bool = False
 
     @model_validator(mode="after")
     def _position(self):
@@ -176,16 +179,26 @@ class PhotoIn(BaseModel):
 
     image: str = Field(max_length=8_000_000)
     thumb: str = Field(max_length=400_000)
+    private: bool = False
+
+
+class PhotoPatch(BaseModel):
+    private: bool
 
 
 class PhotoOut(ORM):
     id: int
     name: str
+    private: bool
 
 
 class AnimalOut(AnimalIn, ORM):
     id: int
     photos: list[PhotoOut] = []
+    # Erfasser; `mine`: Privates setzen, `can_edit`: bearbeiten (auch Administratoren)
+    creator: str = ""
+    mine: bool = False
+    can_edit: bool = False
 
 
 class BatchIn(BaseModel):
@@ -200,6 +213,7 @@ class BatchOut(ORM):
     number: int
     produced_on: str
     note: str
+    can_edit: bool = False
 
 
 class NextNumber(BaseModel):
@@ -219,8 +233,16 @@ class LocationIn(BaseModel):
         return self
 
 
+class NewLocation(LocationIn):
+    # fehlt = eigenes Hauptlager
+    store_id: int | None = None
+
+
 class LocationOut(ORM):
+    # negativ = kein Lagerort, sondern „in diesem Lager nicht eingelagert“ (access.py)
     id: int
+    store_id: int
+    level: str
     name: str
     external: bool
     max_age_days: int | None
@@ -236,8 +258,38 @@ StockCode = Annotated[
 ]
 
 
+ShareLevel = Literal["view", "take"]
+
+
+class ShareIn(ORM):
+    user_id: str = Field(max_length=32)
+    level: ShareLevel
+
+
+class StoreIn(BaseModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    share_all: ShareLevel | None = None
+    shares: list[ShareIn] = Field(default=[], max_length=500)
+
+
+class StoreOut(BaseModel):
+    id: int
+    name: str
+    owner: str
+    main: bool
+    level: str
+    # nur für den Besitzer
+    share_all: ShareLevel | None = None
+    shares: list[ShareIn] = []
+
+
+class Member(ORM):
+    id: str
+    display_name: str
+
+
 class PlacementIn(BaseModel):
-    # null = noch nicht eingelagert
+    # Lagerort; null = im eigenen Lager nicht eingelagert, negativ = im Lager mit dieser ID (access.py)
     location_id: int | None = None
     quantity: int = Field(ge=1, le=10_000)
 
@@ -276,6 +328,9 @@ class StockItemOut(ORM):
     animal: AnimalOut | None
     batch: BatchOut | None
     placements: list[PlacementOut]
+    # Packungen in Lagern, die nicht freigegeben sind
+    elsewhere: int = 0
+    can_delete: bool = False
 
 
 class StockMoveOut(ORM):
@@ -284,6 +339,8 @@ class StockMoveOut(ORM):
     quantity: int
     from_name: str
     to_name: str
+    by_name: str
+    can_undo: bool = False
     created_at: UTCDateTime
 
 
