@@ -1,8 +1,16 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import MdIcon from "$/components/basic/MdIcon.svelte";
   import History from "./History.svelte";
   import PrinterStatus from "../components/PrinterStatus.svelte";
   import FoodIcon from "../components/FoodIcon.svelte";
+  import GivenNotice from "../components/GivenNotice.svelte";
+  import { store } from "../core/datastore";
+  import type { StockItem } from "../core/types";
+
+  let items = $state<StockItem[]>([]);
+  // nur für den Hinweis: ohne ihn geht es auch
+  onMount(() => void store.listStock().then((i) => (items = i)).catch(() => {}));
 
   const secure = window.isSecureContext;
   const bluetooth = "bluetooth" in navigator;
@@ -26,6 +34,8 @@
   <a class="btn btn-lg btn-outline-secondary flex-fill" href="#/scan"><MdIcon icon="qr_code_scanner" /> Scannen</a>
   <a class="btn btn-lg btn-outline-secondary flex-fill" href="#/lager"><MdIcon icon="inventory_2" /> Lager</a>
 </div>
+
+<GivenNotice {items} />
 
 <PrinterStatus />
 

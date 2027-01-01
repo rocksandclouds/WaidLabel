@@ -244,6 +244,8 @@ class LocationOut(ORM):
     store_id: int
     # leer = eigenes Hauptlager
     store_name: str = ""
+    # Besitzer des Lagers, beim Übergeben angezeigt
+    owner: str = ""
     level: str
     # hier darf eingelagert bzw. hierhin übergeben werden
     can_put: bool = True
@@ -320,6 +322,8 @@ class PlacementOut(ORM):
     location_id: int | None
     quantity: int
     since: str
+    # noch nicht eingelagert und von jemand anderem übergeben: dessen Name
+    given_by: str = ""
 
 
 class StockItemOut(ORM):

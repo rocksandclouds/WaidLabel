@@ -1,6 +1,14 @@
 # Changelog
 
-## v2.0.0-alpha.2 – in Arbeit
+## v2.0.0-alpha.3 – in Arbeit
+
+### Mehrere Benutzer, Schritt 3: Aufteilen
+- Ein Stück oder eine Charge beim Drucken auf mehrere Personen verteilen: Als Lagerort steht jeder Benutzer unter
+  „An andere übergeben“, je Packung (Fleisch) oder mit Menge (Wurst), ohne dass ein Ort gewählt werden muss
+- Wer etwas bekommt, sieht auf der Startseite und im Bestand einen Hinweis, bis es eingelagert ist. Zurückgeben geht
+  über „Einlagern“ genauso
+
+## v2.0.0-alpha.2
 
 ### Mehrere Benutzer, Schritt 2: eigene Lager
 - Jeder hat ein **eigenes Lager** mit eigenen Orten, anfangs privat. Unter *Lager → Orte* für alle oder einzelne Personen

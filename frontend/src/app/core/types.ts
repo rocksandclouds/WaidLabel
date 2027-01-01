@@ -145,6 +145,8 @@ export interface StorageLocation extends StorageLocationInput {
   store_id: number;
   /** leer = eigenes Hauptlager */
   store_name: string;
+  /** Besitzer des Lagers */
+  owner: string;
   level: StoreLevel;
   /** hier darf eingelagert bzw. hierhin übergeben werden */
   can_put: boolean;
@@ -225,6 +227,8 @@ export interface PlacementInput {
 export interface Placement extends PlacementInput {
   /** liegt dort seit (YYYY-MM-DD) */
   since: string;
+  /** übergeben von, bis es eingelagert ist */
+  given_by?: string;
 }
 
 export interface StockItemInput {

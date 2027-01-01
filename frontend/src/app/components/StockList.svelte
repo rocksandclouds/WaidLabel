@@ -8,6 +8,7 @@
   import { ageRange, ageText, canTake, daysBetween, groupStock, isOverdue, packWeight, placeName, stockTotals, type StockRow, type StockTile } from "../core/stock";
   import { matchPictograms, pictogramsFor, type Pictogram } from "../core/pictograms";
   import FoodIcon from "./FoodIcon.svelte";
+  import GivenNotice from "./GivenNotice.svelte";
   import type { StockItem, StockKind, StorageLocation } from "../core/types";
 
   const KIND_FILTER: [StockKind | "", string][] = [["", "Alle"], ["meat", "Fleisch"], ["sausage", "Wurst"]];
@@ -205,6 +206,8 @@
   </select>
 </div>
 
+<GivenNotice {items} onShow={() => { setStore(MAIN); place = "none"; setView("list"); }} />
+
 {#if overdueCount}
   <button class="alert alert-warning py-2 w-100 text-start" aria-pressed={onlyOverdue} onclick={() => (onlyOverdue = !onlyOverdue)}>
     <MdIcon icon="warning" /> {overdueCount} Packung{overdueCount === 1 ? " liegt" : "en liegen"} zu lange.
@@ -296,7 +299,7 @@
           </div>
           <div class="small {r.overdue ? 'text-danger' : 'text-secondary'}">
             {#if r.overdue}<MdIcon icon="warning" />{/if}
-            {nameOf(r.loc)} · {ageText(r.days)}
+            {nameOf(r.loc)}{r.p.given_by ? `, von ${r.p.given_by}` : ""} · {ageText(r.days)}
           </div>
         </a>
         {#if canTake(r.p.location_id, locations)}

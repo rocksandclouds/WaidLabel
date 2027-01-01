@@ -111,10 +111,19 @@ def test_give_to_member(member, anna):
     _book(member, _meat("AAAAAA", None, truhe), _meat("BBBBBB", None, -sid))
     item = member.post("/api/stock/AAAAAA/move", json={"from_id": truhe, "to_id": -sid, "quantity": 1}).json()
     # Max sieht, wohin es ging, aber nicht mehr, wo es liegt
-    assert item["placements"] == [] and item["elsewhere"] == 1 and item["moves"][0]["to_name"] == "Lager Anna"
+    assert item["placements"] == [] and item["elsewhere"] == 1 and item["moves"][0]["to_name"] == "Anna"
     assert _codes(member) == set() and _codes(member, include_empty=True) == {"AAAAAA", "BBBBBB"}
     got = anna.get("/api/stock/AAAAAA").json()
-    assert _qty(got) == {None: 1} and got["moves"][0]["from_name"] == "Lager Max" and len(got["moves"]) == 1
+    assert _qty(got) == {None: 1} and got["moves"][0]["from_name"] == "Max" and len(got["moves"]) == 1
+    # Hinweis nur beim Empfänger und nur, bis es eingelagert ist
+    assert got["placements"][0]["given_by"] == "Max"
+    assert anna.get("/api/stock/BBBBBB").json()["placements"][0]["given_by"] == "Max"
+    anna.post("/api/stock/BBBBBB/move", json={"from_id": None, "to_id": _places(anna)["Gefriertruhe"], "quantity": 1})
+    assert anna.get("/api/stock/BBBBBB").json()["placements"][0]["given_by"] == ""
+    # zurückgeben geht genauso
+    back = -_store(member)["id"]
+    anna.post("/api/stock/BBBBBB/move", json={"from_id": _places(anna)["Gefriertruhe"], "to_id": back, "quantity": 1})
+    assert member.get("/api/stock/BBBBBB").json()["placements"][0]["given_by"] == "Anna"
     assert member.post("/api/stock/AAAAAA/take", json={"location_id": -sid, "quantity": 1}).status_code == 403
     assert member.delete("/api/stock/AAAAAA").status_code == 403
     # Versehen: Max holt es zurück

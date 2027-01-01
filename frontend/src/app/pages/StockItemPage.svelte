@@ -105,7 +105,7 @@
       <div class="card-body">
         <div class="d-flex align-items-center gap-2 mb-2">
           <div class="me-auto">
-            <div class="fw-semibold">{p.quantity} × {placeName(p.location_id, locations)}</div>
+            <div class="fw-semibold">{p.quantity} × {placeName(p.location_id, locations)}{p.given_by ? `, erhalten von ${p.given_by}` : ""}</div>
             <div class="small {overdue ? 'text-danger' : 'text-secondary'}">
               {#if overdue}<MdIcon icon="warning" /> liegt zu lange: {/if}{loc?.external ? "abgegeben" : ageText(daysBetween(p.since, today))}
             </div>

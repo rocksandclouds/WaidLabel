@@ -14,8 +14,8 @@
   const placements = $derived(splitPlacements(total, split));
   const rest = $derived(placements?.find((p) => p.location_id === null)?.quantity ?? 0);
   const groups = $derived(placeGroups(locations));
-  const near = $derived(groups.filter((g) => g.kind === "main" || g.kind === "external"));
-  const others = $derived(groups.filter((g) => g.kind === "store" || g.kind === "give"));
+  const near = $derived(groups.filter((g) => g.kind !== "store"));
+  const others = $derived(groups.filter((g) => g.kind === "store"));
   const amountIn = (list: PlaceGroup[]) => list.flatMap((g) => g.places).reduce((n, p) => n + Math.round(split[p.id] ?? 0), 0);
   let showOthers = $state(untrack(() => amountIn(others) > 0));
 
@@ -29,7 +29,7 @@
       {#if headings}<li class="list-group-item py-1 small fw-semibold text-secondary">{g.label}</li>{/if}
       {#each g.places as p (p.id)}
         <li class="list-group-item d-flex align-items-center gap-2">
-          <span class="flex-grow-1">{p.name}{#if g.kind === "external"}<span class="badge text-bg-secondary ms-2">extern</span>{/if}</span>
+          <span class="flex-grow-1">{p.name}{#if g.kind === "external"}<span class="badge text-bg-secondary ms-2">extern</span>{:else if g.kind === "give"}<span class="badge text-bg-info ms-2">übergeben</span>{/if}</span>
           <button type="button" class="btn btn-sm btn-outline-secondary" disabled={rest === 0} onclick={() => fill(p.id)}>Rest</button>
           <input class="form-control text-center" style="width: 5.5rem" type="number" min="0" step="1" placeholder="0" aria-label="Menge {headings ? `${g.label}: ` : ''}{p.name}" bind:value={split[p.id]} />
         </li>
@@ -41,7 +41,7 @@
 {@render rows(near, false)}
 {#if others.length}
   <details class="mb-2" bind:open={showOthers}>
-    <summary class="mb-2">Andere Lager und Personen{amountIn(others) ? ` (${amountIn(others)})` : ""}</summary>
+    <summary class="mb-2">Andere Lager{amountIn(others) ? ` (${amountIn(others)})` : ""}</summary>
     {@render rows(others, true)}
   </details>
 {/if}

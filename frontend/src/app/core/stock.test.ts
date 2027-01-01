@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ageRange, ageText, animalTitle, groupStock, huntingYear, isGone, isOverdue, kgText, parseKg, placeGroups, placementText, sameProduct, setPublicUrl, sexOfType, splitPlacements,
+  ageRange, ageText, animalTitle, givenBy, groupStock, huntingYear, isGone, isOverdue, kgText, parseKg, placeGroups, placementText, sameProduct, setPublicUrl, sexOfType, splitPlacements,
   suggestions, withCodes, type StockRow,
 } from "./stock";
 import type { StorageLocation, StoreLevel } from "./types";
@@ -54,7 +54,7 @@ describe("Codes und Bestand", () => {
   });
 
   it("warnt erst nach Ablauf der Frist und nie bei Externen", () => {
-    const loc = { id: 1, name: "Kühlschrank", external: false, max_age_days: 5, sort: 0, active: true, store_id: 1, store_name: "", level: "own" as const, can_put: true };
+    const loc = { id: 1, name: "Kühlschrank", external: false, max_age_days: 5, sort: 0, active: true, store_id: 1, store_name: "", owner: "", level: "own" as const, can_put: true };
     const p = { location_id: 1, quantity: 1, since: "2026-12-25" };
     expect(isOverdue(p, loc, "2026-12-30")).toBe(false);
     expect(isOverdue(p, loc, "2026-12-31")).toBe(true);
@@ -123,7 +123,7 @@ describe("groupStock", () => {
 
 describe("mehrere Lager", () => {
   const loc = (id: number, name: string, store_id = 1, store_name = "", level: StoreLevel = "own", more = {}): StorageLocation => ({
-    id, name, store_id, store_name, level, can_put: level !== "view", external: false, max_age_days: null, sort: 0, active: true, ...more,
+    id, name, store_id, store_name, level, owner: store_name.replace("Lager ", ""), can_put: level !== "view", external: false, max_age_days: null, sort: 0, active: true, ...more,
   });
   const locs = [
     loc(1, "Truhe"), loc(2, "Alt", 1, "", "own", { active: false }), loc(3, "Haken", 5, "Wildkammer", "take"),
@@ -135,7 +135,7 @@ describe("mehrere Lager", () => {
   it("gliedert die Ziele und lässt aus, wo nichts hin darf", () => {
     expect(placeGroups(locs).map((g) => [g.kind, g.label, g.places.map((p) => p.name)])).toEqual([
       ["main", "", ["Truhe"]], ["store", "Wildkammer", ["Haken", "nicht eingelagert"]], ["external", "Extern", ["Freund"]],
-      ["give", "An andere übergeben", ["Lager Max", "Lager Anna"]],
+      ["give", "An andere übergeben", ["Max", "Anna"]],
     ]);
     expect(placeGroups(locs, 2)[0].places.map((p) => p.id)).toEqual([1, 2]);
   });
@@ -146,6 +146,11 @@ describe("mehrere Lager", () => {
       "1 × Truhe, 1 × Wildkammer: Haken, 1 × Lager Max: nicht eingelagert, 1 × nicht eingelagert, 2 × bei anderen",
     );
     expect(placementText({ placements: [], elsewhere: 0 }, locs)).toBe("alles entnommen");
+  });
+
+  it("zählt Erhaltenes je Person", () => {
+    const p = (quantity: number, given_by: string) => ({ location_id: null, quantity, since: "2026-12-30", given_by });
+    expect(givenBy([{ placements: [p(2, "Max"), p(1, "")] }, { placements: [p(3, "Max"), p(1, "Anna")] }])).toEqual([["Max", 5], ["Anna", 1]]);
   });
 
   it("verteilt auch an andere (negative Nummer)", () => {

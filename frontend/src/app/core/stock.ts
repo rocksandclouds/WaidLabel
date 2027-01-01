@@ -113,13 +113,13 @@ export const sameProduct = (a: SausagePackData, b: SausagePackData): boolean =>
 
 const findPlace = (id: number | null, locations: StorageLocation[]) => locations.find((l) => l.id === id);
 
-/** "Gefriertruhe", in anderen Lagern "Lager Anna: Gefriertruhe", beim Übergeben nur "Lager Anna" */
+/** "Gefriertruhe", in anderen Lagern "Lager Anna: Gefriertruhe", beim Übergeben nur die Person: "Anna" */
 export const placeName = (id: number | null, locations: StorageLocation[]): string => {
   if (id === null) return "nicht eingelagert";
   const loc = findPlace(id, locations);
   if (!loc) return "?";
   if (!loc.store_name) return loc.name;
-  return loc.level === "give" ? loc.store_name : `${loc.store_name}: ${loc.name}`;
+  return loc.level === "give" ? loc.owner : `${loc.store_name}: ${loc.name}`;
 };
 
 /** Darf ich dort entnehmen, umlagern und zählen? */
@@ -144,10 +144,17 @@ export const placeGroups = (locations: StorageLocation[], value: number | null =
     { kind: "external", label: "Extern", places: names(main.filter((l) => l.external)) },
     {
       kind: "give", label: "An andere übergeben",
-      places: usable.filter((l) => !canTake(l.id, locations)).map((l) => ({ id: l.id, name: l.store_name })),
+      places: usable.filter((l) => !canTake(l.id, locations)).map((l) => ({ id: l.id, name: l.owner })),
     },
   ];
   return groups.filter((g) => g.places.length);
+};
+
+/** Von anderen erhalten und noch nicht eingelagert: Packungen je Person */
+export const givenBy = (items: Pick<StockItem, "placements">[]): [string, number][] => {
+  const n = new Map<string, number>();
+  for (const p of items.flatMap((i) => i.placements)) if (p.given_by) n.set(p.given_by, (n.get(p.given_by) ?? 0) + p.quantity);
+  return [...n];
 };
 
 /** "9 × Gefriertruhe, 11 × Freund"; leer → "alles entnommen" */

@@ -195,7 +195,7 @@ def test_first_storage_keeps_production_date(client):
     loc, _, _ = _setup(client)
     client.post("/api/stock/book", json={"items": [_meat("EEEEEE")]})
     item = client.post("/api/stock/EEEEEE/move", json={"to_id": loc["Gefriertruhe"], "quantity": 1}).json()
-    assert item["placements"] == [{"location_id": loc["Gefriertruhe"], "quantity": 1, "since": "2026-12-01"}]
+    assert item["placements"] == [{"location_id": loc["Gefriertruhe"], "quantity": 1, "since": "2026-12-01", "given_by": ""}]
 
 
 def test_inventory(client):

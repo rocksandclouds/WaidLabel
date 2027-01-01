@@ -315,11 +315,16 @@ def _own_location(access: Access, location_id: int) -> Location:
     return loc
 
 
+def _owner(access: Access, store: Store) -> str:
+    owner = access.owners.get(store.owner_id or "")
+    return owner.display_name if owner else ""
+
+
 def _location_out(access: Access, loc: Location) -> LocationOut:
     return LocationOut(
         id=loc.id, store_id=loc.store_id, level=access.levels[loc.store_id], name=loc.name, external=loc.external,
         store_name="" if loc.store_id == access.main_id else access.stores[loc.store_id].name,
-        can_put=access.can_write(loc.store_id),
+        can_put=access.can_write(loc.store_id), owner=_owner(access, access.stores[loc.store_id]),
         max_age_days=loc.max_age_days, sort=loc.sort, active=loc.active,
     )
 
@@ -332,6 +337,7 @@ def list_locations(access: Access = Depends(get_access)):
     return [_location_out(access, loc) for loc in access.db.scalars(stmt)] + [
         LocationOut(
             id=-i, store_id=i, store_name=access.stores[i].name, level=level, name="nicht eingelagert", external=False,
+            owner=_owner(access, access.stores[i]),
             can_put=_may_put(access, Spot(access.stores[i], None)), max_age_days=None, sort=0, active=True,
         )
         for i, level in access.levels.items() if i != access.main_id
@@ -471,6 +477,14 @@ def _log(
     ))
 
 
+def _given_by(access: Access, item: StockItem, p: StockPlacement) -> str:
+    """Wer es zuletzt in mein Hauptlager gegeben hat, solange es dort nicht eingelagert ist"""
+    if p.store_id != access.main_id or p.location_id is not None:
+        return ""
+    last = next((m for m in item.moves if m.to_store == p.store_id and m.to_id is None), None)
+    return last.by_name if last and last.by_id and last.by_id != access.login.user_id else ""
+
+
 def _item_out(access: Access, item: StockItem) -> StockItemOut:
     levels = [access.levels.get(p.store_id) for p in item.placements]
     mine = item.created_by == access.login.user_id
@@ -479,7 +493,10 @@ def _item_out(access: Access, item: StockItem) -> StockItemOut:
         animal=_animal_out(access, item.animal) if item.animal else None,
         batch=_batch_out(access, item.batch) if item.batch else None,
         placements=[
-            PlacementOut(location_id=access.spot_id(p.store_id, p.location_id), quantity=p.quantity, since=p.since)
+            PlacementOut(
+                location_id=access.spot_id(p.store_id, p.location_id), quantity=p.quantity, since=p.since,
+                given_by=_given_by(access, item, p),
+            )
             for p in item.placements if p.store_id in access.readable
         ],
         elsewhere=sum(p.quantity for p in item.placements if p.store_id not in access.readable),
@@ -493,7 +510,9 @@ def _side(access: Access, store_id: int | None, name: str) -> str:
         return name
     store = access.stores.get(store_id)
     if store is None or store_id not in access.readable:
-        return store.name if store else "gelöschtes Lager"
+        if store is None:
+            return "gelöschtes Lager"
+        return (store.main and _owner(access, store)) or store.name
     return f"{store.name}: {name or 'nicht eingelagert'}"
 
 
